@@ -3,29 +3,77 @@
 \begin{objectives}
 After working through this chapter you will be able to
 \begin{itemize}
-  \item describe design as the inverse problem of systems analysis;
-  \item name the phases of a design project and explain why early decisions matter most;
-  \item explain the synthesis--analysis--evaluation cycle and the main families of
-        systematic design methods;
-  \item apply Douglas' hierarchical procedure and the economic potential to a process;
-  \item choose between alternatives under uncertainty with decision tables and expected values.
+  \item describe design as the inverse problem of systems analysis and place chemical plants among
+        technical--economic systems;
+  \item list the goals of chemical engineering design and the main directions of process
+        engineering;
+  \item name the phases of a design project, explain why early decisions matter most, and judge
+        the accuracy of cost estimates in each phase;
+  \item turn an ill-defined design problem into a well-defined one;
+  \item compare conventional and model-based design, heuristic and algorithmic methods, and the
+        life-cycle models used to organise design projects;
+  \item explain the onion model and Douglas' hierarchical procedure with the economic potential;
+  \item choose between alternatives under uncertainty with decision tables, decision trees and
+        expected values.
 \end{itemize}
 \end{objectives}
 
+\begin{notebook}{notebooks/ch01\_introduction.ipynb}
+Generates the qualitative project curves of this chapter and carries out the decision analysis
+of \cref{sec:intro-decisions}, including a sensitivity study of the expected-value decision.
+\end{notebook}
+
+%======================================================================
 \section{Systems and the design problem}\label{sec:intro-systems}
 
-Systems theory, which developed rapidly from the late 1940s, looks at processes in their
-context: as parts of a larger whole that interact with their environment. Its rise had
-practical reasons: growing consumption of materials and energy, faster technical change,
-increasingly complex products, automation, and large technical systems whose design,
-operation and control could no longer be treated one component at a time. Ackoff described
-the shift as a move from the \emph{machine age}, built on reductionism and simple
-cause--effect explanations, to the \emph{systems age}, built on expansionism: every object
-is part of a larger system, and the whole is rarely equal to the sum of its parts.
+Systems theory looks at processes and activities in their context: in interaction with their
+circumstances and environment, and with respect to the path that leads to a given goal. It
+developed rapidly from the late 1940s, starting with Wiener's cybernetics
+\citep{wiener1948}, and grew through general and mathematical systems theory into a tool used in
+almost every field. Its rise had practical reasons:
+\begin{itemize}
+  \item urbanisation and a fast-growing consumption of materials and energy;
+  \item more efficient resources and more productive technologies;
+  \item faster technical change and increasingly complex products;
+  \item mechanisation, automation and electronics in everyday life;
+  \item large technical systems built from heterogeneous components, whose design, operation and
+        control could no longer be treated one component at a time;
+  \item growing ecological--technical and social--technical interactions;
+  \item the specialisation of the sciences, which made interdisciplinary cooperation necessary.
+\end{itemize}
+Ackoff described the change as a move between two ages of thinking. Up to the 1940s, the
+\emph{machine age} rested on \emph{reductionism}, the belief that everything can be understood by
+reducing it to its parts, and on a mechanistic view in which every phenomenon is explained by
+cause and effect. Since then the \emph{systems age} rests on \emph{expansionism}: every object and
+event is part of a larger whole, and the sum of the parts is rarely equal to the whole.
 
-A system is characterised by its inputs, its outputs, its structure, state and parameters,
-and the disturbances that act between it and its environment (\cref{fig:intro-system}). Three
-basic problems can be posed about a system.
+\paragraph{Classes of systems.} \citet{boulding1956} ordered systems by their structure and type
+of motion. The hierarchy shows how much more is required of a model at each level:
+\begin{enumerate}
+  \item \emph{static systems}: frameworks and structures, where only the geometric arrangement of
+        the elements matters;
+  \item \emph{dynamic systems}: material and energy flow through them; machines and most
+        technical systems belong here;
+  \item \emph{controlled systems} (automata): material, energy and information flow, and no
+        constant human supervision is needed;
+  \item \emph{adaptive systems} (learning automata): they not only respond to the environment but
+        adapt to it by changing their structure, such as adaptively controlled machine tools and
+        robots;
+  \item \emph{regenerative systems}: able to reproduce themselves, such as plants;
+  \item \emph{reflective systems}: they react to the environment immediately, and the environment
+        shapes their behaviour;
+  \item \emph{higher organisms}: self-awareness appears; the level of the individual human;
+  \item \emph{social and economic systems}: highly organised systems in which individuals act in a
+        network of social and economic relations; Boulding found them too complex for the tools of
+        systems theory;
+  \item \emph{transcendental systems}: systems not yet known.
+\end{enumerate}
+Chemical plants combine levels 2 and 3 in their technical part, and level 8 in the organisation
+that runs them.
+
+\paragraph{Three problems about a system.} A system is characterised by its inputs and outputs,
+its structure, state and parameters, and the disturbances acting between it and its environment
+(\cref{fig:intro-system}). Three basic problems can be posed.
 \begin{enumerate}
   \item \textbf{Analysis} (the direct problem): given the inputs and the system, determine the
         outputs. This is what a process simulator does.
@@ -34,157 +82,636 @@ basic problems can be posed about a system.
   \item \textbf{Control} (the second inverse problem): given the system and the desired outputs,
         determine the inputs.
 \end{enumerate}
-Inverse problems are harder than direct ones. They usually have many solutions or none, and
-they are solved by repeatedly solving direct problems inside a search. This book is about the
-methods of that search.
+Inverse problems are harder than direct ones. They usually have many solutions or none, and they
+are solved by repeatedly solving direct problems inside a search. This book is about the methods
+of that search.
 
 \begin{figure}[ht]
 \centering
-\setlength{\unitlength}{1mm}
-\begin{picture}(110,30)
-  \put(35,5){\framebox(40,20){\shortstack{System\\[1mm]\footnotesize structure, state,\\\footnotesize parameters}}}
-  \put(5,15){\vector(1,0){30}}\put(8,17){Inputs}
-  \put(75,15){\vector(1,0){30}}\put(85,17){Outputs}
-  \put(45,0){\vector(0,1){5}}\put(65,5){\vector(0,-1){5}}
-  \put(20,0){\footnotesize disturbances}\put(67,0){\footnotesize emissions}
-\end{picture}
-\caption{A system and its environment.}\label{fig:intro-system}
+\begin{tikzpicture}[node distance=1.2cm]
+  \node[draw,fill=gray!8,rounded corners,minimum width=12cm,minimum height=4.4cm] (env) {};
+  \node[anchor=south west,lbl] at (env.south west) {environment};
+  \node[blk,minimum width=3.4cm,minimum height=1.7cm] (sys) at (env.center)
+        {\textbf{System}\\[1pt]\footnotesize structure, state,\\\footnotesize parameters};
+  \node[lbl,left=1.6cm of sys] (in) {inputs};
+  \node[lbl,right=1.6cm of sys] (out) {outputs};
+  \draw[arr] (in) -- (sys); \draw[arr] (sys) -- (out);
+  \draw[arr,dashed] ($(sys.north west)+(-1.3,1.0)$) node[left,lbl]{disturbances\\environment $\to$ system}
+        -- ($(sys.north west)+(0.3,0)$);
+  \draw[arr,dashed] ($(sys.south east)+(-0.3,0)$) -- ($(sys.south east)+(1.3,-0.9)$)
+        node[right,lbl]{disturbances\\system $\to$ environment};
+\end{tikzpicture}
+\caption{A system in its environment. Analysis computes the outputs, design determines the system,
+and control determines the inputs.}
+\label{fig:intro-system}
 \end{figure}
 
-Chemical plants are \emph{technical--economic systems}: large, heterogeneous networks of
-people and equipment that produce products or services. They have a technical subsystem,
-in which materials and energy are converted, transported and stored; an economic subsystem,
-which creates value; and an information subsystem, which controls the others. Design has to
-satisfy all three, and today also the requirements of \emph{sustainable development}:
-economic viability, environmental protection and social acceptance.
+\paragraph{Modelling and simulation.} Systems engineering is computer-aided design and control
+of systems that serve given technical and economic goals, and its main tool is simulation based on
+mathematical models. Models range from \emph{black-box} models, which only relate outputs to inputs,
+to \emph{white-box} models built from physical laws, and the same approach is used for mechanical,
+electrical, chemical--thermodynamic, biological, economic, social and psychological systems.
+Modelling and simulation serve two purposes: as organised knowledge they help us understand
+reality, and they support the design, operation and control of engineered systems. Experiments on
+a model rather than on the real system are especially useful when
+\begin{itemize}
+  \item experiments on the system are expensive or dangerous;
+  \item the time constants are extreme, the processes being too fast or too slow to observe;
+  \item some variables or parameters are inaccessible to measurement;
+  \item the system is nonlinear, so that intuition from small experiments fails;
+  \item and, in design, when the system does not exist yet.
+\end{itemize}
 
+\paragraph{Technical--economic systems.} A chemical plant is a \emph{technical--economic
+system}: a large, heterogeneous organisation of people and machines, with many elements and
+relations, whose purpose is to produce products or services. Its subsystems are of different
+nature, and its technical subsystems are dynamic. For analysis it is split into technical,
+economic and information subsystems, or into a controlling and a controlled subsystem
+(\cref{fig:intro-tes}). In the technical subsystem, made of electrical, mechanical, chemical and
+increasingly biological elements, material and energy are produced, transmitted, stored, consumed
+and converted. The economic subsystem creates value, goods and services; the information subsystem
+produces and uses information to coordinate the others.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}
+  \node[draw,fill=gray!8,rounded corners,minimum width=12.4cm,minimum height=4.6cm] (env) {};
+  \node[anchor=north west,lbl] at (env.north west) {environment};
+  \node[blk,minimum width=3.2cm] (tech) at (0,0.95) {technical subsystem};
+  \node[blk,minimum width=3.2cm] (eco) at (0,0) {economic subsystem};
+  \node[blk,minimum width=3.2cm] (info) at (0,-0.95) {information subsystem};
+  \node[draw,dashed,fit=(tech)(eco)(info),inner sep=6pt,label={[lbl]above:system}] (sys) {};
+  \node[lbl,anchor=east] (in) at (-3.6,0) {material, energy\\information\\labour};
+  \node[lbl,anchor=west] (out) at (3.6,0) {products\\values\\by-products};
+  \draw[arr] (in) -- (sys); \draw[arr] (sys) -- (out);
+  \draw[arr,<->] (tech) -- (eco); \draw[arr,<->] (eco) -- (info);
+\end{tikzpicture}
+\caption{A technical--economic system with its technical, economic and information subsystems.}
+\label{fig:intro-tes}
+\end{figure}
+
+\paragraph{Sustainable development.} Today a design must also satisfy the requirements of
+\emph{sustainable development}, the overlap of economic viability, environmental protection and
+social acceptance (\cref{fig:intro-sustain}). Economic, environmental and social problems arise
+when one of the three is neglected.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}
+  \begin{scope}[blend group=multiply]
+    \fill[blue!25] (90:1.05) circle (1.55);
+    \fill[green!30] (210:1.05) circle (1.55);
+    \fill[orange!30] (330:1.05) circle (1.55);
+  \end{scope}
+  \node[lbl] at (90:1.75) {economic\\viability};
+  \node[lbl] at (210:1.75) {environmental\\protection};
+  \node[lbl] at (330:1.75) {social\\acceptance};
+  \node[lbl,font=\footnotesize\bfseries] at (0,0) {sustainable\\development};
+\end{tikzpicture}
+\caption{Sustainable development as the overlap of economic, environmental and social requirements.}
+\label{fig:intro-sustain}
+\end{figure}
+
+%======================================================================
+\section{Goals of chemical engineering design}\label{sec:intro-goals}
+
+Design projects in the chemical industry start from a need. Typical goals are
+\begin{itemize}
+  \item producing a marketable raw material;
+  \item converting a by-product, currently a pollutant, into a valuable product;
+  \item producing a substance not yet on the market, such as synthetic fibres, food ingredients
+        or products of bioprocessing;
+  \item a new technology for an existing product, for example with a new catalyst or a biological
+        route;
+  \item new technological solutions, such as those enabled by genetic engineering or expert
+        systems;
+  \item new construction materials, for operation at high temperature or pressure, or new
+        polymers.
+\end{itemize}
+Whatever the goal, process engineering pursues a common set of directions
+(\cref{fig:intro-directions}): lower investment cost, more efficient use of raw materials, energy
+saving and process intensification, better quality and control systems, safe operation, lower
+emissions, and more flexible processes with smaller inventories. Many of these directions conflict,
+which is why design is an optimisation problem with several objectives (\cref{sec:glob-pareto}).
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}
+  \node[blk,fill=blue!15,minimum width=2.6cm,minimum height=1cm] (c) {\textbf{process}\\\textbf{engineering}};
+  \foreach \a/\t in {90/{lower investment\\cost}, 141/{efficient use of\\raw materials}, 193/{energy saving,\\intensification},
+                     244/{quality and\\control systems}, 296/{operational\\safety}, 347/{lower\\emissions},
+                     39/{flexibility, smaller\\inventories}}{
+    \node[blk,fill=white,font=\footnotesize] (n\a) at (\a:3.1) {\t};
+    \draw[arr] (c) -- (n\a);
+  }
+\end{tikzpicture}
+\caption{Main directions of process engineering.}
+\label{fig:intro-directions}
+\end{figure}
+
+%======================================================================
 \section{The nature of design}\label{sec:intro-design}
 
-Design is a search between goals and possibilities to meet functional, performance and
-sometimes aesthetic requirements. It is the basic task of engineering: turning an
-under-defined problem into a working solution. A design problem always has more unknowns
-than equations; the missing information is supplied by the decisions of the designer.
+Design is a search between goals and possibilities to meet functional, performance and sometimes
+aesthetic requirements. It is the basic task of engineering: turning an under-defined problem into
+a working solution. A design problem always has more unknowns than equations; the missing
+information is supplied by the decisions of the designer. \Cref{fig:intro-process} shows the
+general course: the problem is raised and defined, synthesis generates the set of possible
+solutions, design screens them, and the result is a favourable or optimal solution. If it is not
+satisfactory, alternatives are sought and the cycle starts again.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[node distance=0.45cm]
+  \node[blk] (a) {problem raised};
+  \node[blk,below=of a] (b) {definition of the problem};
+  \node[blk,below=of b,fill=white] (c) {defined problem};
+  \node[blk,below=of c] (d) {synthesis: generating possible solutions};
+  \node[blk,below=of d,fill=white] (e) {set of possible solutions};
+  \node[blk,below=of e] (f) {design: screening the possible solutions};
+  \node[blk,below=of f,fill=white] (g) {favourable or optimal solution};
+  \node[blk,below=of g,fill=green!12] (h) {proposed solution};
+  \foreach \x/\y in {a/b,b/c,c/d,d/e,e/f,f/g,g/h} \draw[arr] (\x) -- (\y);
+  \node[blk,right=1.2cm of e,fill=orange!12] (alt) {search for\\alternative\\solutions};
+  \draw[arr] (g.east) -| (alt.south); \draw[arr] (alt.north) |- (d.east);
+\end{tikzpicture}
+\caption{The general course of a design task.}
+\label{fig:intro-process}
+\end{figure}
 
 \subsection{Types of design}
 \begin{description}
-  \item[Routine design] The components are given, and so is the procedure for building a
-        system from them that meets the goals and constraints.
+  \item[Routine design] The components are given, and so is the procedure for building a system
+        from them that meets the goals and constraints.
   \item[Innovative design] The components are given, but no procedure is known.
   \item[Creative design] Neither the components nor the procedure are known.
 \end{description}
 Most of this book deals with innovative design: the units are known (reactors, columns, heat
 exchangers), but their selection, connection and sizing have to be found.
 
+\subsection{Constraints on the solutions}
+
+The plausible solutions are a small part of all conceivable ones (\cref{fig:intro-constraints}).
+The set is limited by physical laws, resources, standards, authorities and safety regulations,
+available materials and operations, process control, personnel and time. Recognising these
+constraints early saves the effort of developing alternatives that can never be built.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}
+  \draw[fill=gray!10] (0,0) ellipse (6.0 and 2.6);
+  \draw[fill=blue!10] (0,-0.1) ellipse (3.3 and 1.5);
+  \draw[fill=green!20] (0,-0.3) ellipse (1.5 and 0.75);
+  \node[lbl] at (0,2.25) {all solutions};
+  \node[lbl] at (0,0.95) {possible solutions};
+  \node[lbl] at (0,-0.3) {plausible\\solutions};
+  \foreach \a/\t in {10/physical laws, 40/resources, 140/standards, 170/authorities, 200/safety,
+                     230/materials, 262/operations, 298/process control, 325/personnel, 350/time}
+    \node[lbl,font=\scriptsize\itshape] at ($(0,0)+(\a:4.75 and 1.95)$) {\t};
+\end{tikzpicture}
+\caption{The plausible solutions are bounded by many constraints.}
+\label{fig:intro-constraints}
+\end{figure}
+
 \subsection{Phases of a design project}
 
-A project moves through the definition of the need, conceptual and preliminary design,
-detailed design and development, construction, operation, and finally shutdown and
-decommissioning.
+A project moves through the recognition and definition of a need (research and development),
+conceptual and preliminary design, detailed design and development, construction, operation, and
+finally shutdown and decommissioning (\cref{fig:intro-phases}).
 \begin{itemize}
-  \item \emph{Conceptual design} decides feasibility, the product, the life cycle and
-        social acceptance.
-  \item \emph{Preliminary design} carries out functional analysis, synthesis of alternatives,
-        their evaluation and optimisation, and the definition of the system.
-  \item \emph{Detailed design} fixes performance, reliability, maintainability, operability,
-        productivity, sustainability and economic feasibility.
+  \item \emph{Conceptual design} decides feasibility, the product, the life cycle and social
+        acceptance.
+  \item \emph{Preliminary design} carries out the functional analysis of the system, the
+        synthesis and the fixing of design criteria, the analysis of the alternatives for the
+        synthesis (evaluation and optimisation), and the definition of the system.
+  \item \emph{Detailed design} fixes (1) functional capability and performance, (2) reliability,
+        (3) maintainability, (4) operability, (5) productivity, (6) sustainability and (7)
+        economic feasibility.
+  \item In the \emph{use phase} the plant is operated, controlled, maintained and revamped; its
+        products, by-products, emissions (material, energy, noise) and finally the plant itself are
+        treated in a life-cycle analysis: utilised, neutralised or disposed of.
 \end{itemize}
 
-Two curves dominate the economics of a project. The commitment to a solution grows quickly
-in the early phases, while the money spent is still small. The freedom to change the design,
-and the potential cost savings, shrink just as quickly. Most of the cost of a plant is fixed by
-decisions made in conceptual and preliminary design, when only a few per cent of the budget
-has been spent. This is why systematic methods are most valuable early. The accuracy of cost
-estimates improves along the way, from about $\pm40\,\%$ for an order-of-magnitude estimate
-based on similar plants, through $\pm25\,\%$ for factored estimates and $\pm12\,\%$ for
-preliminary estimates, to $\pm3$--$6\,\%$ for detailed estimates. Only about one idea in a
-hundred reaches the implementation phase.
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=1cm]
+  \foreach \x/\w/\t/\c in {0/2.0/{definition\\of the need}/blue!10, 2.1/2.4/{conceptual and\\preliminary design}/blue!20,
+                            4.6/2.4/{detailed design\\and development}/blue!30, 7.1/1.9/{construction}/orange!25,
+                            9.1/1.9/{operation,\\maintenance}/green!20, 11.1/1.6/{shutdown,\\disposal}/gray!25}
+    \node[draw,fill=\c,minimum width=\w cm,minimum height=1.1cm,anchor=west,lbl,font=\scriptsize] at (\x,0) {\t};
+  \draw[arr] (0,-0.85) -- (12.8,-0.85) node[right,lbl]{time};
+  \draw[decorate,decoration={brace,mirror,amplitude=4pt}] (0,-1.1) -- (7.0,-1.1) node[midway,below=4pt,lbl]{design and realisation phase};
+  \draw[decorate,decoration={brace,mirror,amplitude=4pt}] (7.1,-1.1) -- (12.7,-1.1) node[midway,below=4pt,lbl]{realisation and use phase};
+\end{tikzpicture}
+\caption{Phases of a design project along the life cycle of a plant.}
+\label{fig:intro-phases}
+\end{figure}
 
-\subsection{Design as an iterative process}
+Two sets of curves dominate the economics of a project (\cref{fig:intro-commitment}). The
+commitment to a solution and the system-specific knowledge grow quickly in the early phases, while
+the money spent is still small; the freedom to change the design shrinks just as quickly. In the
+early phases the decisions have a high impact on the system as a whole (systems design); later,
+specialist design has a high impact only on details. Most of the cost of a plant is fixed by
+decisions made in conceptual and preliminary design, when only a few per cent of the budget has
+been spent, and the potential for cost reduction disappears as the project proceeds
+(\cref{fig:intro-potential}). This is why systematic methods are most valuable early.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.72\textwidth]{ch01/commitment.pdf}
+  \caption{Commitment to a solution, money spent, system-specific knowledge and freedom to change
+  over the course of a project (qualitative).}
+  \label{fig:intro-commitment}
+\end{figure}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.66\textwidth]{ch01/cost_potential.pdf}
+  \caption{Cumulative project cost and remaining cost-reduction potential in the phases of a
+  project (qualitative, after the course slides).}
+  \label{fig:intro-potential}
+\end{figure}
+
+\subsection{The uncertainty and cost of estimates}
+
+The accuracy of cost estimates improves as the project advances:
+\begin{center}
+\begin{tabular}{lc}
+\toprule
+Type of estimate & Accuracy \\
+\midrule
+Order of magnitude, from the cost of an existing plant or unit & $\pm40\,\%$ \\
+Factored estimate & $\pm25\,\%$ \\
+Preliminary estimate, from sufficient information & $\pm12\,\%$ \\
+Definitive estimate, from almost complete data, before drawings are final & $\pm6\,\%$ \\
+Detailed estimate, from final drawings, specifications and site surveys & $\pm3\,\%$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+Better estimates cost more. Historical figures (1977 data) give the cost of an estimate as a
+function of the size of the project:
+\begin{center}
+\begin{tabular}{lccc}
+\toprule
+Estimate & $<$ 1 M\$ & 1--5 M\$ & 5--50 M\$ \\
+\midrule
+Study [k\$] & 5--15 ($\approx1.5\,\%$) & 12--30 ($\approx0.6\,\%$) & 20--40 ($\approx0.08\,\%$) \\
+Preliminary [k\$] & 15--35 ($\approx3.5\,\%$) & 30--60 ($\approx1.2\,\%$) & 50--90 ($\approx0.18\,\%$) \\
+Definitive [k\$] & 25--60 ($\approx6.0\,\%$) & 60--120 ($\approx2.4\,\%$) & 100--230 ($\approx0.46\,\%$) \\
+\bottomrule
+\end{tabular}
+\end{center}
+Only about one idea in a hundred reaches the implementation phase: of a hundred preliminary studies,
+one leads to detailed design. Cheap but reliable screening of alternatives is therefore essential,
+and much of this book is about doing it with models instead of expensive studies.
+
+%======================================================================
+\section{Steps of design}\label{sec:intro-steps}
 
 Every design level follows the same cycle (\cref{fig:intro-cycle}):
 \begin{description}
   \item[Synthesis] generate possible solutions (alternatives);
-  \item[Analysis] compute their performance, for example by mass and energy balances;
-  \item[Evaluation] judge them by economics, flexibility, safety and other criteria, and
-        tune the operating parameters by \emph{optimisation}.
+  \item[Analysis] compute their performance, for example by mass and energy balances that fix the
+        operating parameters (flows, temperatures, pressures);
+  \item[Evaluation] judge them by economics, flexibility, safety and other criteria; the operating
+        parameters are fine-tuned by \emph{optimisation}.
 \end{description}
-The plausible solutions are a small part of all conceivable ones. They are limited by physical
-laws, resources, standards, authorities and safety, materials, available operations,
-personnel and time.
 
 \begin{figure}[ht]
 \centering
-\setlength{\unitlength}{1mm}
-\begin{picture}(80,32)
-  \put(30,24){\framebox(20,7){Synthesis}}
-  \put(5,2){\framebox(20,7){Analysis}}
-  \put(55,2){\framebox(20,7){Evaluation}}
-  \put(32,24){\vector(-1,-1){15}}
-  \put(25,5.5){\vector(1,0){30}}
-  \put(63,9){\vector(-1,1){15}}
-\end{picture}
+\begin{tikzpicture}
+  \node[blk,minimum width=2.4cm] (s) at (90:1.6) {Synthesis};
+  \node[blk,minimum width=2.4cm] (a) at (210:1.6) {Analysis};
+  \node[blk,minimum width=2.4cm] (e) at (330:1.6) {Evaluation};
+  \draw[arr] (s) to[bend right=25] (a);
+  \draw[arr] (a) to[bend right=25] (e);
+  \draw[arr] (e) to[bend right=25] (s);
+\end{tikzpicture}
 \caption{The synthesis--analysis--evaluation cycle repeated at every design level.}
 \label{fig:intro-cycle}
 \end{figure}
 
-Two broad approaches can be distinguished. In \emph{conventional design} the designer
-specifies structure and sizes from experience, calculates the system, checks the variables
-against their limits and modifies the design by trial and error. In \emph{model-based design}
-the designer specifies a mathematical model and its constraints, and the structure and sizes
-are found by computer experiments with the model, often by optimisation. If the result is not
-acceptable, the model or the constraints are revised.
+In more detail, a design passes from an abstract to a detailed description through the steps of
+\cref{fig:intro-steps}: problem specification, development of the concept, generation of
+alternatives, analysis, evaluation, and comparison and optimisation. Each step has its own inputs
+and results: design methods produce alternatives, analysis produces their performance, and
+evaluation adds cost, safety and the other criteria.
 
-Software engineering has given names to the life-cycle models used in large projects. The
-\emph{waterfall} model has no feedback to earlier phases, which makes the result rigid and
-sensitive to uncertainty. The \emph{iterative}, \emph{V} and \emph{spiral} models build in
-verification against the requirements and repeated refinement. Process design is closest to the
-spiral model.
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[node distance=0.35cm]
+  \node[blk] (p) {problem specification};
+  \node[blk,below=of p] (c) {development of the concept};
+  \node[blk,below=of c] (g) {generation of alternatives};
+  \node[blk,below=of g] (an) {analysis};
+  \node[blk,below=of an] (ev) {evaluation};
+  \node[blk,below=of ev] (o) {comparison and optimisation};
+  \foreach \x/\y in {p/c,c/g,g/an,an/ev,ev/o} \draw[arr] (\x) -- (\y);
+  \node[lbl,right=1.0cm of g] (gi) {design methods $\to$ alternatives};
+  \node[lbl,right=1.0cm of an] (ai) {models $\to$ performance};
+  \node[lbl,right=1.0cm of ev] (ei) {criteria $\to$ cost, safety, \dots};
+  \foreach \x/\y in {g/gi,an/ai,ev/ei} \draw[dashed] (\x) -- (\y);
+  \draw[arr,gray] ($(p.north west)+(-0.6,0)$) -- ($(o.south west)+(-0.6,0)$);
+  \node[lbl,gray,anchor=east] at ($(p.west)+(-0.7,0)$) {abstract};
+  \node[lbl,gray,anchor=east] at ($(o.west)+(-0.7,0)$) {detailed};
+\end{tikzpicture}
+\caption{Steps of design, from an abstract to a detailed description.}
+\label{fig:intro-steps}
+\end{figure}
 
+When the \emph{concept} is developed, two questions must be answered: do we choose a proven
+solution or depart from the usual, and do we buy a solution (licence a technology) or develop our
+own? When \emph{alternatives are generated}, the sources of information are the literature
+(patents, journal articles, technology encyclopaedias), company data, consultants, and
+brainstorming.
+
+\subsection{From an ill-defined to a well-defined problem}
+
+Real design problems arrive ill-defined. Four steps make them well-defined.
+\begin{enumerate}
+  \item \textbf{Fix the goals}, for example profitability, maximum profit, minimum investment and
+        operating cost, compliance with safety regulations, good controllability, maximum
+        flexibility to fluctuating raw material supply, a plant that fits the available site, and
+        no pollution of the environment. Some of these goals become constraints.
+  \item \textbf{Design the tests} by which the alternatives will be evaluated. No information
+        should be produced that the tests do not use, and every alternative must be tested on the
+        same information. If the toxicity of the chemicals is examined for one alternative, it must
+        be examined for all; if a cost model for heat exchangers needs only area, material and
+        pressure, then only these must be determined when the exchangers are designed.
+  \item \textbf{Define the starting points}: where does the design start, and what is already
+        given or completed?
+  \item \textbf{Identify the space of alternatives}. Make a base case and record where decisions
+        were made that led to it, which other options existed at these points, and which decisions
+        will have to be made later.
+\end{enumerate}
+
+\subsection{Design as teamwork}
+
+Design is done by teams, and the way people work together affects the result. A common model
+classifies behaviour along two axes: open (relationship-oriented, people who feel) or reserved
+(task-oriented, people who direct), and direct (fast pace, people who state) or indirect (slow
+pace, people who ask). The four resulting types are summarised below.
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{1.6cm}XX}
+\toprule
+ & \textbf{Indirect, slow pace} & \textbf{Direct, fast pace} \\
+\midrule
+\textbf{Open} & \emph{Amiable.} Emphasis on cooperation; priority: relationships; focus: to be
+known and trusted; irritated by pushy, aggressive behaviour. ``We are all in this together, so
+let's work as a team.'' & \emph{Expressive.} Emphasis on influencing others and building
+alliances; priority: relationships; focus: interactions; irritated by boring tasks and being
+alone. ``Let me tell you what happened to me\dots'' \\
+\addlinespace
+\textbf{Reserved} & \emph{Analytical.} Emphasis on accuracy and quality; priority: the task;
+focus: details and the process; irritated by surprises and unpredictability. ``Can you give me a
+document of your expectations?'' & \emph{Driver.} Emphasis on dominance and overcoming
+opposition to get results; priority: the task; focus: results; irritated by wasted time and
+indecision. ``I want it done right, and I want it now!'' \\
+\bottomrule
+\end{tabularx}
+\end{center}
+A good design team needs all four: analysts check the models, drivers keep the schedule,
+expressives sell the result, and amiables hold the team together.
+
+%======================================================================
+\section{Design methods and strategies}\label{sec:intro-methods-general}
+
+\subsection{Conventional and model-based design}
+
+Two broad approaches can be distinguished (\cref{fig:intro-conv-model}). In \emph{conventional
+design} the designer specifies structure and sizes from experience, calculates the system, checks
+the variables against their limits and modifies the design by trial and error. In \emph{model-based
+design} the designer specifies a mathematical model of the system's structure and behaviour and its
+constraints; structure and sizes are found by computer experiments with the model, often by
+optimisation. If the result is not acceptable, the model or the constraints are revised.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[node distance=0.35cm,every node/.style={font=\footnotesize}]
+  \begin{scope}
+    \node[lbl,font=\small\bfseries] (t1) {conventional design};
+    \node[blk,below=of t1,text width=3.6cm] (a1) {specify structure and sizes\\(designer's knowledge)};
+    \node[blk,below=of a1,text width=3.6cm] (a2) {calculate the specified system};
+    \node[draw,diamond,aspect=2.6,below=of a2,fill=yellow!10,inner sep=1pt,align=center] (a3) {within\\limits?};
+    \node[blk,below=of a3,fill=green!12] (a4) {stop};
+    \node[blk,left=0.4cm of a2,text width=1.7cm] (a5) {modify sizes};
+    \draw[arr] (a1)--(a2); \draw[arr] (a2)--(a3); \draw[arr] (a3)--node[right]{yes}(a4);
+    \draw[arr] (a3) -| node[near start,below]{no} (a5); \draw[arr] (a5) |- (a1);
+  \end{scope}
+  \begin{scope}[xshift=6.7cm]
+    \node[lbl,font=\small\bfseries] (t2) {model-based design};
+    \node[blk,below=of t2,text width=3.6cm] (b1) {specify the model\\and the constraints};
+    \node[blk,below=of b1,text width=3.6cm] (b2) {structure and sizes from\\computer experiments (optimisation)};
+    \node[draw,diamond,aspect=2.6,below=of b2,fill=yellow!10,inner sep=1pt,align=center] (b3) {acceptable?};
+    \node[blk,below=of b3,fill=green!12] (b4) {stop};
+    \node[blk,right=0.4cm of b2,text width=1.9cm] (b5) {revise model\\or constraints};
+    \draw[arr] (b1)--(b2); \draw[arr] (b2)--(b3); \draw[arr] (b3)--node[right]{yes}(b4);
+    \draw[arr] (b3) -| node[near start,below]{no} (b5); \draw[arr] (b5) |- (b1);
+  \end{scope}
+\end{tikzpicture}
+\caption{Conventional (trial-and-error) and model-based design.}
+\label{fig:intro-conv-model}
+\end{figure}
+
+A design is a sequence of decisions, made with or without experiments. A \emph{decision tree}
+displays the alternatives graphically: a graph of decision nodes and branches that grows as the
+design proceeds, and that is pruned when alternatives are rejected (\cref{sec:intro-decisions}).
+
+\subsection{Heuristic and algorithmic methods}
+
+\emph{Heuristic} methods use rules of thumb: rules based on experience and observation that are not
+strictly proven. They follow an inductive pattern of thought. \emph{Algorithmic} methods use only
+strictly ordered computational steps, mostly in the search for optimal systems, and follow a
+deductive pattern. Practical methods mix both. Typical design heuristics are
+\begin{enumerate}
+  \item use a batch process if the production is below about \SI{5e5}{kg/year} and several
+        products or grades are made on the same equipment;
+  \item do not place a mixer directly after a splitter;
+  \item store less than \SI{5}{m^3} of liquid in a vertical tank on legs;
+  \item at about 95\,\% conversion, a cascade of five stirred tanks is equivalent to a tubular
+        reactor (compare \cref{ex:reac-cascade});
+  \item in catalytic reactors use particle diameters of about \SI{0.1}{mm} for fluidised beds,
+        \SI{1}{mm} for slurry reactors and \SI{5}{mm} for packed beds;
+  \item remove an inert impurity present in large amounts before the further steps;
+  \item use dilution if the heat load of a reactor exceeds about \SI{6.3e6}{J/h};
+  \item for liquid separations, if several methods are suitable, prefer energy-based methods
+        (distillation) to mass-based ones (absorption, extraction), and those to transport-based
+        ones (membranes);
+  \item complete recovery of a dissolved substance as crystals by evaporation is possible only
+        down to the eutectic composition;
+  \item use electric motors up to about 100~HP; they are applicable up to \num{20000}~HP.
+\end{enumerate}
+Heuristics are fast and capture valuable experience, but they may conflict with each other and
+their range of validity is rarely stated. The optimisation methods of the later chapters can test
+them: the CSTR cascade of \cref{ch:reactor} and the column sequences of \cref{ch:sim} are examples.
+
+\subsection{Design strategies}
+
+A \emph{goal-driven} (top-down) strategy formulates the global task and decomposes it into subtasks
+as far as possible, until domain-specific data give the solution of the subtasks. It suits routine
+design. A \emph{data-driven} (bottom-up) strategy collects the available domain-specific data and
+examines everything that can be inferred from them until a solution is found. It suits innovative
+and creative design. Every technology itself has a life cycle (\cref{fig:intro-lifecycle}): after a
+concept and the birth of the process, initial development raises its potential, which is exploited
+in operation until the technology declines and is replaced.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.62\textwidth]{ch01/technology_lifecycle.pdf}
+  \caption{The life cycle of a technology (qualitative).}
+  \label{fig:intro-lifecycle}
+\end{figure}
+
+\subsection{Life-cycle models of design projects}
+
+Large engineering projects, and software projects in particular, have given names to the models
+used to organise the work (\cref{fig:intro-lifecycle-models}).
+\begin{itemize}
+  \item The \emph{waterfall} model \citep{royce1970} proceeds from the specification of
+        requirements through system design and implementation to testing, without feedback to
+        earlier phases. The designed system is therefore rigid and sensitive to uncertainty.
+  \item The \emph{iterative} model repeats specification, design, implementation and testing, and
+        review until the product is finished.
+  \item The \emph{V model} pairs every design level with a verification level: requirements with
+        acceptance testing, preliminary design with system testing, detailed design with
+        integration testing, and the design of the elements with the testing of the units.
+  \item The \emph{spiral} model \citep{boehm1988} repeats four activities on an outward spiral:
+        determining objectives, alternatives and constraints; evaluating alternatives and resolving
+        risks; developing and verifying the next-level product; and planning the next phase
+        (\cref{fig:intro-spiral}).
+\end{itemize}
+Process design is closest to the spiral model: every pass, from the order-of-magnitude estimate to
+the detailed design, repeats synthesis, analysis and evaluation with more information and less risk.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\scriptsize}]
+  % waterfall
+  \begin{scope}
+    \node[lbl,font=\footnotesize\bfseries] at (2.6,0.7) {waterfall};
+    \foreach \i/\t in {0/requirements,1/system design,2/implementation,3/system testing}
+      \node[blk,font=\scriptsize,minimum width=1.9cm,anchor=west] (w\i) at (1.2*\i,-0.85*\i) {\t};
+    \foreach \i/\j in {0/1,1/2,2/3} \draw[arr] (w\i.east) -| (w\j.north);
+  \end{scope}
+  % iterative
+  \begin{scope}[xshift=9.6cm,yshift=-1.25cm]
+    \node[lbl,font=\footnotesize\bfseries] at (0,1.95) {iterative};
+    \node[blk,font=\scriptsize] (i1) at (0,1.2) {specification};
+    \node[blk,font=\scriptsize] (i2) at (1.35,0) {design};
+    \node[blk,font=\scriptsize] (i3) at (0,-1.2) {implementation, test};
+    \node[blk,font=\scriptsize] (i4) at (-1.35,0) {review};
+    \draw[arr] (i1) -| (i2); \draw[arr] (i2) |- (i3); \draw[arr] (i3) -| (i4); \draw[arr] (i4) |- (i1);
+    \node[blk,fill=green!12,font=\scriptsize] (i5) at (0,-2.05) {finished};
+    \draw[arr] (i3) -- (i5);
+  \end{scope}
+  % V model
+  \begin{scope}[yshift=-5.0cm,xshift=0.6cm]
+    \node[lbl,font=\footnotesize\bfseries] at (4.6,0.75) {V model};
+    \foreach \i/\l/\r in {0/requirements/acceptance testing,1/preliminary design/system testing,2/detailed design/integration testing,3/element design/unit testing}{
+      \node[blk,font=\scriptsize,minimum width=2.4cm] (l\i) at (0.9*\i,-0.9*\i) {\l};
+      \node[blk,font=\scriptsize,minimum width=2.4cm,fill=orange!12] (r\i) at (9.2-0.9*\i,-0.9*\i) {\r};
+      \draw[dashed,gray] (l\i) -- node[above,font=\tiny]{validation} (r\i);}
+    \foreach \i/\j in {0/1,1/2,2/3} {\draw[arr] (l\i.south) -- (l\j.north); \draw[arr] (r\j.north) -- (r\i.south);}
+    \node[blk,font=\scriptsize,fill=white] (imp) at (4.6,-3.7) {implementation};
+    \draw[arr] (l3.south) |- (imp); \draw[arr] (imp) -| (r3.south);
+    \node[lbl] at (0.5,-3.7) {design}; \node[lbl] at (8.7,-3.7) {realisation};
+  \end{scope}
+\end{tikzpicture}
+\caption{Life-cycle models of design projects: waterfall (top left), iterative (top right) and V model (bottom).}
+\label{fig:intro-lifecycle-models}
+\end{figure}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.45\textwidth]{ch01/spiral_model.pdf}
+  \caption{The spiral model: every turn passes through the four quadrants with a more developed
+  product.}
+  \label{fig:intro-spiral}
+\end{figure}
+
+\Cref{tab:intro-integrated} shows how the life cycle of an integrated design project is organised in
+practice: the conditions (goals, raw materials, site, utilities, prices, constraints, software)
+feed three successive phases, each combining process integration, design and simulation.
+
+\begin{table}[ht]
+\centering
+\small
+\caption{Activities in the phases of an integrated design project.}
+\label{tab:intro-integrated}
+\begin{tabularx}{\textwidth}{XXX}
+\toprule
+\textbf{Conceptual design} & \textbf{Preliminary design} & \textbf{Detailed design} \\
+\midrule
+flowsheet; mass and energy balances; energy and emission targets; solvents; reaction and
+separation systems; safety and hazards; plant control; preliminary cost estimate &
+steady-state and dynamic models; optimisation; heat exchangers; distillation systems; heat and
+power; process flow diagram (PFD); main units and their control; more detailed cost estimate &
+drawings; 3D model; utility systems; water treatment; piping and instrumentation diagram (P\&ID);
+special equipment; process descriptions; detailed cost estimate \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+%======================================================================
 \section{Systematic design methods}\label{sec:intro-methods}
 
-\emph{Heuristic} methods use rules of thumb: rules based on experience that are not strictly
-proven. A few examples:
-\begin{itemize}
-  \item use a batch process below about \SI{5e5}{kg/year} of production, or when several products
-        are made on the same equipment;
-  \item do not place a mixer directly after a splitter;
-  \item at about 95\,\% conversion, a cascade of five stirred tanks is equivalent to a tubular
-        reactor;
-  \item remove an inert impurity present in large amounts early in the process;
-  \item for liquid separations prefer energy-based methods (distillation) to mass-based ones
-        (absorption, extraction), and those to transport-based ones (membranes).
-\end{itemize}
-\emph{Algorithmic} methods use strictly ordered computational steps, mostly in the search for
-optimal systems. Practical methods mix both.
-
-Systematic design methods fall into three groups.
+Systematic design methods fall into three groups \citep{biegler1997,dimian2003}.
 \begin{enumerate}
-  \item \textbf{Heuristic methods}, above all the hierarchical procedure, which decomposes the
-        problem and makes decisions level by level.
-  \item \textbf{Thermodynamic methods}: pinch analysis for heat integration, residue curve maps
-        for the separation of mixtures, and the attainable region for reactor networks.
-  \item \textbf{Optimisation-based methods}: mathematical programming, in which synthesis is
-        formulated as finding the optimum of an economic objective subject to constraints, and
-        \emph{superstructure optimisation}, in which all alternatives are embedded in a single
-        structure and the best is selected by solving one optimisation problem
+  \item \textbf{Heuristic methods}, above all the \emph{hierarchical} procedure, which decomposes
+        the complex problem into subproblems and makes the design decisions level by level
+        (\cref{sec:intro-douglas}).
+  \item \textbf{Thermodynamic methods}: \emph{pinch analysis}, which designs heat recovery from the
+        optimisation of energy use; \emph{phase-diagram} (residue curve map) analysis, which designs
+        the separation of mixtures from their thermodynamic behaviour; and the \emph{attainable
+        region}, which synthesises reactor networks from the mathematical analysis of reaction-rate
+        vectors.
+  \item \textbf{Optimisation-based methods}: \emph{mathematical programming}, in which a synthesis
+        problem is formulated as the search for the optimum of an economic objective subject to
+        constraints, and \emph{superstructure optimisation}, in which the many alternatives are
+        embedded in a single structure and the best is selected by analysing that structure
         (\cref{ch:repr,ch:milp,ch:sim}).
 \end{enumerate}
 
-The design of a process is often pictured as an \emph{onion}. At the core is the reactor (R),
-then the separation system (S), the heat exchanger network (H) and the utilities (U). R and S
-are fixed by the mass balance: this is \emph{process synthesis}. H and U refine the flowsheet
-through the energy balance: this is \emph{process integration}. Until about 1990 these layers
-were designed one after the other. Integrated process design also considers environmental
-impact (E) and controllability and safety (C) from the start.
+The design of a process is often pictured as an \emph{onion} (\cref{fig:intro-onion}). At the core
+is the reactor or conversion subsystem (R), then the separation subsystem (S), the heat exchanger
+network (H) and the utilities (U). R and S are fixed by the mass balance and give the basic
+structure of the flowsheet: this is \emph{process synthesis}. H and U refine the flowsheet through
+the energy balance: this is \emph{process integration}. Until about 1990 these layers were designed
+one after the other. \emph{Integrated process design} also considers the environment (E) and
+controllability and safety (C) from the start.
 
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}
+  \begin{scope}
+    \foreach \r/\c/\t in {2.0/gray!15/U, 1.5/orange!20/H, 1.0/green!20/S, 0.5/blue!25/R}{
+      \fill[\c,draw=black!60] (0,0) circle (\r);
+      \node[font=\bfseries] at (0,\r-0.25) {\t};}
+    \node[lbl] at (0,-2.4) {process synthesis (R, S) and\\process integration (H, U)};
+  \end{scope}
+  \begin{scope}[xshift=6.2cm]
+    \fill[gray!15,draw=black!60] (0,0) circle (2.0); \fill[orange!20,draw=black!60] (0,0) circle (1.5);
+    \fill[green!20,draw=black!60] (0,0) circle (1.0); \fill[blue!25,draw=black!60] (0,0) circle (0.5);
+    \foreach \r/\t in {2.0/U,1.5/H,1.0/S,0.5/R} \node[font=\bfseries] at (0,\r-0.25) {\t};
+    \fill[red!25,draw=black!60,opacity=0.85] (-2.0,-2.0) rectangle (-1.25,2.0) node[midway,font=\bfseries,opacity=1]{E};
+    \fill[violet!25,draw=black!60,opacity=0.85] (1.25,-2.0) rectangle (2.0,2.0) node[midway,font=\bfseries,opacity=1]{C};
+    \node[lbl] at (0,-2.4) {integrated process design:\\environment (E), control and safety (C)};
+  \end{scope}
+\end{tikzpicture}
+\caption{The onion model of process design (left) and integrated process design (right).
+R: reactor, S: separation, H: heat exchanger network, U: utilities.}
+\label{fig:intro-onion}
+\end{figure}
+
+%======================================================================
 \section{Hierarchical design and economic potential}\label{sec:intro-douglas}
 
-\citet{douglas1988} proposed a hierarchy of decisions, each level adding detail to the previous
-one:
+\citet{douglas1988} proposed a hierarchy of decisions, each level adding detail to the previous one:
 \begin{enumerate}
   \setcounter{enumi}{-1}
   \item problem statement;
-  \item batch, continuous or discrete-event process;
+  \item batch, continuous or discrete-event process (decided by heuristics);
   \item input--output structure;
   \item recycle structure;
   \item conversion (reactor) subsystem;
@@ -195,72 +722,178 @@ one:
   \item evaluation of the alternatives.
 \end{enumerate}
 At each level the \emph{economic potential} is updated,
-\begin{equation}
+\begin{equation}\label{eq:intro-ep}
   EP_i = \begin{cases}
-     \text{revenue} - \text{costs of raw materials}, & i = 2,\\
+     \text{value of products} + \text{value of by-products} - \text{cost of raw materials}, & i = 2,\\
      EP_{i-1} - \text{cost of implementing level } i, & i > 2,
   \end{cases}
 \end{equation}
-and an alternative is dropped as soon as its economic potential becomes negative. The procedure
-rests on a few principles. The design is developed on several levels of abstraction, from the
-top down. Specifications are refined step by step, and the constraints of a higher level are
-passed down while new constraints from the more detailed level are added. Every level uses the
-synthesis--analysis--evaluation cycle, and its result becomes the specification of the next
-level.
+and an alternative is dropped as soon as its economic potential becomes negative.
+\Cref{fig:intro-douglas} shows how the flowsheet develops over levels 2 to 4. At level 2 the
+process is a black box with feed streams, products and by-products (gas, liquid, solid). At level 3
+the conversion and separation subsystems appear, connected by liquid recycle and by a gas recycle
+with compressor and purge. At level 4 the separation subsystem is split into a phase separator and
+vapour, liquid and solid recovery systems.
 
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=0.92,transform shape,every node/.style={font=\scriptsize}]
+  % level 2
+  \node[lbl,font=\footnotesize\bfseries,anchor=west] at (-1.5,1.1) {level 2: input--output structure};
+  \node[blk,minimum width=2.6cm,minimum height=0.9cm] (p) at (1.5,0) {process};
+  \node (f) at (-1.2,0) {feeds}; \node (pr) at (4.4,0.3) {products}; \node (bp) at (4.4,-0.3) {by-products};
+  \draw[arr] (f) -- (p); \draw[arr] (p.east)+(0,0.3) -- (pr); \draw[arr] ($(p.east)+(0,-0.3)$) -- (bp);
+  \node[anchor=west] at (5.4,0) {$EP_2 = $ products $+$ by-products $-$ raw materials};
+  % level 3
+  \begin{scope}[yshift=-2.6cm]
+    \node[lbl,font=\footnotesize\bfseries,anchor=west] at (-1.5,1.75) {level 3: recycle structure};
+    \node[blk,minimum height=0.9cm] (r) at (0.9,0) {conversion\\subsystem};
+    \node[blk,minimum height=0.9cm] (s) at (4.0,0) {separation\\subsystem};
+    \node (f3) at (-1.2,0) {feeds};
+    \draw[arr] (f3) -- (r); \draw[arr] (r) -- (s);
+    \draw[arr] (s.south) -- ++(0,-0.5) -| node[near start,below]{liquid recycle} (r.south);
+    \draw[arr] (s.north) -- ++(0,0.5) -| node[near start,above]{gas recycle (compressor, purge)} (r.north);
+    \draw[arr] (s.east) -- ++(1.0,0) node[right]{products};
+    \node[anchor=west] at (7.0,-0.5) {$EP_3 = EP_2 - $ cost of level 3};
+  \end{scope}
+  % level 4
+  \begin{scope}[yshift=-5.9cm]
+    \node[lbl,font=\footnotesize\bfseries,anchor=west] at (-1.5,1.5) {level 4: separation subsystem};
+    \node[blk,minimum height=0.9cm] (r4) at (0.6,0) {conversion};
+    \node[blk,minimum height=0.9cm] (ph) at (3.0,0) {phase\\separation};
+    \node[blk,font=\scriptsize] (v) at (5.6,0.9) {vapour recovery};
+    \node[blk,font=\scriptsize] (l) at (5.6,0) {liquid separation};
+    \node[blk,font=\scriptsize] (so) at (5.6,-0.9) {solid separation};
+    \draw[arr] (r4) -- (ph); \draw[arr] (ph) -- (v); \draw[arr] (ph) -- (l); \draw[arr] (ph) -- (so);
+    \foreach \n in {v,l,so} \draw[arr] (\n.east) -- ++(0.6,0);
+    \node[anchor=west] at (7.3,0) {products, by-products, solvent};
+    \draw[arr,dashed] (l.south west) to[bend left=10] node[below,pos=0.7]{recycle} (r4.south);
+    \node[anchor=west] at (7.3,-0.9) {$EP_4 = EP_3 - $ cost of level 4};
+  \end{scope}
+\end{tikzpicture}
+\caption{Development of the flowsheet in Douglas' hierarchy, levels 2 to 4.}
+\label{fig:intro-douglas}
+\end{figure}
+
+The procedure rests on a few principles.
+\begin{enumerate}
+  \item The design of the system is developed on several levels of abstraction.
+  \item The design proceeds from the higher to the lower levels of abstraction.
+  \item The design specifications are refined and extended step by step.
+  \item Consistency between the levels is ensured by transforming the constraints: the
+        constraints of a level are passed down to the lower level, and the new constraints induced
+        by the more detailed specifications of the lower level are added.
+  \item The refinement follows the principles of decomposition and coordination.
+  \item At every level of abstraction, the implementation of the design uses the
+        synthesis--analysis--evaluation cycle.
+  \item The implementation of each level serves as the specification of the next level, which also
+        fixes the responsibilities between the levels.
+  \item The economic potential of every level is calculated by \cref{eq:intro-ep}.
+\end{enumerate}
+
+%======================================================================
 \section{Decisions under uncertainty}\label{sec:intro-decisions}
 
-Design decisions are made before the future is known: prices, demand and regulations may
-change. Consider three decisions $d_1, d_2, d_3$ and three possible future situations
-$s_1, s_2, s_3$ with the pay-off table
+Design decisions are made before the future is known: prices, demand and regulations may change.
+Consider three decisions $d_1, d_2, d_3$ and three possible future situations $s_1, s_2, s_3$ with
+the pay-off table and the corresponding regret table, in which each entry is the loss compared with
+the best decision for that situation:
 \begin{center}
-\begin{tabular}{cccc}
+\begin{tabular}{c ccc c ccc}
 \toprule
- & $s_1$ & $s_2$ & $s_3$ \\
+ & \multicolumn{3}{c}{pay-off $V_{ij}$} & & \multicolumn{3}{c}{regret $\max_k V_{kj} - V_{ij}$} \\
+\cmidrule(lr){2-4}\cmidrule(lr){6-8}
+ & $s_1$ & $s_2$ & $s_3$ & & $s_1$ & $s_2$ & $s_3$ \\
 \midrule
-$d_1$ & 4 & 4 & $-2$ \\
-$d_2$ & 0 & 3 & $-1$ \\
-$d_3$ & 1 & 5 & $-3$ \\
+$d_1$ & 4 & 4 & $-2$ & & 0 & 1 & 1 \\
+$d_2$ & 0 & 3 & $-1$ & & 4 & 2 & 0 \\
+$d_3$ & 1 & 5 & $-3$ & & 3 & 0 & 2 \\
 \bottomrule
 \end{tabular}
 \end{center}
 When nothing is known about the probabilities of the situations, several criteria are used.
 \begin{itemize}
-  \item \emph{Optimistic} (maximax): choose the decision with the best best case, here $d_3$
-        (5).
+  \item \emph{Optimistic} (maximax): choose the decision with the best best case, here $d_3$ (5).
   \item \emph{Pessimistic} (maximin, Wald): choose the decision with the best worst case, here
         $d_2$ ($-1$).
-  \item \emph{Minimax regret} (Savage): for each situation compute the regret, the loss compared
-        with the best decision for that situation; choose the decision whose largest regret is
-        smallest, here $d_1$ (maximum regret 1).
-  \item \emph{Insufficient reason} (Laplace): treat the situations as equally likely and choose
-        the best average, here $d_1$ (2).
+  \item \emph{Minimax regret} (Savage): choose the decision whose largest regret is smallest, here
+        $d_1$ (maximum regret 1, against 4 and 3).
+  \item \emph{Insufficient reason} (Laplace, 1825): treat the situations as equally likely and choose
+        the best average, here $d_1$ (2, against 0.67 and 1).
 \end{itemize}
-When probabilities are known, for example $P(s) = (0.5, 0.3, 0.2)$, the \emph{expected value}
-criterion $E[V(d_i)] = \sum_j P(s_j)V_{ij}$ gives $2.8$, $0.7$ and $1.4$, so $d_1$ is chosen.
-Decision trees chain such choices over several stages. The criteria encode different attitudes
-to risk, and the designer has to state which one is used.
+When probabilities are known, the \emph{expected value} criterion
+\begin{equation}
+  E[V(d_i)] = \sum_{j=1}^{N} P(s_j)\,V_{ij}
+\end{equation}
+is used. A decision tree (\cref{fig:intro-tree}) displays the calculation: a square node for the
+decision, round chance nodes for the situations with their probabilities, and the pay-offs at the
+leaves. With $P(s) = (0.5, 0.3, 0.2)$ the expected values are 2.8, 0.7 and 1.4, so $d_1$ is
+chosen. \Cref{fig:intro-ev} shows how robust this choice is: as the probability of the bad situation
+$s_3$ grows (with the other two keeping their ratio), $d_1$ remains best up to $P(s_3) = 0.745$,
+after which the cautious $d_2$ takes over. Decision trees chain such choices over several stages.
+The criteria encode different attitudes to risk, and the designer has to state which one is used.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\scriptsize},
+    dec/.style={draw,fill=blue!15,minimum size=5mm},
+    chance/.style={draw,circle,fill=orange!20,minimum size=5mm}]
+  \node[dec] (D) at (0,0) {};
+  \foreach \i/\y/\a/\b/\c/\ev in {1/2.6/4/4/-2/2.8, 2/0/0/3/-1/0.7, 3/-2.6/1/5/-3/1.4}{
+    \node[chance] (C\i) at (3,\y) {};
+    \draw (D) -- node[above,sloped]{$d_\i$} (C\i);
+    \node[below=1pt of C\i,font=\scriptsize\itshape] {$E = \ev$};
+    \node[anchor=west] (L\i1) at (6.5,\y+0.75) {$s_1$: pay-off $\a$};
+    \node[anchor=west] (L\i2) at (6.5,\y) {$s_2$: pay-off $\b$};
+    \node[anchor=west] (L\i3) at (6.5,\y-0.75) {$s_3$: pay-off $\c$};
+    \draw (C\i) -- node[above,sloped]{0.5} (L\i1.west);
+    \draw (C\i) -- node[above,pos=0.8]{0.3} (L\i2.west);
+    \draw (C\i) -- node[below,sloped]{0.2} (L\i3.west);
+  }
+\end{tikzpicture}
+\caption{Decision tree for the pay-off table with $P(s) = (0.5, 0.3, 0.2)$. Square: decision node;
+circles: chance nodes with the expected value of each decision.}
+\label{fig:intro-tree}
+\end{figure}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.58\textwidth]{ch01/expected_value.pdf}
+  \caption{Expected pay-off of the three decisions as a function of the probability of situation
+  $s_3$.}
+  \label{fig:intro-ev}
+\end{figure}
 
 \begin{keypoint}
-Design is an inverse problem solved by repeated analysis. The early, conceptual decisions fix
-most of the cost, so they deserve systematic methods: hierarchical decomposition, thermodynamic
-insight and optimisation, which the following chapters develop.
+Design is an inverse problem solved by repeated analysis, within the constraints of physical laws,
+resources, regulations and time. The early, conceptual decisions fix most of the cost while little
+money has been spent and estimates are still uncertain, so they deserve systematic methods:
+hierarchical decomposition with the economic potential, thermodynamic insight, and optimisation,
+which the following chapters develop. Decisions under uncertainty need an explicitly stated
+criterion.
 \end{keypoint}
 
 \section*{Exercises}
 \addcontentsline{toc}{section}{Exercises}
 \begin{enumerate}
-  \item Compute the regret table of \cref{sec:intro-decisions} and verify the minimax-regret
-        decision. Which decision does the expected-value criterion choose if
-        $P(s) = (0.2, 0.3, 0.5)$?
+  \item Verify the regret table of \cref{sec:intro-decisions}. Which decision does the
+        expected-value criterion choose if $P(s) = (0.2, 0.3, 0.5)$? Check with the notebook.
   \item Apply the first four levels of Douglas' hierarchy to the production of ethanol by the
-        hydration of ethylene, with diethyl ether as by-product.
-  \item List three heuristics from your own field and decide whether each could be replaced by
-        an optimisation model.
+        hydration of ethylene, with diethyl ether as by-product. Sketch the flowsheets of
+        \cref{fig:intro-douglas} for this process.
+  \item Take a design problem from your own work or studies and make it well-defined with the four
+        steps of \cref{sec:intro-steps}.
+  \item List three heuristics from your own field and decide whether each could be replaced by an
+        optimisation model. Which chapter of this book would you use?
+  \item Using the table of estimate costs, what fraction of the project budget would three
+        preliminary studies of a 3~M\$ project consume? Comment on the value of model-based
+        screening.
 \end{enumerate}
 
 \section*{Further reading}
 \addcontentsline{toc}{section}{Further reading}
-\citet{douglas1988} is the classic text on hierarchical conceptual design.
-\citet{biegler1997} covers systematic, optimisation-based methods, and \citet{dimian2008}
-presents computer-aided case studies.
+\citet{douglas1988} is the classic text on hierarchical conceptual design. \citet{biegler1997}
+covers systematic, optimisation-based methods, \citet{dimian2003} integrated design and simulation,
+and \citet{dimian2008} computer-aided case studies. \citet{boulding1956} and \citet{wiener1948} are
+the classic sources of systems theory; \citet{royce1970} and \citet{boehm1988} introduced the
+waterfall and spiral models.
