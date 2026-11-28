@@ -1,0 +1,63 @@
+% ---------------------------------------------------------------- packages
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[a4paper,margin=2.6cm]{geometry}
+\usepackage{amsmath,amssymb,bm}
+\usepackage{graphicx}
+\usepackage{booktabs,tabularx,multirow}
+\usepackage{siunitx}
+\usepackage[dvipsnames]{xcolor}
+\usepackage{listings}
+\usepackage[most]{tcolorbox}
+\usepackage[round,authoryear]{natbib}
+\usepackage{hyperref}
+\usepackage[capitalise,noabbrev]{cleveref}
+
+\graphicspath{{book/figures/}}
+\hypersetup{colorlinks=true,linkcolor=MidnightBlue,citecolor=MidnightBlue,urlcolor=MidnightBlue}
+\sisetup{per-mode=symbol}
+
+% ---------------------------------------------------------------- notation
+\newcommand{\vect}[1]{\bm{#1}}
+\newcommand{\mat}[1]{\mathbf{#1}}
+\newcommand{\T}{^{\mathsf{T}}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\R}{\mathbb{R}}
+
+% ---------------------------------------------------------------- code listings
+\lstdefinestyle{py}{
+  language=Python,
+  basicstyle=\ttfamily\small,
+  keywordstyle=\color{MidnightBlue}\bfseries,
+  commentstyle=\color{gray}\itshape,
+  stringstyle=\color{BrickRed},
+  showstringspaces=false,
+  breaklines=true,
+  frame=single, rulecolor=\color{gray!40},
+  backgroundcolor=\color{gray!4},
+  xleftmargin=0.5em, framexleftmargin=0.5em,
+  columns=fullflexible, keepspaces=true,
+  literate={–}{{--}}1 {τ}{{$\tau$}}1
+}
+\lstset{style=py}
+
+% ---------------------------------------------------------------- boxes
+\newtcolorbox{objectives}{colback=MidnightBlue!5,colframe=MidnightBlue!70,
+  title=Learning objectives,fonttitle=\bfseries,breakable}
+\newtcolorbox{notebook}[1]{colback=ForestGreen!5,colframe=ForestGreen!70,
+  title=Companion notebook,fonttitle=\bfseries,breakable,
+  after title={\hfill\texttt{#1}}}
+\newtcolorbox{keypoint}{colback=Goldenrod!8,colframe=Goldenrod!80!black,
+  title=Key point,fonttitle=\bfseries,breakable}
+\newtcolorbox[auto counter,number within=chapter]{example}[1][]{colback=white,
+  colframe=gray!60,fonttitle=\bfseries,breakable,
+  title={Example~\thetcbcounter\ifstrempty{#1}{}{: #1}}}
+
+% ---------------------------------------------------------------- drafting aids
+% \chapterstatus{...} marks chapters that are still an outline.
+\newcommand{\chapterstatus}[1]{%
+  \begin{tcolorbox}[colback=red!4,colframe=red!50!black,title=Draft status,fonttitle=\bfseries]
+  #1\end{tcolorbox}}
+\newcommand{\source}[1]{\par\noindent{\small\raggedright\color{gray}Source material: #1\par}}

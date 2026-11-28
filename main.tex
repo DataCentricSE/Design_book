@@ -1,0 +1,48 @@
+% Design: Process Synthesis and Optimization
+% Main document. On Overleaf set "Main document" to main.tex (repository root).
+\documentclass[11pt,a4paper,openany]{book}
+\input{book/preamble}
+
+\title{\textbf{Design}\\[0.4em]\Large Process Synthesis and Optimization\\[0.3em]
+\large Theory and Practice with Python}
+\author{Alex Kummer\\[0.3em]\small Department of Process Engineering, University of Pannonia}
+\date{Draft, \today}
+
+\begin{document}
+\frontmatter
+\maketitle
+\tableofcontents
+\input{book/chapters/preface}
+
+\mainmatter
+\part{Foundations}
+\input{book/chapters/ch01_introduction}
+
+\part{Process Synthesis}
+\input{book/chapters/ch02_representation}
+\input{book/chapters/ch03_flowsheeting}
+
+\part{Mathematical Programming for Design}
+\input{book/chapters/ch04_linear_programming}
+\input{book/chapters/ch05_duality}
+\input{book/chapters/ch06_milp}
+\input{book/chapters/ch07_nlp}
+\input{book/chapters/ch08_global}
+\input{book/chapters/ch09_simulator_optimization}
+
+\part{Reactors and Experiments}
+\input{book/chapters/ch10_reactor_design}
+\input{book/chapters/ch11_doe}
+\input{book/chapters/ch12_mbdoe}
+
+\part{Data-Driven Optimisation}
+\input{book/chapters/ch13_bayesian_optimization}
+
+\appendix
+\input{book/chapters/appA_python}
+\input{book/chapters/appB_aspen}
+
+\backmatter
+\bibliographystyle{plainnat}
+\bibliography{book/refs}
+\end{document}

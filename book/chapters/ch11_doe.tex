@@ -1,0 +1,416 @@
+\chapter{Design of Experiments and Response Surfaces}\label{ch:doe}
+
+\begin{objectives}
+After working through this chapter you will be able to
+\begin{itemize}
+  \item explain why changing one factor at a time is an inefficient and potentially
+        misleading way to study a process;
+  \item set up two-level full and fractional factorial designs in coded variables and
+        estimate main effects and interactions;
+  \item use replicated centre points to estimate pure error and to test for curvature;
+  \item build a central composite design, fit a second-order response surface, and
+        judge it with ANOVA and a lack-of-fit test;
+  \item locate and classify the stationary point of a response surface by canonical
+        analysis, and recognise a ridge;
+  \item explain when a space-filling design, such as a Latin hypercube, is preferable.
+\end{itemize}
+\end{objectives}
+
+\begin{notebook}{notebooks/ch11\_design\_of\_experiments.ipynb}
+Every number and figure in this chapter is produced by the companion notebook. The
+experiments are run on a simulated reactor, so you can repeat them, change the design,
+and compare your conclusions with the true answer.
+\end{notebook}
+
+\section{Why design experiments?}\label{sec:doe-why}
+
+The previous chapters assumed that a model of the process is available. In practice the
+model is often the \emph{result} of experiments, or there is no reliable model at all and
+the engineer has to improve the process directly from measurements. Experiments are
+expensive: a laboratory run may take a day, a pilot-plant campaign a month, and a
+rigorous flowsheet simulation inside an optimisation loop several minutes. The question
+is therefore not only \emph{what} to measure but \emph{where}: which combinations of the
+operating variables give the most information for a fixed number of runs.
+
+The intuitive approach is to change \emph{one factor at a time} (OFAT): fix all variables
+but one, find the best value of that one, then move to the next. OFAT has two serious
+drawbacks. First, it cannot detect \emph{interactions}, that is, situations in which the
+effect of one factor depends on the level of another. Interactions are the rule rather
+than the exception in chemical processes: the best residence time of a reactor depends on
+its temperature. Second, OFAT uses each run to learn about a single factor only, so it
+needs more runs for the same precision. \emph{Design of experiments} (DoE) replaces OFAT
+by plans in which several factors are changed simultaneously according to a structure that
+makes the effects separable \citep{box2005,montgomery2019}.
+
+The terminology used in this chapter is the following.
+\begin{description}
+  \item[Factor] an input variable that the experimenter sets, such as temperature.
+  \item[Level] a value of a factor used in the design.
+  \item[Response] the measured output, here an economic margin.
+  \item[Run] one experiment at one combination of factor levels.
+  \item[Effect] the change of the response caused by changing a factor.
+\end{description}
+
+\section{The case study: a CSTR as a virtual laboratory}\label{sec:doe-case}
+
+Throughout the chapter we study a continuous stirred-tank reactor (CSTR) in which the
+desired product C is formed from A and B and is consumed in a consecutive side reaction:
+\begin{equation}
+  \mathrm{A} + \mathrm{B} \xrightarrow{\;r_1\;} \mathrm{C}, \qquad
+  \mathrm{C} \xrightarrow{\;r_2\;} \mathrm{D}, \qquad
+  r_1 = k_1(T)\,c_A c_B, \quad r_2 = k_2(T)\,c_C .
+  \label{eq:doe-network}
+\end{equation}
+The rate constants follow the Arrhenius law. The side reaction has the larger activation
+energy ($E_{a,1} = \SI{50}{kJ/mol}$, $E_{a,2} = \SI{90}{kJ/mol}$), so a high
+temperature speeds up the reactor but destroys selectivity. The steady-state balances of
+the isothermal CSTR with residence time $\tau$ and feed ratio $r = c_{B0}/c_{A0}$ give the
+yield of C, $Y_C = c_C/c_{A0}$. A long residence time gives a high conversion but needs a
+large reactor; an excess of B speeds up the main reaction but B is not recovered. We
+therefore study the specific economic margin
+\begin{equation}
+  \Phi(\tau, T, r) = Y_C - c_B\,(r - 1) - c_\tau\,\tau,
+  \label{eq:doe-margin}
+\end{equation}
+where the value of C is the unit of money, $c_B = 0.2$ prices the excess of B and
+$c_\tau = \SI{0.005}{min^{-1}}$ represents the capital cost of reactor volume.
+
+In the notebook the model is wrapped in a class \texttt{VirtualLab}. Every call returns
+$\Phi$ with Gaussian measurement noise of standard deviation $0.01$, and the class counts
+the runs. We pretend that the model is unknown and use it only to check the conclusions
+at the end.
+\begin{lstlisting}
+from designopt import CSTRModel, VirtualLab
+lab = VirtualLab(noise_sd=0.01, seed=42)    # the "laboratory"
+y = lab.run(tau=14.0, T=340.0, ratio=1.25)  # one experiment
+\end{lstlisting}
+
+The factors and the region of interest are listed in \cref{tab:doe-factors}. The region
+is a box around the current operating point of the plant.
+
+\begin{table}[ht]
+\centering
+\caption{Factors, levels and coding of the CSTR study.}\label{tab:doe-factors}
+\begin{tabular}{llcccc}
+\toprule
+Factor & Symbol & Low ($-1$) & Centre ($0$) & High ($+1$) & Unit \\
+\midrule
+Residence time & $\tau$ & 8 & 14 & 20 & min \\
+Temperature & $T$ & 330 & 340 & 350 & K \\
+Feed ratio & $r$ & 1.00 & 1.25 & 1.50 & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Coded variables}\label{sec:doe-coding}
+
+Designs are written in \emph{coded variables}
+\begin{equation}
+  x_i = \frac{\xi_i - \xi_{i,0}}{\Delta \xi_i},
+  \label{eq:doe-coding}
+\end{equation}
+where $\xi_i$ is the factor in natural units, $\xi_{i,0}$ the centre of its range and
+$\Delta\xi_i$ the half-range. The low and high levels become $-1$ and $+1$. Coding has two
+benefits. The design matrix of a factorial design becomes orthogonal, so the effects are
+estimated independently of each other. And the regression coefficients get the same
+scale, so their magnitudes can be compared directly, whatever the units of the factors.
+
+\section{Two-level factorial designs}\label{sec:doe-factorial}
+
+\subsection{The full factorial design}
+
+A two-level full factorial design with $k$ factors contains all $2^k$ combinations of the
+levels $\pm 1$, the corners of the cube. For $k=3$ the design matrix is
+\begin{equation}
+  \mat{X}_F =
+  \begin{bmatrix}
+   -1 & -1 & -1\\ +1 & -1 & -1\\ -1 & +1 & -1\\ +1 & +1 & -1\\
+   -1 & -1 & +1\\ +1 & -1 & +1\\ -1 & +1 & +1\\ +1 & +1 & +1
+  \end{bmatrix}.
+\end{equation}
+The eight runs allow the estimation of the model
+\begin{equation}
+  y = \beta_0 + \sum_{i=1}^{3}\beta_i x_i + \sum_{i<j}\beta_{ij}x_ix_j
+      + \beta_{123}x_1x_2x_3 + \varepsilon ,
+  \label{eq:doe-factorial-model}
+\end{equation}
+which has exactly eight coefficients. Because the columns of the model matrix are
+orthogonal, the least-squares estimates are simple averages:
+$\hat\beta_i = \frac{1}{8}\sum_u x_{ui}y_u$. The \emph{effect} of a factor is the average
+change of the response when the factor goes from its low to its high level,
+\begin{equation}
+  \text{effect}_i = \bar y_{x_i=+1} - \bar y_{x_i=-1} = 2\hat\beta_i ,
+\end{equation}
+and interaction effects are defined in the same way from the product columns.
+
+In a real laboratory the order of the runs is \emph{randomised}, so that an unnoticed
+drift, such as catalyst ageing or a change of raw-material batch, does not get confused
+with a factor effect.
+
+\subsection{Centre points and the curvature test}
+
+The model~\eqref{eq:doe-factorial-model} contains no squared terms: it describes a
+response that is linear along each axis. It is good practice to add $n_C$ replicated runs
+at the centre of the design. They cost little and give two pieces of information. First,
+the scatter of the replicates estimates the \emph{pure error} $s_C$, which is independent
+of any model. Second, they test for curvature: if the response is planar, the mean of the
+centre runs equals the mean of the $n_F$ corner runs. The test statistic is
+\begin{equation}
+  t = \frac{\bar y_F - \bar y_C}{s_C\sqrt{1/n_F + 1/n_C}},
+  \label{eq:doe-curvature}
+\end{equation}
+which follows a $t$ distribution with $n_C - 1$ degrees of freedom under the hypothesis
+of no curvature.
+
+\begin{example}[Screening the CSTR]\label{ex:doe-factorial}
+We run the $2^3$ design with $n_C = 4$ centre points, 12 runs in total, in random order.
+\Cref{fig:doe-effects} shows the estimated effects. One effect dominates: the
+$\tau\times T$ interaction ($-0.071$). All main effects are an order of magnitude smaller.
+In OFAT terms this means that the residence time has hardly any effect ``on average'', but
+a strong effect of opposite sign at low and at high temperature. At \SI{330}{K} a longer
+residence time increases the margin; at \SI{350}{K} it decreases it, because C is
+over-reacted to D. An OFAT study started at either temperature would draw the wrong
+conclusion about the other.
+
+The centre runs give $\bar y_C = 0.273$ with pure-error standard deviation
+$s_C = 0.006$. The corner runs give $\bar y_F = 0.224$. \Cref{eq:doe-curvature} gives
+$t = -13.3$, $p < 0.001$. The centre is significantly better than the average corner, so
+the response is curved and the best operating point probably lies \emph{inside} the region.
+A first-order model is not adequate here.
+\end{example}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.62\textwidth]{ch11/effects_pareto.pdf}
+  \caption{Estimated effects on the margin $\Phi$ from the $2^3$ factorial design, sorted
+  by magnitude. The $\tau\times T$ interaction dominates.}
+  \label{fig:doe-effects}
+\end{figure}
+
+\subsection{Fractional factorial designs}
+
+The number of runs of a full factorial grows as $2^k$: seven factors need 128 runs. When
+many factors are screened, most high-order interactions are negligible, and a
+\emph{fractional} factorial design runs only a $2^{-p}$ part of the full design. A half
+fraction $2^{3-1}$ is obtained by writing the full $2^2$ design for $x_1, x_2$ and setting
+the third column by the \emph{generator} $x_3 = x_1x_2$. The price is \emph{aliasing}: the
+column of $x_3$ is identical to the column of the $x_1x_2$ interaction, so the two effects
+cannot be separated. Multiplying the generator by $x_3$ gives the \emph{defining relation}
+$I = x_1x_2x_3$, from which all aliases follow; for example, $x_1 = x_2x_3$.
+
+The \emph{resolution} of a design is the length of the shortest word in the defining
+relation. In a resolution~III design, such as the $2^{3-1}$, main effects are aliased with
+two-factor interactions. In resolution~IV, main effects are clear but two-factor
+interactions are aliased with each other. In resolution~V, both are clear. For the CSTR, a
+$2^{3-1}$ screening design would be a poor choice: the dominant $\tau\times T$ interaction
+would be reported as a large main effect of the feed ratio.
+
+\begin{keypoint}
+Factorial designs estimate interactions, which OFAT cannot. Centre points are cheap
+insurance: they estimate pure error and reveal curvature. Fractional designs save runs at
+the cost of aliasing. Choose the resolution so that the effects you care about are not
+aliased with effects that may be large.
+\end{keypoint}
+
+\section{Response surface methodology}\label{sec:doe-rsm}
+
+Response surface methodology (RSM), introduced by \citet{boxwilson1951}, approximates the
+unknown response locally by a low-order polynomial, and uses the polynomial to move
+towards the optimum \citep{myers2016}. Far from the optimum a first-order model and the
+\emph{method of steepest ascent} are used. Near the optimum, where curvature is
+significant, a second-order model is needed:
+\begin{equation}
+  y = \beta_0 + \sum_{i=1}^{k}\beta_i x_i + \sum_{i=1}^{k}\beta_{ii}x_i^2
+      + \sum_{i<j}\beta_{ij}x_ix_j + \varepsilon
+    = \beta_0 + \vect{x}\T\vect{b} + \vect{x}\T\mat{B}\vect{x} + \varepsilon ,
+  \label{eq:doe-quadratic}
+\end{equation}
+where $\vect{b} = (\beta_1,\dots,\beta_k)\T$, and $\mat{B}$ is symmetric with diagonal
+elements $\beta_{ii}$ and off-diagonal elements $\beta_{ij}/2$. With $k=3$ the model has
+10 coefficients.
+
+\subsection{Central composite designs}
+
+A two-level design cannot estimate the pure quadratic terms $\beta_{ii}$, because
+$x_i^2 = 1$ at every corner. The \emph{central composite design} (CCD) adds $2k$
+\emph{axial} (star) points at $\pm\alpha$ on each axis to the factorial and centre points.
+A CCD therefore has $2^k + 2k + n_C$ runs. With
+\begin{equation}
+  \alpha = (2^k)^{1/4}
+\end{equation}
+the design is \emph{rotatable}: the variance of the prediction depends only on the
+distance from the centre, not on the direction. For $k=3$, $\alpha = 1.682$. A practical
+advantage of the CCD is that it can be built \emph{sequentially}. The factorial and centre
+runs already made for screening are reused, and only the axial points are added. Repeating
+one or two centre points in the second block checks that the process has not drifted
+between the blocks. If the axial points would fall outside the feasible region, a
+\emph{face-centred} design with $\alpha=1$ can be used instead.
+
+\subsection{Fitting and checking the model}
+
+The coefficients of \eqref{eq:doe-quadratic} are estimated by ordinary least squares,
+$\hat{\vect{\beta}} = (\mat{Z}\T\mat{Z})^{-1}\mat{Z}\T\vect{y}$, where $\mat{Z}$ is the model
+matrix. In Python this is a single line with \texttt{statsmodels}:
+\begin{lstlisting}
+import statsmodels.formula.api as smf
+quad = "y ~ x1 + x2 + x3 + I(x1**2) + I(x2**2) + I(x3**2) + x1:x2 + x1:x3 + x2:x3"
+m2 = smf.ols(quad, data=ccd).fit()
+\end{lstlisting}
+Three checks follow.
+\begin{enumerate}
+  \item The \emph{significance} of the individual terms, from their $t$ statistics or from
+        an ANOVA table.
+  \item The \emph{coefficient of determination} $R^2$ and its adjusted version, which
+        penalises the number of terms.
+  \item The \emph{lack-of-fit test}. The residual sum of squares is split into a pure-error
+        part, from the replicated runs, and a lack-of-fit part. The ratio
+        \begin{equation}
+          F = \frac{SS_{\mathrm{LOF}}/\nu_{\mathrm{LOF}}}{SS_{\mathrm{PE}}/\nu_{\mathrm{PE}}}
+        \end{equation}
+        is large when the model misses systematic structure that the noise cannot explain.
+\end{enumerate}
+
+\subsection{Canonical analysis}
+
+Setting the gradient of the fitted model to zero gives the \emph{stationary point}
+\begin{equation}
+  \vect{x}_s = -\tfrac{1}{2}\,\mat{B}^{-1}\vect{b}.
+  \label{eq:doe-stationary}
+\end{equation}
+Its nature follows from the eigenvalues $\lambda_i$ of $\mat{B}$: if all are negative,
+$\vect{x}_s$ is a maximum; if all are positive, a minimum; with mixed signs, a saddle point.
+In the rotated coordinates $\vect{w}$ along the eigenvectors, the model becomes
+$\hat y = \hat y_s + \sum_i \lambda_i w_i^2$. An eigenvalue close to zero means that the
+response hardly changes along that direction: the surface is a \emph{ridge}. On a ridge the
+stationary point is poorly determined and may lie far outside the experimental region.
+This is useful engineering information, because it shows that a whole family of operating
+points is almost equally good.
+
+\begin{example}[Response surface of the CSTR]\label{ex:doe-ccd}
+The 12 runs of \cref{ex:doe-factorial} are augmented with 6 axial points and 2 centre
+points, 20 runs in total. The axial points of $\tau$ are at \SI{3.9}{min} and
+\SI{24.1}{min}, so they are still physically meaningful. The fitted quadratic model has
+$R^2 = 0.91$ (adjusted $0.82$) and residual standard deviation $0.017$. The significant
+terms are $x_1^2$, $x_2^2$ and $x_1x_2$, which confirms the curvature and the $\tau\times T$
+interaction found in the screening. The lack-of-fit test gives $F_{5,5} = 10.8$,
+$p = 0.01$. The quadratic model describes the main shape, but not every detail of the
+true surface over this region.
+
+The eigenvalues of $\hat{\mat{B}}$ are $-0.044$, $-0.0075$ and $-0.0026$. All are negative,
+but two are much smaller than the first: the surface is a ridge. The stationary point lies
+at $\tau = \SI{18.5}{min}$, $T = \SI{335}{K}$, $r = 0.96$, outside the explored region in
+$r$. We do not extrapolate. Instead, we maximise the fitted model within the cube
+$-1\le x_i\le 1$, which gives $\tau = \SI{18.2}{min}$, $T = \SI{335.7}{K}$, $r = 1.00$.
+The predicted margin there is $0.282$.
+
+Because the laboratory is virtual, we can check the result. The true margin at the
+recommended point is $0.268$. The true optimum ($\tau = \SI{13.1}{min}$,
+$T = \SI{340}{K}$, $r = 1.23$) has margin $0.278$. With 20 experiments, RSM has reached
+96\,\% of the best achievable margin, at a different point on the same ridge.
+\Cref{fig:doe-contours} compares the fitted and the true surfaces. Both show the diagonal
+ridge along which a longer residence time is compensated by a lower temperature.
+\end{example}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\textwidth]{ch11/ccd_contours.pdf}
+  \caption{Contours of the margin $\Phi$ in the $\tau$--$T$ plane at feed ratio $r = 1.00$.
+  Left: fitted second-order model with the CCD runs (projected), the explored region
+  (dashed) and the estimated optimum. Right: the true model; the star marks the true
+  optimum, which lies at $r = 1.23$.}
+  \label{fig:doe-contours}
+\end{figure}
+
+\begin{keypoint}
+A second-order model is a local approximation. Trust it inside the region where the
+experiments were made. If the stationary point is outside, or the canonical analysis
+reveals a ridge, recommend the best point inside the region, or run a new design centred
+there.
+\end{keypoint}
+
+\section{Space-filling designs}\label{sec:doe-spacefilling}
+
+Classical designs put most runs on the boundary of the region, because there they give the
+most precise estimates of the coefficients of a \emph{known} low-order polynomial. When the
+form of the model is not known, for example when a flexible surrogate model will be fitted
+to the data, or when the experiments are computer simulations without noise, it is better
+to spread the runs evenly over the whole region. Such designs are called
+\emph{space-filling}.
+
+The most widely used is \emph{Latin hypercube sampling} (LHS) \citep{mckay1979}. The range
+of each factor is divided into $n$ equal intervals, and the $n$ runs are placed so that
+every interval of every factor contains exactly one run. The one-dimensional projections
+are therefore uniform, whatever the number of factors. Among the many possible Latin
+hypercubes, one with a good space-filling property is chosen, for example by maximising the
+minimum distance between points or minimising a discrepancy measure. In Python:
+\begin{lstlisting}
+from scipy.stats import qmc
+sampler = qmc.LatinHypercube(d=3, seed=3, optimization="random-cd")
+X_lhs = 2 * sampler.random(n=20) - 1     # 20 runs in coded units
+\end{lstlisting}
+
+\begin{example}[CCD versus Latin hypercube]
+We spend the same budget, 20 runs, on a Latin hypercube and fit the same quadratic model.
+On a $11\times11\times11$ test grid covering the cube, the root-mean-square prediction error
+is $0.0071$ for the CCD and $0.0072$ for the LHS: for a quadratic model the two designs are
+equally good here. \Cref{fig:doe-lhs} shows the difference in where the runs are placed. The
+LHS covers the interior evenly and has no replicates, so it cannot estimate pure error. It
+is the natural starting design for the Gaussian-process models and Bayesian optimisation of
+\cref{ch:bo}.
+\end{example}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.75\textwidth]{ch11/ccd_vs_lhs.pdf}
+  \caption{Projection of the CCD (left) and of a 20-run Latin hypercube (right) on the
+  $x_1$--$x_2$ plane. The dashed square is the factorial region.}
+  \label{fig:doe-lhs}
+\end{figure}
+
+\section{Choosing a design}\label{sec:doe-choice}
+
+\Cref{tab:doe-choice} summarises when to use which design. The designs of this chapter make
+no use of a mechanistic model. When a model with unknown parameters is available, for
+example a kinetic model, the experiments can be designed to estimate those parameters as
+precisely as possible. This is the subject of model-based design of experiments in
+\cref{ch:mbdoe}.
+
+\begin{table}[ht]
+\centering
+\caption{Choice of an experimental design.}\label{tab:doe-choice}
+\begin{tabularx}{\textwidth}{lXc}
+\toprule
+Goal & Design & Runs for $k=3$ \\
+\midrule
+Screen many factors & Fractional factorial (resolution III--IV), Plackett--Burman & 4--8 \\
+Main effects and interactions & Full factorial with centre points & $8 + n_C$ \\
+Locate an optimum, quadratic model & Central composite or Box--Behnken & 15--20 \\
+Flexible surrogate, simulations & Latin hypercube or other space-filling & $\approx 10k$ \\
+Estimate model parameters & Model-based optimal design (\cref{ch:mbdoe}) & problem-specific \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section*{Exercises}
+\addcontentsline{toc}{section}{Exercises}
+\begin{enumerate}
+  \item Repeat \cref{ex:doe-factorial} with the yield $Y_C$ as response
+        (\texttt{VirtualLab(response="yield")}). Is the curvature still significant? Where
+        is the optimum of the yield, and why does it lie on the boundary of any region?
+  \item Replace the rotatable CCD with a face-centred CCD ($\alpha = 1$). Compare the
+        standard errors of the coefficients and the recommended operating point.
+  \item Increase the measurement noise to \texttt{noise\_sd=0.03}. How many centre-point
+        replicates are needed to detect the curvature with $p<0.01$?
+  \item Start from the corner $(\tau, T, r) = (20, 350, 1.5)$. Use a first-order design and
+        the method of steepest ascent to approach the optimum, and finish with a CCD. Count
+        the experiments, and compare with the 20 runs of \cref{ex:doe-ccd}.
+  \item Write down the alias structure of a $2^{4-1}$ design with generator $x_4 = x_1x_2x_3$.
+        What is its resolution?
+\end{enumerate}
+
+\section*{Further reading}
+\addcontentsline{toc}{section}{Further reading}
+\citet{box2005} is a readable introduction to experimental design written for engineers and
+scientists. \citet{montgomery2019} is the standard textbook on DoE and ANOVA, and
+\citet{myers2016} covers response surface methodology in depth. The original RSM paper is
+\citet{boxwilson1951}, and Latin hypercube sampling was introduced by \citet{mckay1979}.
