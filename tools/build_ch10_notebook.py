@@ -196,11 +196,149 @@ br = np.array(branches)
 multi = sorted(set(np.round(br[:, 0], 2)[[np.sum(np.isclose(br[:, 0], x)) == 3 for x in br[:, 0]]]))
 print(f"three steady states for feed temperatures between {min(multi):.1f} and {max(multi):.1f} K")
 """)
+nb.code(r"""
+# cascade: volume and cost as a function of the number of tanks
+fig, ax = plt.subplots(figsize=(5, 3.1))
+ax.bar(casc.index, casc["total V [m3]"], color="#d6eaf8", edgecolor="C0", label="total volume")
+ax.axhline(-Q / k * np.log(1 - X), color="C0", ls="--", lw=1, label="PFR volume")
+ax.set_xlabel("number of tanks $N$"); ax.set_ylabel("volume [m$^3$]")
+ax2 = ax.twinx(); ax2.plot(casc.index, casc["cost [kEUR]"], "o-", color="C3", label="cost")
+ax2.set_ylabel("cost [k€]", color="C3")
+h1, l1 = ax.get_legend_handles_labels(); h2, l2 = ax2.get_legend_handles_labels()
+ax.legend(h1 + h2, l1 + l2, fontsize=8, loc="upper center")
+fig.tight_layout(); fig.savefig(FIG / "cascade_cost.pdf"); plt.show()
+""")
 nb.md(r"""
-## Exercises
-1. Repeat Section 1 with 10 % noise. Can you still discriminate between first and second order?
-2. Estimate the kinetics of Section 3 from the run at 340 K only. Which parameters become unidentifiable, and why?
-3. In Section 5, at which value of $C_0$ does a single tank become optimal?
-4. In Section 6, lower the residence time until only one steady state remains. Which one is it?
+## 7. Reversible exothermic reaction: equilibrium, optimal temperature, adiabatic beds
+
+A ⇌ B, first order in both directions, $k_1 = 0.5\exp[-E_1/R\,(1/T - 1/600)]$ 1/s with
+$E_1 = 60$ kJ/mol, equilibrium constant $K = 9\exp[-\Delta H/R\,(1/T-1/600)]$ with
+$\Delta H = -80$ kJ/mol. Rate per unit feed concentration: $r = k_1[(1-X) - X/K]$.
+""")
+nb.code(r"""
+E1, dH, Tr = 60e3, -80e3, 600.0
+k1 = lambda T: 0.5 * np.exp(-E1 / R_GAS * (1 / T - 1 / Tr))
+Keq = lambda T: 9.0 * np.exp(-dH / R_GAS * (1 / T - 1 / Tr))
+rate = lambda X, T: k1(T) * ((1 - X) - X / Keq(T))
+Xeq = lambda T: Keq(T) / (1 + Keq(T))
+Ts = np.linspace(520, 800, 400)
+Xg = np.linspace(0.01, 0.97, 60)
+T_opt = [minimize_scalar(lambda T: -rate(x, T), bounds=(450, 900), method="bounded").x for x in Xg]
+for x, T in zip(Xg[::10], T_opt[::10]):
+    print(f"X = {x:.2f}: optimal T = {T:.0f} K, equilibrium T = {brentq(lambda T: Xeq(T) - x, 300, 2000):.0f} K")
+""")
+nb.md(r"""
+### Two adiabatic beds with intercooling (Exercise 6)
+
+Inlet 600 K, adiabatic temperature rise $\Delta T_{ad} = 200$ K, each bed is run to 95 % of the
+equilibrium conversion at its outlet temperature, intercooling back to 600 K.
+""")
+nb.code(r"""
+dTad, Tin = 200.0, 600.0
+def bed(X_in, T_in, approach=0.95):
+    # outlet of an adiabatic bed: T = T_in + dTad (X - X_in), X = approach * Xeq(T)
+    f = lambda X: X - approach * Xeq(T_in + dTad * (X - X_in))
+    X_out = brentq(f, X_in, 1.0 - 1e-9)
+    return X_out, T_in + dTad * (X_out - X_in)
+X1, T1 = bed(0.0, Tin); X2, T2 = bed(X1, Tin); X3, T3 = bed(X2, Tin)
+print(f"bed 1: X = {X1:.3f}, T_out = {T1:.1f} K")
+print(f"bed 2: X = {X2:.3f}, T_out = {T2:.1f} K")
+print(f"bed 3: X = {X3:.3f}, T_out = {T3:.1f} K")
+print(f"single bed: X = {X1:.3f};  isothermal equilibrium at 600 K: {Xeq(600):.3f}")
+X_ad_eq = brentq(lambda X: X - Xeq(Tin + dTad * X), 0, 1)
+print(f"single adiabatic bed at full equilibrium: X = {X_ad_eq:.3f}, T = {Tin + dTad * X_ad_eq:.1f} K")
+
+fig, ax = plt.subplots(figsize=(5.4, 3.8))
+TT, XX = np.meshgrid(np.linspace(560, 800, 200), np.linspace(0, 1, 200))
+RR = rate(XX, TT); RR[RR <= 0] = np.nan
+cs = ax.contour(TT, XX, np.log10(RR), levels=np.arange(-3, 1.5, 0.5), colors="0.75", linewidths=0.6)
+ax.clabel(cs, fmt=lambda v: f"$10^{{{v:g}}}$", fontsize=6)
+ax.plot(Ts, Xeq(Ts), "k", label="equilibrium $X_{eq}(T)$")
+ax.plot(T_opt, Xg, "C2--", label="optimal temperature")
+pts = [(Tin, 0, T1, X1), (T1, X1, Tin, X1), (Tin, X1, T2, X2), (T2, X2, Tin, X2), (Tin, X2, T3, X3)]
+for n, (ta, xa, tb, xb) in enumerate(pts):
+    ax.annotate("", (tb, xb), (ta, xa), arrowprops=dict(arrowstyle="->", color="C3" if n % 2 == 0 else "C0", lw=1.3))
+ax.plot([], [], "C3", label="adiabatic bed"); ax.plot([], [], "C0", label="intercooling")
+ax.set_xlim(560, 800); ax.set_ylim(0, 1); ax.set_xlabel("T [K]"); ax.set_ylabel("conversion X")
+ax.legend(fontsize=7, loc="upper right")
+fig.tight_layout(); fig.savefig(FIG / "equilibrium_beds.pdf"); plt.show()
+""")
+nb.md("""
+---
+# Solutions of the chapter exercises
+
+## Exercise 1 – order test with 10 % noise (Monte Carlo over 500 data sets)
+""")
+nb.code(r"""
+rng2 = np.random.default_rng(11)
+res = []
+for rep in range(500):
+    c = cA_true * (1 + 0.10 * rng2.standard_normal(t.size))
+    c = np.clip(c, 1e-3, None)
+    r = [linfit(t, c)[1], linfit(t, np.log(c))[1], linfit(t, 1 / c)[1]]
+    d = np.gradient(c, t); msk = d < 0
+    n_diff = np.polyfit(np.log(c[msk]), np.log(-d[msk]), 1)[0] if msk.sum() > 3 else np.nan
+    res.append([np.argmax(r), r[1], r[2], n_diff])
+res = np.array(res)
+print("integral method chooses order 0/1/2 in", [np.mean(res[:, 0] == o).round(3) for o in (0, 1, 2)])
+print(f"mean R2: first order {res[:, 1].mean():.3f}, second order {res[:, 2].mean():.3f}")
+nd = res[:, 3][~np.isnan(res[:, 3])]
+print(f"differential method: n = {np.mean(nd):.2f} +/- {np.std(nd):.2f} (5-95 %: {np.percentile(nd, 5):.2f} .. {np.percentile(nd, 95):.2f})")
+# same with 3 % noise for comparison
+res3 = []
+for rep in range(500):
+    c = cA_true * (1 + 0.03 * rng2.standard_normal(t.size)); d = np.gradient(c, t); msk = d < 0
+    res3.append(np.polyfit(np.log(c[msk]), np.log(-d[msk]), 1)[0])
+print(f"3 % noise, differential method: n = {np.mean(res3):.2f} +/- {np.std(res3):.2f}")
+""")
+nb.md("## Exercise 2 – estimation from a single temperature")
+nb.code(r"""
+def residuals_1T(theta, T=340.0):
+    return (bk.simulate(theta, T, times) - data[T]).ravel() / sigma
+fit1 = least_squares(residuals_1T, theta0)
+J1 = fit1.jac
+print("singular values of J:", np.linalg.svd(J1, compute_uv=False).round(4))
+print("estimates:", fit1.x.round(3), " (true", THETA_TRUE, ")")
+F1 = J1.T @ J1
+print("condition number of J^T J:", f"{np.linalg.cond(F1):.2e}")
+# identifiable subset: only the rate constants at 340 K
+J2 = J1[:, :2]; cov2 = np.linalg.inv(J2.T @ J2) * (2 * fit1.cost / (J1.shape[0] - 2))
+print("k_ref only: estimates", fit1.x[:2].round(3), "std. errors", np.sqrt(np.diag(cov2)).round(3))
+""")
+nb.md("## Exercise 3 – CSTR and PFR yield of an intermediate, A → C → D (first order)")
+nb.code(r"""
+k1_, k2_ = 0.10, 0.02
+tau_c = 1 / np.sqrt(k1_ * k2_); Y_c = 1 / (1 + np.sqrt(k2_ / k1_)) ** 2
+tau_p = np.log(k1_ / k2_) / (k1_ - k2_); Y_p = (k1_ / k2_) ** (k2_ / (k2_ - k1_))
+print(f"CSTR: tau* = {tau_c:.1f} min, Y_max = {Y_c:.3f}, X_A = {k1_ * tau_c / (1 + k1_ * tau_c):.3f}")
+print(f"PFR:  tau* = {tau_p:.1f} min, Y_max = {Y_p:.3f}, X_A = {1 - np.exp(-k1_ * tau_p):.3f}")
+for ratio in [1.01, 2, 5, 10, 50]:
+    kk2 = k1_ / ratio
+    print(f"k1/k2 = {ratio:5}: CSTR {1 / (1 + np.sqrt(kk2 / k1_)) ** 2:.3f}, PFR {(ratio) ** (kk2 / (kk2 - k1_)):.3f}")
+""")
+nb.md("## Exercise 4 – fixed cost at which fewer tanks become optimal")
+nb.code(r"""
+Vt = lambda N: Q / k * ((1 - X) ** (-1 / N) - 1)
+var = lambda N: N * C1 * Vt(N) ** 0.6            # size-dependent part of the cost
+C0_12 = var(1) - var(2)                           # cost(1) = cost(2)
+C0_23 = var(2) - var(3)
+print(f"single tank optimal for C0 > {C0_12:.1f} kEUR;  three tanks optimal for C0 < {C0_23:.1f} kEUR")
+for c0 in [10, 20, 40, 60, 80]:
+    costs = {N: N * c0 + var(N) for N in range(1, 11)}
+    print(f"C0 = {c0:3}: optimal N = {min(costs, key=costs.get)}")
+""")
+nb.md("## Exercise 5 – residence time and multiplicity")
+nb.code(r"""
+def n_steady(tau, T0=300.0):
+    f = lambda T: dTad_ms * X_of_T(T, tau) - (T - T0)
+    Tg2 = np.linspace(T0, T0 + dTad_ms + 1, 4000); v = f(Tg2)
+    return [brentq(f, a, b) for a, b, va, vb in zip(Tg2[:-1], Tg2[1:], v[:-1], v[1:]) if va * vb < 0]
+dTad_ms = 200.0
+taus_ms = np.logspace(-2, 2, 400)
+nss = np.array([len(n_steady(tt_)) for tt_ in taus_ms])
+lo, hi = taus_ms[nss == 3].min(), taus_ms[nss == 3].max()
+print(f"three steady states for {lo:.3f} < tau < {hi:.2f} min")
+for tt_ in [0.05, 1.0, 10.0, 100.0]:
+    print(f"tau = {tt_:6.2f} min: steady states at", [round(x, 1) for x in n_steady(tt_)])
 """)
 nb.write()

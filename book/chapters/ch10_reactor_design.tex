@@ -33,9 +33,41 @@ by
   \item \emph{heat management}: isothermal, adiabatic, or with heat exchange through a jacket,
         coils or an external loop.
 \end{itemize}
-Batch reactors are flexible and suit small volumes and multi-product plants, for example in
+\Cref{fig:reac-types} sketches the basic types. Batch reactors are flexible and suit small volumes and multi-product plants, for example in
 pharmaceuticals. Continuous reactors suit large volumes and give a constant product quality.
 Fed-batch operation controls the concentration of one reactant, as in \companion{Global and Derivative-Free Optimisation}.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\scriptsize}]
+  \tikzset{vessel/.style={draw,thick,fill=blue!5,rounded corners=5pt,minimum width=0.95cm,minimum height=1.25cm},
+           stir/.pic={\draw[thick] (0,0.75) -- (0,-0.25); \draw[thick] (-0.25,-0.25) -- (0.25,-0.25);}}
+  % batch
+  \node[vessel] (b) at (0,0) {}; \pic at (0,0) {stir};
+  \node at (0,-1.05) {batch}; \node[lbl] at (0,-1.45) {$c(t)$};
+  % fed-batch
+  \node[vessel] (fb) at (2.0,0) {}; \pic at (2.0,0) {stir};
+  \draw[arr] (2.7,1.0) -- (2.25,0.45); \node at (2.85,1.12) {feed $F(t)$};
+  \node at (2.0,-1.05) {fed-batch}; \node[lbl] at (2.0,-1.45) {$V(t)$ grows};
+  % CSTR
+  \node[vessel] (c) at (4.2,0) {}; \pic at (4.2,0) {stir};
+  \draw[arr] (3.4,0.4) -- (c.west|-0,0.4); \draw[arr] (c.east|-0,-0.4) -- (5.0,-0.4);
+  \node at (4.2,-1.05) {CSTR}; \node[lbl] at (4.2,-1.45) {$c = c_{\mathrm{out}}$};
+  % PFR
+  \draw[thick,fill=blue!5] (5.6,-0.25) rectangle (7.9,0.25);
+  \foreach \x in {5.9,6.3,...,7.7} \draw[gray] (\x,-0.25) -- (\x,0.25);
+  \draw[arr] (5.2,0) -- (5.6,0); \draw[arr] (7.9,0) -- (8.3,0);
+  \node at (6.75,-1.05) {PFR}; \node[lbl] at (6.75,-1.45) {$c(z)$};
+  % cascade
+  \foreach \i/\x in {1/9.0,2/10.0,3/11.0} {\node[draw,thick,fill=blue!5,rounded corners=3pt,minimum width=0.6cm,minimum height=0.8cm] (k\i) at (\x,0) {};}
+  \draw[arr] (8.5,0.2) -- (k1.west|-0,0.2); \draw[arr] (k1.east|-0,-0.2) -- (k2.west|-0,0.2);
+  \draw[arr] (k2.east|-0,-0.2) -- (k3.west|-0,0.2); \draw[arr] (k3.east|-0,-0.2) -- (11.6,-0.2);
+  \node at (10.0,-1.05) {CSTR cascade}; \node[lbl] at (10.0,-1.45) {$N\to\infty$: PFR};
+\end{tikzpicture}
+\caption{Basic reactor types: batch, fed-batch, continuous stirred tank (CSTR), plug-flow reactor
+(PFR) and a cascade of CSTRs.}
+\label{fig:reac-types}
+\end{figure}
 
 \section{Scale-up: laboratory, pilot plant, production}\label{sec:reac-scaleup}
 
@@ -52,7 +84,26 @@ concentration and temperature gradients appear that did not exist in the laborat
 rules (constant power per volume, constant tip speed, constant heat-transfer area per volume)
 cannot all be satisfied at once. The safest route is a model that separates the intrinsic kinetics,
 measured in the laboratory, from the transport phenomena, described by engineering correlations or
-CFD. Estimating the kinetics well is therefore the first task.
+CFD. Estimating the kinetics well is therefore the first task. \Cref{fig:reac-scaleup}
+summarises the stages. As a number: a stirred vessel with height equal to diameter has a
+surface-to-volume ratio proportional to $1/D$. Going from \SI{1}{L} to \SI{10}{m^3} multiplies
+the volume by $10^4$ and the diameter by $10^{4/3}\approx21.5$, so the jacket area per unit volume
+falls 21.5-fold: a reaction whose heat a \SI{1}{L} flask removes easily may need internal coils, an
+external loop or a lower feed rate in production.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\scriptsize}]
+  \tikzset{st/.style={blk,font=\scriptsize,text width=3.5cm,minimum height=1.5cm,align=left}}
+  \node[st] (l) at (0,0) {\textbf{Laboratory} (mL--L)\\[2pt] reaction network, catalyst, intrinsic kinetics, no transport limitation};
+  \node[st] (p) at (4.2,0) {\textbf{Pilot plant} (10--1000 L)\\[2pt] heat removal, mixing, mass transfer, catalyst life, recycles, impurities};
+  \node[st] (q) at (8.4,0) {\textbf{Production} (m$^3$)\\[2pt] design with validated models; safety, control, economics};
+  \draw[arr] (l) -- (p); \draw[arr] (p) -- (q);
+  \draw[arr,gray] (-1.8,-1.15) -- node[below] {volume $\propto D^3$ grows; heat-transfer area per volume $\propto 1/D$ falls; mixing time grows} (10.2,-1.15);
+\end{tikzpicture}
+\caption{Stages of reactor development and the reason why scale-up is difficult.}
+\label{fig:reac-scaleup}
+\end{figure}
 
 \section{Identification of reaction mechanisms and kinetics}\label{sec:reac-ident}
 
@@ -164,6 +215,25 @@ falls gradually from the inlet to the outlet. Two consequences follow.
         of a reactant low if the undesired reaction has the higher order in it, which favours a
         CSTR or a fed-batch reactor.
 \end{itemize}
+\Cref{fig:reac-profiles} illustrates the difference for a positive-order reaction.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\scriptsize},x=1cm,y=1cm]
+  \draw[->] (0,0) -- (4.3,0) node[below left] {position / time};
+  \draw[->] (0,0) -- (0,2.6) node[above] {$c_A$};
+  \draw[thick,blue!70!black] plot[domain=0:4,samples=50] (\x,{2.2*exp(-0.55*\x)});
+  \node[blue!70!black,anchor=west] at (0.9,2.0) {PFR: $c_A$ falls gradually};
+  \draw[thick,orange!80!black] (0,2.2) -- (0.05,2.2) -- (0.05,0.6) -- (4,0.6);
+  \node[orange!80!black,anchor=west] at (0.5,0.3) {CSTR: all at $c_{A,\mathrm{out}}$};
+  \node[anchor=east] at (0,2.2) {$c_{A0}$};
+  \draw[dashed,gray] (4,0) -- (4,2.2) node[above] {outlet};
+\end{tikzpicture}
+\caption{Concentration of the reactant in a PFR and in a CSTR with the same outlet conversion.
+The CSTR operates entirely at the lowest concentration, hence at the lowest rate for a
+positive-order reaction.}
+\label{fig:reac-profiles}
+\end{figure}
 
 \begin{example}[CSTR or PFR][ex:reac-cstr-pfr]
 With the kinetics of \cref{ex:reac-fit} at \SI{340}{K} and $r = 1.2$, the maximum yield of C is
@@ -200,9 +270,17 @@ vessel.
 For $k = \SI{0.1}{min^{-1}}$, $Q = \SI{1}{m^3/min}$ and $X = 0.95$, one CSTR needs
 \SI{190}{m^3}, two tanks need \SI{69}{m^3} in total, ten tanks \SI{35}{m^3}, and a PFR
 \SI{30}{m^3}. With a cost of $40 + 10V^{0.6}$~k\euro\ per tank, the totals are 273, 248, 285 and
-330~k\euro\ for one to four tanks: two tanks are optimal. Most of the volume saving comes from
-the second tank, while every further tank adds a fixed cost.
+330~k\euro\ for one to four tanks: two tanks are optimal (\cref{fig:reac-cascade}). Most of the
+volume saving comes from the second tank, while every further tank adds a fixed cost.
 \end{example}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.6\textwidth]{ch10/cascade_cost.pdf}
+  \caption{Total volume and cost of a cascade of $N$ equal CSTRs for 95\,\% conversion
+  (\cref{ex:reac-cascade}). The dashed line is the PFR volume.}
+  \label{fig:reac-cascade}
+\end{figure}
 
 \section{Operating regions, equilibrium and stability}\label{sec:reac-stability}
 
@@ -210,7 +288,21 @@ the second tank, while every further tank adds a fixed cost.
 exothermic reaction the equilibrium conversion falls with temperature while the rate rises, so
 there is an optimal temperature at every conversion. The optimal temperature profile starts high
 and decreases along the reactor; in practice it is approximated by adiabatic beds with
-intercooling, as in ammonia and sulphuric acid plants.
+intercooling, as in ammonia and sulphuric acid plants. \Cref{fig:reac-equilibrium} shows this in
+the conversion--temperature plane for a reaction A $\rightleftharpoons$ B with
+$\Delta H = \SI{-80}{kJ/mol}$: the equilibrium curve bounds the attainable region, the rate is
+highest along the optimal-temperature curve, and each adiabatic bed follows a straight line of
+slope $1/\Delta T_{\mathrm{ad}}$ towards the equilibrium curve. Intercooling brings the stream back
+to the left, where the driving force is large again (\cref{exr:reac-beds}).
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.62\textwidth]{ch10/equilibrium_beds.pdf}
+  \caption{Conversion--temperature diagram of a reversible exothermic reaction: equilibrium curve,
+  optimal temperature curve, rate contours (grey, in s$^{-1}$) and three adiabatic beds with
+  intercooling to \SI{600}{K}.}
+  \label{fig:reac-equilibrium}
+\end{figure}
 
 \paragraph{Multiple steady states.} An exothermic CSTR can have several steady states. In an
 adiabatic CSTR the energy balance at steady state reads
@@ -251,20 +343,148 @@ positive-order kinetics. Exothermic reactors can have multiple steady states, an
 must be checked.
 \end{keypoint}
 
-\section*{Exercises}
-\addcontentsline{toc}{section}{Exercises}
-\begin{enumerate}
-  \item Repeat \cref{ex:reac-order} with 10\,\% noise. Can you still discriminate between first
-        and second order? Which method is more robust?
-  \item Estimate the kinetics of \cref{ex:reac-fit} from the run at \SI{340}{K} only. Which
-        parameters become unidentifiable, and why?
-  \item Derive the yield of C in a CSTR for first-order kinetics A $\to$ C $\to$ D and find the
-        optimal residence time analytically. Compare with the PFR.
-  \item In \cref{ex:reac-cascade}, for which fixed cost per tank does a single tank become
-        optimal?
-  \item In \cref{ex:reac-mss}, reduce the residence time until only one steady state remains.
-        Which one is it?
-\end{enumerate}
+\section{Exercises with solutions}\label{sec:reac-exercises}
+
+The numerical results are computed in the last part of the companion notebook.
+
+\begin{exercise}[Order test with noisy data][exr:reac-noise]
+Repeat \cref{ex:reac-order} with 10\,\% noise instead of 3\,\%. Can you still discriminate
+between first and second order? Which method is more robust? Answer with 500 simulated data sets.
+\end{exercise}
+\begin{solution}
+\solstep{Approach} Generate 500 noisy data sets from the true second-order model, apply the integral
+method (choose the order with the highest $R^2$) and the differential method (slope of
+$\ln(-\mathrm dc_A/\mathrm dt)$ against $\ln c_A$) to each, and look at the distribution of the
+results.
+\solstep{Calculation} The integral method picks second order in 92.8\,\% and first order in
+7.2\,\% of the data sets; the mean $R^2$ values are 0.954 (second) and 0.909 (first). The
+differential method gives $n = 1.81\pm0.31$, with 90\,\% of the estimates between 1.36 and 2.32;
+with 3\,\% noise it gave $1.92\pm0.13$.
+\solstep{Result} Discrimination is still possible but no longer certain: about one data set in
+fourteen leads to the wrong order. The integral method is more robust than the differential one,
+whose estimate is also biased low.
+\solstep{Interpretation} Differentiation amplifies noise: the difference of two noisy
+concentrations divided by a short interval has a much larger relative error than the
+concentrations themselves. Integration (or, better, fitting the integrated model by nonlinear
+least squares) averages the noise. The bias of the differential method comes from the noise in
+$\ln c_A$ on the regressor side (errors-in-variables). With noisy data, more measurements at
+high conversion, where the orders differ most, help more than repeated measurements at the start.
+\end{solution}
+
+\begin{exercise}[Estimation from a single temperature][exr:reac-1T]
+Estimate the four kinetic parameters of \cref{ex:reac-fit} from the run at \SI{340}{K} only.
+Which parameters become unidentifiable, and why?
+\end{exercise}
+\begin{solution}
+\solstep{Approach} Fit the same model to one run and inspect the singular values of the Jacobian
+$\mat J$ of the scaled residuals: a zero singular value means a direction in parameter space that
+does not change the predictions.
+\solstep{Calculation} The singular values are 46.8, 28.8, 0 and 0. The optimiser returns
+$\ln k_{1,\mathrm{ref}} = -2.309$ and $\ln k_{2,\mathrm{ref}} = -3.898$ (true $-2.303$, $-3.912$),
+but leaves $E_{a1}$ and $E_{a2}$ at their initial guesses of 3 and 6 ($\times10^4$~J/mol);
+$\mat J\T\mat J$ is singular. Estimating the two rate constants alone gives standard errors of
+0.036 and 0.022.
+\solstep{Result} The activation energies are unidentifiable; the rate constants at \SI{340}{K} are
+estimated well.
+\solstep{Interpretation} At $T = T_{\mathrm{ref}} = \SI{340}{K}$ the centred Arrhenius law
+\cref{eq:reac-arrhenius-ref} gives $k = k_{\mathrm{ref}}$ whatever $E_a$ is, so the data contain no
+information on $E_a$. With a different reference temperature, the estimates would not be exactly
+undetermined but perfectly correlated, which is the same problem in disguise. A temperature
+dependence can only be learned from experiments at several temperatures: the design question of
+\companion{Model-Based Design of Experiments}.
+\end{solution}
+
+\begin{exercise}[Yield of an intermediate in a CSTR and a PFR][exr:reac-yield]
+For first-order reactions A $\to$ C $\to$ D with $k_1 = 0.1$ and $k_2 = \SI{0.02}{min^{-1}}$,
+derive the yield of C in a CSTR, find the optimal residence time analytically and compare with the
+PFR.
+\end{exercise}
+\begin{solution}
+\solstep{Approach} Steady-state CSTR balances: $c_{A0} - c_A = k_1\tau c_A$ and $c_C = k_1\tau c_A -
+k_2\tau c_C$. For the PFR integrate the batch equations over $\tau$.
+\solstep{Calculation} CSTR: $c_A = c_{A0}/(1+k_1\tau)$, so
+\begin{gather*}
+  Y_C = \frac{c_C}{c_{A0}} = \frac{k_1\tau}{(1+k_1\tau)(1+k_2\tau)},\\
+  \frac{\mathrm dY_C}{\mathrm d\tau} = 0 \;\Rightarrow\; \tau^* = \frac1{\sqrt{k_1k_2}}, \qquad
+  Y_C^* = \frac{1}{\left(1+\sqrt{k_2/k_1}\right)^2}.
+\end{gather*}
+With the given values $\tau^* = \SI{22.4}{min}$ and $Y_C^* = 0.477$ at 69\,\% conversion of A.
+PFR: $Y_C = \frac{k_1}{k_2-k_1}\left(e^{-k_1\tau} - e^{-k_2\tau}\right)$,
+$\tau^* = \ln(k_1/k_2)/(k_1-k_2) = \SI{20.1}{min}$ and $Y_C^* = (k_1/k_2)^{k_2/(k_2-k_1)} = 0.669$
+at 87\,\% conversion.
+\solstep{Result} The PFR gives 40\,\% more C at a slightly shorter residence time. For
+$k_1/k_2 = 2, 5, 10, 50$ the CSTR/PFR yields are 0.34/0.50, 0.48/0.67, 0.58/0.77 and 0.77/0.92.
+\solstep{Interpretation} In the CSTR, C is formed and destroyed in the same, perfectly mixed
+volume, so fresh A and already formed C are always together. The PFR keeps them apart in time.
+The advantage of the PFR is largest when the two rate constants are similar; for a very fast first
+step both reactors approach full yield. The same conclusion holds for the second-order kinetics of
+\cref{ex:reac-cstr-pfr} (0.401 versus 0.571).
+\end{solution}
+
+\begin{exercise}[Fixed cost and the number of tanks][exr:reac-cascade]
+In \cref{ex:reac-cascade}, for which fixed cost $C_0$ per tank does a single tank become optimal?
+When would three tanks be better than two?
+\end{exercise}
+\begin{solution}
+\solstep{Approach} The cost of $N$ tanks is $N C_0 + N C_1 V_N^{0.6}$. The break-even fixed cost
+between $N$ and $N+1$ tanks makes both costs equal.
+\solstep{Calculation} With $V_1 = 190$ and $V_2 = \SI{34.7}{m^3}$ per tank, the size-dependent costs
+are $10\cdot190^{0.6} = 233.3$ and $2\cdot10\cdot34.7^{0.6} = 168.4$~k\euro, so one tank is cheaper
+for $C_0 > 233.3 - 168.4 = 64.9$~k\euro. Between two and three tanks the break-even value is only
+$C_0 = 3.0$~k\euro.
+\solstep{Result} A single tank is optimal for $C_0 > 64.9$~k\euro; three or more tanks pay off only
+for $C_0 < 3$~k\euro, i.e.\ practically never; for every realistic fixed cost between 3 and 65
+k\euro\ two tanks are optimal.
+\solstep{Interpretation} The optimum is flat in $C_0$ but very sensitive to $N$ at small $N$: the
+second tank saves 63\,\% of the volume, the third only 26\,\% more. This is typical of integer design
+decisions: a few discrete alternatives, each optimal over a wide range of cost parameters. The
+result also depends on the required conversion: at 99\,\% conversion one tank needs
+\SI{990}{m^3} and more tanks pay off.
+\end{solution}
+
+\begin{exercise}[Residence time and multiple steady states][exr:reac-mss]
+In \cref{ex:reac-mss}, for which residence times are there three steady states? Reduce the
+residence time until only one steady state remains. Which one is it?
+\end{exercise}
+\begin{solution}
+\solstep{Approach} For every $\tau$ on a logarithmic grid, count the intersections of
+$G(T) = \Delta T_{\mathrm{ad}}X(T,\tau)$ with $R(T) = T - T_0$.
+\solstep{Calculation} Three steady states exist for $0.136 < \tau < \SI{74.1}{min}$. At
+$\tau = \SI{0.05}{min}$ the only steady state is \SI{300.0}{K}; at \SI{1}{min} there are three
+(300.0, 400.0 and \SI{498.6}{K}); at \SI{100}{min} only the ignited state at \SI{500.0}{K} remains.
+\solstep{Result} Below $\tau\approx\SI{0.14}{min}$ only the extinguished (cold) steady state
+remains; above \SI{74}{min} only the ignited one.
+\solstep{Interpretation} A shorter residence time shifts the S-curve $G(T)$ to higher temperatures,
+because more reaction must happen in less time: the ignited branch disappears (blow-out). A longer
+residence time shifts it to lower temperatures and the cold branch disappears. Both limits are
+practical design boundaries: a reactor designed near $\tau = \SI{0.14}{min}$ could extinguish
+after a small throughput increase, one near \SI{74}{min} could ignite unintentionally.
+\end{solution}
+
+\begin{exercise}[Adiabatic beds with intercooling][exr:reac-beds]
+The reversible exothermic reaction of \cref{fig:reac-equilibrium} is carried out in adiabatic beds
+with $\Delta T_{\mathrm{ad}} = \SI{200}{K}$ and an inlet temperature of \SI{600}{K}. Each bed reaches
+95\,\% of the equilibrium conversion at its outlet temperature, and the stream is cooled back to
+\SI{600}{K} between the beds. Compute the conversion after one, two and three beds, and compare with
+the equilibrium conversion at \SI{600}{K}.
+\end{exercise}
+\begin{solution}
+\solstep{Approach} In an adiabatic bed $T = T_\mathrm{in} + \Delta T_{\mathrm{ad}}(X - X_\mathrm{in})$.
+The outlet solves $X = 0.95\,X_{eq}(T)$ with $X_{eq} = K/(1+K)$; this is one equation in $X$, solved
+with \texttt{brentq}.
+\solstep{Calculation} Bed 1: $X = 0.476$, outlet \SI{695.1}{K}. Bed 2 (from 600 K): $X = 0.705$,
+outlet \SI{645.9}{K}. Bed 3: $X = 0.802$, outlet \SI{619.5}{K}. Even at full equilibrium a single
+bed would reach only $X = 0.488$ at \SI{697.6}{K}, whereas the equilibrium conversion at
+\SI{600}{K} is 0.900.
+\solstep{Result} 0.476, 0.705 and 0.802 after one, two and three beds.
+\solstep{Interpretation} A single adiabatic bed is limited by its own heat of reaction: it heats
+itself up to where the equilibrium is unfavourable. Intercooling removes this limit step by step,
+and the bed trajectories in \cref{fig:reac-equilibrium} approximate the optimal-temperature curve
+from the right. Each further bed adds less conversion, so the number of beds is an economic
+optimum, typically three or four in sulphuric acid plants. A lower inlet temperature would raise
+the attainable conversion but slow the reaction, which shows the trade-off between equilibrium and
+rate.
+\end{solution}
 
 \section*{Further reading}
 \addcontentsline{toc}{section}{Further reading}
