@@ -19,7 +19,8 @@ After working through this chapter you will be able to
 \begin{notebook}{notebooks/ch11\_design\_of\_experiments.ipynb}
 Every number and figure in this chapter is produced by the companion notebook. The
 experiments are run on a simulated reactor, so you can repeat them, change the design,
-and compare your conclusions with the true answer.
+and compare your conclusions with the true answer. The worked solutions of the end-of-chapter
+exercises, and the OFAT illustration below, are in \texttt{notebooks/ch11\_exercises.ipynb}.
 \end{notebook}
 
 \section{Why design experiments?}\label{sec:doe-why}
@@ -41,6 +42,24 @@ its temperature. Second, OFAT uses each run to learn about a single factor only,
 needs more runs for the same precision. \emph{Design of experiments} (DoE) replaces OFAT
 by plans in which several factors are changed simultaneously according to a structure that
 makes the effects separable \citep{box2005,montgomery2019}.
+
+\Cref{fig:doe-ofat} shows both drawbacks on the reactor studied in this chapter. The effect of
+the residence time reverses sign between 330 and \SI{350}{K}. An OFAT study that starts at
+\SI{350}{K} first shortens the residence time to 7.6~min, then lowers the temperature to
+\SI{347}{K}, and then lengthens the residence time only to 9~min. It ends on the diagonal ridge,
+2\,\% below the best margin, but far from the optimal operating point at 13~min and \SI{340}{K}.
+Along a diagonal ridge OFAT can only advance in small zig-zag steps, and with noisy measurements
+it cannot even tell that it is on a ridge.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\textwidth]{ch11/ofat_interaction.pdf}
+  \caption{Left: interaction plot from the $2^3$ design of \cref{ex:doe-factorial}. A longer
+  residence time helps at \SI{330}{K} and hurts at \SI{350}{K}. Right: one factor at a time on
+  the true margin at $r = 1.25$, starting at \SI{350}{K}. Each search along one axis ends on the
+  diagonal ridge, far from the optimum (star).}
+  \label{fig:doe-ofat}
+\end{figure}
 
 The terminology used in this chapter is the following.
 \begin{description}
@@ -142,6 +161,36 @@ change of the response when the factor goes from its low to its high level,
   \text{effect}_i = \bar y_{x_i=+1} - \bar y_{x_i=-1} = 2\hat\beta_i ,
 \end{equation}
 and interaction effects are defined in the same way from the product columns.
+\Cref{fig:doe-cube} (left) shows the geometry.
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[font=\small, x={(1.6cm,0cm)}, y={(0.7cm,0.55cm)}, z={(0cm,1.6cm)},
+  pt/.style={circle, fill=blue!70!black, inner sep=1.6pt},
+  cp/.style={circle, fill=red!70!black, inner sep=1.8pt},
+  ax/.style={circle, fill=green!50!black, inner sep=1.6pt}]
+  \foreach \s/\xs in {0/0, 1/7.6}{
+    \begin{scope}[xshift=\xs cm]
+      \draw[gray] (-1,-1,-1) -- (1,-1,-1) -- (1,1,-1) (1,-1,-1) -- (1,-1,1);
+      \draw[gray, dashed] (-1,-1,-1) -- (-1,1,-1) -- (1,1,-1) (-1,1,-1) -- (-1,1,1);
+      \draw[gray] (-1,-1,-1) -- (-1,-1,1) -- (1,-1,1) -- (1,1,1) -- (-1,1,1) -- (-1,-1,1) (1,1,-1) -- (1,1,1);
+      \foreach \a in {-1,1}\foreach \b in {-1,1}\foreach \c in {-1,1} \node[pt] at (\a,\b,\c) {};
+      \node[cp] at (0,0,0) {};
+    \end{scope}}
+  \begin{scope}[xshift=7.6cm]
+    \foreach \p in {(-1.68,0,0),(1.68,0,0),(0,-1.68,0),(0,1.68,0),(0,0,-1.68),(0,0,1.68)}{
+      \draw[green!50!black, thin] (0,0,0) -- \p; \node[ax] at \p {};}
+  \end{scope}
+  \node[font=\footnotesize, align=center] at (0,-1,-2.1) {$2^3$ factorial + centre points\\ $8 + n_C$ runs};
+  \node[font=\footnotesize, align=center] at (4.75,-1,-2.1) {central composite design\\ $8 + 6 + n_C$ runs, $\alpha = 1.682$};
+  \draw[->] (-1.6,-1,-1) -- (-1.0,-1,-1) node[right, font=\footnotesize] {$x_1$};
+  \draw[->] (-1.6,-1,-1) -- (-1.6,-0.3,-1) node[above, font=\footnotesize] {$x_2$};
+  \draw[->] (-1.6,-1,-1) -- (-1.6,-1,-0.4) node[left, font=\footnotesize] {$x_3$};
+\end{tikzpicture}
+\caption{Geometry of the two classical designs in coded variables. Blue: corner runs; red: replicated
+centre points; green: axial (star) points that turn the factorial into a central composite design.}
+\label{fig:doe-cube}
+\end{figure}
+
 
 In a real laboratory the order of the runs is \emph{randomised}, so that an unnoticed
 drift, such as catalyst ageing or a change of raw-material batch, does not get confused
@@ -234,7 +283,7 @@ elements $\beta_{ii}$ and off-diagonal elements $\beta_{ij}/2$. With $k=3$ the m
 A two-level design cannot estimate the pure quadratic terms $\beta_{ii}$, because
 $x_i^2 = 1$ at every corner. The \emph{central composite design} (CCD) adds $2k$
 \emph{axial} (star) points at $\pm\alpha$ on each axis to the factorial and centre points.
-A CCD therefore has $2^k + 2k + n_C$ runs. With
+A CCD therefore has $2^k + 2k + n_C$ runs (\cref{fig:doe-cube}, right). With
 \begin{equation}
   \alpha = (2^k)^{1/4}
 \end{equation}
@@ -391,22 +440,149 @@ Estimate model parameters & Model-based optimal design (\cref{ch:mbdoe}) & probl
 \end{tabularx}
 \end{table}
 
-\section*{Exercises}
-\addcontentsline{toc}{section}{Exercises}
-\begin{enumerate}
-  \item Repeat \cref{ex:doe-factorial} with the yield $Y_C$ as response
-        (\texttt{VirtualLab(response="yield")}). Is the curvature still significant? Where
-        is the optimum of the yield, and why does it lie on the boundary of any region?
-  \item Replace the rotatable CCD with a face-centred CCD ($\alpha = 1$). Compare the
-        standard errors of the coefficients and the recommended operating point.
-  \item Increase the measurement noise to \texttt{noise\_sd=0.03}. How many centre-point
-        replicates are needed to detect the curvature with $p<0.01$?
-  \item Start from the corner $(\tau, T, r) = (20, 350, 1.5)$. Use a first-order design and
-        the method of steepest ascent to approach the optimum, and finish with a CCD. Count
-        the experiments, and compare with the 20 runs of \cref{ex:doe-ccd}.
-  \item Write down the alias structure of a $2^{4-1}$ design with generator $x_4 = x_1x_2x_3$.
-        What is its resolution?
-\end{enumerate}
+\section{Exercises with solutions}\label{sec:doe-exercises}
+
+\begin{exercise}[The yield as response][exr:doe-yield]
+Repeat \cref{ex:doe-factorial} with the yield $Y_C$ as response
+(\texttt{VirtualLab(response="yield")}). Is the curvature still significant? Where is the
+optimum of the yield, and why does it lie on the boundary of any region?
+\end{exercise}
+\begin{solution}
+\solstep{Approach} Run the same 12 experiments (same seed and run order), estimate the effects,
+apply the curvature test \eqref{eq:doe-curvature}, and maximise the true yield in the cube and in
+a much wider box.
+\solstep{Calculation} The effects change: the feed ratio now has the largest effect ($+0.087$),
+followed by the $\tau\times T$ interaction ($-0.071$) and $\tau$ ($+0.050$). The curvature test
+gives $\bar y_F = 0.344$, $\bar y_C = 0.393$, $t = -13.3$, $p<0.001$, the same $t$ as for the margin.
+The maximum yield in the cube is $Y_C = 0.468$ at $\tau = 20$~min, $T = 334$~K, $r = 1.5$; in the
+box $\tau\le120$~min, $T\ge300$~K, $r\le5$ it is 0.817 at the corner $\tau = 120$, $r = 5$.
+\solstep{Result} The curvature is still highly significant, but the yield optimum lies on the
+boundary of $\tau$ and $r$, whatever the region.
+\solstep{Interpretation} The margin \eqref{eq:doe-margin} differs from the yield only by terms
+that are linear in $\tau$ and $r$. Linear terms have the same average at the corners and at the
+centre, so they do not affect the curvature test, and with the same noise the $t$ value is
+identical. The curvature comes from the $T$ dependence of the two reactions. Without the costs, more
+B and a longer residence time always help, so the ``optimum'' runs to the edge of any region.
+An unconstrained response that only rewards conversion is the wrong objective: the costs of
+reactor volume and excess reagent create the interior optimum.
+\end{solution}
+
+\begin{exercise}[Face-centred design][exr:doe-face]
+Replace the rotatable CCD with a face-centred CCD ($\alpha = 1$). Compare the standard errors of
+the coefficients and the recommended operating point.
+\end{exercise}
+\begin{solution}
+\solstep{Approach} The standard errors of least-squares coefficients are
+$\sigma\sqrt{\mathrm{diag}(\mat Z\T\mat Z)^{-1}}$ and depend only on the design. Compute them for
+both designs with 20 runs (6 centre points). Then repeat each experiment campaign 20 times with
+different noise and record the recommended point and its true margin.
+\solstep{Calculation} In units of $\sigma$:
+\begin{center}
+\begin{tabular}{lccccc}
+\toprule
+design & $\beta_0$ & $\beta_i$ & $\beta_{ii}$ & $\beta_{ij}$ \\
+\midrule
+rotatable, $\alpha = 1.682$ & 0.41 & 0.27 & 0.26 & 0.35 \\
+face-centred, $\alpha = 1$ & 0.34 & 0.32 & 0.60 & 0.35 \\
+\bottomrule
+\end{tabular}
+\end{center}
+The median recommendation is $(\SI{16.2}{min}, \SI{336.7}{K}, 1.21)$ for the rotatable design
+and $(\SI{12.6}{min}, \SI{340.8}{K}, 1.00)$ for the face-centred design. Both have the same median
+true margin, 0.273, and worst cases of 0.262 and 0.263.
+\solstep{Result} The face-centred design estimates the quadratic coefficients more than twice as
+imprecisely, because its axial points are closer to the centre. The interaction coefficients
+are the same. The recommended points differ, but the achieved margin is the same.
+\solstep{Interpretation} Curvature is measured by how far the axial points lie from the centre.
+Shorter arms give a weaker lever. The two designs land on different points of the same ridge
+(\cref{fig:doe-contours}), which again shows that the margin is insensitive along the ridge. A
+face-centred design is the right choice when the axial points of a rotatable design would leave
+the safe or feasible region, for example a residence time below 4~min.
+\end{solution}
+
+\begin{exercise}[How many centre points?][exr:doe-power]
+Increase the measurement noise to \texttt{noise\_sd=0.03}. How many centre-point replicates are
+needed to detect the curvature with $p<0.01$?
+\end{exercise}
+\begin{solution}
+\solstep{Approach} The true difference between the mean of the corners and the centre is
+$-0.054$. Estimate the probability of detecting it (the \emph{power}) by repeating the
+factorial with $n_C = 2,\dots,12$ centre points 400 times each.
+\solstep{Calculation} The power grows from 2\,\% with 2 centre points to 42\,\% with 6, 62\,\%
+with 8 and 79\,\% with 12 (\cref{fig:doe-power}).
+\solstep{Result} About 12--13 centre points are needed for an 80\,\% chance of detecting the
+curvature at $p<0.01$, against 4 with the original noise.
+\solstep{Interpretation} Two things improve with $n_C$: the standard error of $\bar y_C$
+decreases, and the pure-error estimate $s_C$ gets more degrees of freedom, which lowers the
+critical $t$ value (63.7 for one degree of freedom, 3.1 for eleven). The second effect dominates
+for small $n_C$. Tripling the noise roughly triples the number of runs needed. Before an
+experimental campaign, a short power calculation of this kind tells whether the planned design
+can answer the question at all.
+\end{solution}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.55\textwidth]{ch11/curvature_power.pdf}
+  \caption{Probability of detecting the curvature of the CSTR margin with a $2^3$ design and $n_C$
+  centre points when the measurement noise is 0.03 (400 simulated campaigns per point).}
+  \label{fig:doe-power}
+\end{figure}
+
+\begin{exercise}[Steepest ascent from a poor start][exr:doe-steepest]
+Start from the corner $(\tau, T, r) = (20, 350, 1.5)$. Use a first-order design and the method of
+steepest ascent to approach the optimum, and finish with a CCD. Count the experiments, and
+compare with the 20 runs of \cref{ex:doe-ccd}.
+\end{exercise}
+\begin{solution}
+\solstep{Approach} Run a $2^3$ design with three centre points around the start, with the
+half-ranges of \cref{tab:doe-factors}. Fit a first-order model and move along its gradient in
+steps of 0.5 coded units, one experiment per step, until two steps in a row fail to improve. Then
+run a CCD (14 + 4 runs) centred at the best point and maximise the fitted quadratic within its
+cube.
+\solstep{Calculation} The first-order coefficients are $(-0.047, -0.099, -0.023)$: reduce all
+three factors, mainly the temperature. The path gives 0.226, 0.262, 0.265, 0.263 and 0.240; the
+best point is $(\SI{16.2}{min}, \SI{336.7}{K}, 1.42)$ after 16 experiments. The CCD there
+recommends $(\SI{15.0}{min}, \SI{338.3}{K}, 1.17)$, with a true margin of 0.277 against 0.162 at
+the start (\cref{fig:doe-steepest}).
+\solstep{Result} 34 experiments bring the margin to 0.277, 99.6\,\% of the true optimum 0.278.
+\solstep{Interpretation} The approach costs more runs than the 20 of \cref{ex:doe-ccd}, which
+started from a well-placed region, but it starts from a region where the plant earns 40\,\% less
+and finds its own way to the ridge. Most of the effort goes into the final CCD. The first-order
+stage is cheap, but its curvature test ($p = 0.04$) already warned that the start was not far
+from curved territory. This sequential use of designs, first-order far from the optimum and
+second-order near it, is the original idea of \citet{boxwilson1951}.
+\end{solution}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.6\textwidth]{ch11/steepest_ascent.pdf}
+  \caption{Steepest ascent from the corner $(20, 350, 1.5)$, projected on the $\tau$--$T$ plane,
+  over the true margin at $r = 1.25$. Red dashed: first-order design; green dashed: CCD around the
+  best point of the path; star: final recommendation.}
+  \label{fig:doe-steepest}
+\end{figure}
+
+\begin{exercise}[Alias structure][exr:doe-alias]
+Write down the alias structure of a $2^{4-1}$ design with generator $x_4 = x_1x_2x_3$. What is
+its resolution?
+\end{exercise}
+\begin{solution}
+\solstep{Approach} Multiply the generator by $x_4$ to get the defining relation, then multiply
+every effect by it.
+\solstep{Calculation} $I = x_1x_2x_3x_4$. Hence
+\begin{align*}
+  x_1 &= x_2x_3x_4, & x_2 &= x_1x_3x_4, & x_3 &= x_1x_2x_4, & x_4 &= x_1x_2x_3,\\
+  x_1x_2 &= x_3x_4, & x_1x_3 &= x_2x_4, & x_1x_4 &= x_2x_3 . &&
+\end{align*}
+The notebook confirms these groups by comparing the columns of the 8-run design.
+\solstep{Result} The shortest word in the defining relation has four letters, so the design has
+resolution~IV.
+\solstep{Interpretation} Main effects are aliased only with three-factor interactions, which are
+usually negligible, so they are estimated cleanly. Two-factor interactions are aliased in pairs.
+If the $x_1x_2$ column shows a large effect, a follow-up of four or eight runs is needed to tell
+$x_1x_2$ from $x_3x_4$. For the CSTR with a fourth factor, choosing the labels so that $\tau$ and $T$
+are not paired with each other's likely partners would be part of the design decision.
+\end{solution}
 
 \section*{Further reading}
 \addcontentsline{toc}{section}{Further reading}
