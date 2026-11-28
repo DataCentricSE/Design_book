@@ -18,7 +18,8 @@ After working through this chapter you will be able to
 
 \begin{notebook}{notebooks/ch13\_bayesian\_optimization.ipynb}
 All numbers and figures of this chapter are produced by the companion notebook. The
-algorithm itself is in \texttt{src/designopt/bayesopt.py}, about 80 lines of Python.
+algorithm itself is in \texttt{src/designopt/bayesopt.py}, about 80 lines of Python. The
+worked solutions of the end-of-chapter exercises are in \texttt{notebooks/ch13\_exercises.ipynb}.
 \end{notebook}
 
 \section{Expensive black-box optimisation}\label{sec:bo-intro}
@@ -155,7 +156,25 @@ The complete algorithm is short.
 Fitting a GP costs $\mathcal O(n^3)$ operations. That is negligible for the tens or hundreds of
 points typical of expensive problems, but limits plain GPs to a few thousand points. A rule of
 thumb for the initial design is $n_0\approx 2d$ to $5d$ points in $d$ dimensions, so that most of
-the budget is left for adaptive sampling.
+the budget is left for adaptive sampling (\cref{exr:bo-ninit}). \Cref{fig:bo-loop} summarises the
+loop.
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[font=\small, node distance=0.55cm and 1.2cm]
+  \node[blk] (init) {initial design\\ (Latin hypercube, $n_0$ runs)};
+  \node[blk, right=of init] (gp) {fit GP surrogate\\ $\mu(\vect x)$, $\sigma(\vect x)$};
+  \node[blk, right=of gp] (acq) {maximise acquisition\\ $a(\vect x)$, e.g.\ EI};
+  \node[blk, below=of acq, fill=orange!12] (exp) {expensive experiment\\ or simulation $f(\vect x_{n+1})$};
+  \node[blk, below=of gp] (data) {add $(\vect x_{n+1}, y_{n+1})$\\ to the data};
+  \node[blk, left=of data, fill=green!10] (rec) {budget spent: recommend\\ best predicted point};
+  \draw[arr] (init) -- (gp); \draw[arr] (gp) -- (acq); \draw[arr] (acq) -- (exp);
+  \draw[arr] (exp) -- (data); \draw[arr] (data) -- (gp); \draw[arr, dashed] (data) -- (rec);
+\end{tikzpicture}
+\caption{The Bayesian optimisation loop. Only the orange box is expensive; everything else
+takes seconds.}
+\label{fig:bo-loop}
+\end{figure}
+
 
 \begin{example}[BO versus random search and particle swarm][ex:bo-benchmark]
 We maximise the CSTR margin over the wide region $\tau\in[2,40]\,\si{min}$,
@@ -255,23 +274,183 @@ knowledge more efficiently. In more than about 20 dimensions, plain GP-based BO 
 difficult. BO is strongest in the middle ground: a handful of continuous or integer decision
 variables, a costly black box, and a budget of tens of evaluations.
 
-\section*{Exercises}
-\addcontentsline{toc}{section}{Exercises}
-\begin{enumerate}
-  \item Replace EI with UCB and compare $\beta = 0.5$, $2$ and $5$ on the benchmark of
-        \cref{ex:bo-benchmark}. Explain the differences in terms of exploration and exploitation.
-  \item Keep the budget at 30 and vary the initial design size $n_0 = 4$, $8$, $16$. What is the
-        best split between space-filling and adaptive experiments?
-  \item Require a selectivity of C of at least $0.85$ (\texttt{CSTRModel.selectivity\_C}). Model the
-        constraint with a second GP and use constrained EI.
-  \item Optimise the yield and the residence time as two objectives and plot the Pareto front.
-        Use Optuna or BoTorch.
-  \item Compare the 30-experiment BO result with the 20-run response-surface study of
-        \cref{ex:doe-ccd}. When would you choose each approach?
-  \item Apply BO to the tray number and feed stage of the BTX column of \companion{Simulator-Based Optimisation}, using
-        the offline data table if Aspen Plus is not available. How do you handle the integer
-        variables?
-\end{enumerate}
+\section{Exercises with solutions}\label{sec:bo-exercises}
+
+\begin{exercise}[UCB and the exploration parameter][exr:bo-ucb]
+Replace EI with UCB and compare $\beta = 0.5$, $2$ and $5$ on the benchmark of
+\cref{ex:bo-benchmark}. Explain the differences in terms of exploration and exploitation.
+\end{exercise}
+\begin{solution}
+\solstep{Approach} Run the same benchmark (8 initial points, budget 30, 10 seeds, same noise) with
+$a(\vect x) = \mu + \beta\sigma$ and record the true margin of the recommended point.
+\solstep{Calculation}
+\begin{center}
+\begin{tabular}{lcccc}
+\toprule
+acquisition & median after 20 & median after 30 & worst after 30 & \% of $\Phi^*$ \\
+\midrule
+EI & 0.264 & 0.275 & 0.259 & 98.7 \\
+UCB, $\beta = 0.5$ & 0.264 & 0.270 & 0.255 & 97.1 \\
+UCB, $\beta = 2$ & 0.265 & 0.274 & 0.262 & 98.6 \\
+UCB, $\beta = 5$ & 0.255 & 0.266 & 0.238 & 95.6 \\
+\bottomrule
+\end{tabular}
+\end{center}
+\solstep{Result} UCB with $\beta = 2$ performs like EI. $\beta = 0.5$ is slightly worse, and
+$\beta = 5$ is clearly worse and less reliable (\cref{fig:bo-ucb}).
+\solstep{Interpretation} With $\beta = 5$ the uncertainty dominates the score, so the method keeps
+sampling unexplored corners of the wide box instead of refining along the ridge. Its median
+stays flat between experiments 10 and 20. With $\beta = 0.5$ it trusts the mean too early and
+refines around the first good point it finds, which is sometimes not on the best part of the
+ridge. EI balances the two automatically, because its exploration term $\sigma\varphi(z)$ fades
+where the mean is clearly worse than the incumbent. With a budget of 30, a moderate amount of
+exploration is optimal; with a larger budget, a larger $\beta$ would have time to pay off.
+\end{solution}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.65\textwidth]{ch13/ucb_beta.pdf}
+  \caption{Median true margin of the recommended point over 10 repetitions for EI and UCB with
+  three values of $\beta$. Dotted: end of the initial design and true optimum.}
+  \label{fig:bo-ucb}
+\end{figure}
+
+\begin{exercise}[Size of the initial design][exr:bo-ninit]
+Keep the budget at 30 and vary the initial design size $n_0 = 4$, $8$, $16$. What is the best
+split between space-filling and adaptive experiments?
+\end{exercise}
+\begin{solution}
+\solstep{Approach} Repeat the EI benchmark with Latin hypercubes of 4, 8 and 16 points, followed
+by 26, 22 and 14 adaptive points.
+\solstep{Calculation} After 30 experiments the medians are 0.276, 0.275 and 0.275, and the worst
+runs reach 0.264, 0.259 and 0.257 (\cref{fig:bo-ninit}). After 10 experiments the design with
+$n_0 = 8$ is ahead (0.255 against 0.243 for $n_0 = 4$); after 20 the design with $n_0 = 4$ leads.
+\solstep{Result} In this three-dimensional problem the final result hardly depends on $n_0$ between
+$1.3d$ and $5d$. A small initial design is slightly better at the end, and a medium one is better
+early.
+\solstep{Interpretation} The GP needs a few points to learn sensible length scales; with only 4
+points the first proposals are partly random, which is why $n_0 = 4$ starts slowly. Once the
+model is reasonable, every adaptive point is worth more than a space-filling one, so a smaller
+initial design leaves more budget for the useful part. A large initial design wastes runs in
+regions that BO would never visit. The rule of thumb $n_0\approx2d$ to $3d$ is a good compromise.
+If the budget can be interrupted at any time, a slightly larger $n_0$ gives a safer early
+result.
+\end{solution}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.65\textwidth]{ch13/n_init.pdf}
+  \caption{Median true margin of the recommendation for three sizes of the initial design. The
+  vertical dotted lines mark the end of each initial design.}
+  \label{fig:bo-ninit}
+\end{figure}
+
+\begin{exercise}[A selectivity constraint][exr:bo-constr]
+Require a selectivity of C of at least $0.85$ (\texttt{CSTRModel.selectivity\_C}). Model the
+constraint with a second GP and use constrained EI.
+\end{exercise}
+\begin{solution}
+\solstep{Approach} Each experiment measures both the margin and the selectivity, with noise 0.01.
+Fit one GP to each. Maximise $\mathrm{EI}(\vect x)\,\Pr[S_C(\vect x)\ge0.85]$, where the incumbent
+is the best predicted margin among points predicted to be feasible. At the end, recommend the
+best predicted margin among the predicted-feasible evaluated points. For reference, the true
+constrained optimum (SLSQP on the model) is $\tau = \SI{14.4}{min}$, $T = \SI{334.9}{K}$,
+$r = 1.28$, with margin 0.272.
+\solstep{Calculation} Over 10 repetitions the recommendations reach a median true margin of
+0.268, 98.6\,\% of the constrained optimum, with the worst at 0.254. Between 5 and 9 of the 30
+experiments in each run are infeasible. Two recommendations have true selectivities of 0.849 and
+0.850, just below the limit.
+\solstep{Result} Constrained BO finds the constrained optimum almost as well as the
+unconstrained problem was solved, but about a quarter of the experiments violate the
+specification.
+\solstep{Interpretation} The infeasible experiments are the price of learning where the boundary
+lies, and most of them are close to it. The optimum lies on the constraint, so recommendations
+end up on the boundary, and with a noisy constraint some land a fraction of the noise below it.
+In practice one tightens the constraint by about one noise standard deviation (here $S_C\ge0.86$),
+or requires a high probability of feasibility, such as 95\,\%, for the final recommendation. If
+infeasible experiments are dangerous, not just wasted, the probability of feasibility must also
+be imposed as a hard constraint during the search.
+\end{solution}
+
+\begin{exercise}[Two objectives][exr:bo-mo]
+Optimise the yield and the residence time as two objectives and plot the Pareto front.
+\end{exercise}
+\begin{solution}
+\solstep{Approach} Use ParEGO, the simplest multi-objective BO method. At each iteration draw
+a random weight $\lambda\in[0,1]$, combine the normalised objectives ($-Y_C$ and $\tau$, both
+minimised) into the augmented Chebyshev scalarisation
+$\max_j w_j\tilde f_j + 0.05\sum_jw_j\tilde f_j$, fit a GP to it and maximise EI. Variables:
+$\tau\in[1,40]$~min and $T\in[320,370]$~K at $r = 1.2$, 6 initial points and a budget of 30.
+Optuna's multi-objective samplers or BoTorch's expected hypervolume improvement are drop-in
+alternatives.
+\solstep{Calculation} Of the 30 evaluations, 15 are non-dominated. They spread from
+$\tau = 1$ to \SI{33}{min}, and their median shortfall from the true front of \cref{ex:glob-pareto}
+is 0.003 in yield. The largest gap, 0.038, is at about \SI{4}{min}, where no point was placed
+(\cref{fig:bo-parego}).
+\solstep{Result} With 30 evaluations BO approximates the whole front closely, except for one
+sparsely sampled segment.
+\solstep{Interpretation} Each random weight asks a different question: ``what is the best design if
+I care this much about reactor size?'' Over many iterations the answers cover the front. The
+deterministic $\varepsilon$-constraint method of \cref{ch:global} needed hundreds of model
+evaluations to trace the same curve, which is affordable for a model but not for experiments.
+The flat upper part of the front, beyond about \SI{20}{min}, is again the most important
+engineering message: large reactors buy little extra yield.
+\end{solution}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.65\textwidth]{ch13/parego.pdf}
+  \caption{Pareto front of yield against residence time from 30 ParEGO evaluations (red),
+  compared with the true front (black). Grey: dominated evaluations.}
+  \label{fig:bo-parego}
+\end{figure}
+
+\begin{exercise}[BO or response surfaces?][exr:bo-vs-rsm]
+Compare the 30-experiment BO result with the 20-run response-surface study of
+\cref{ex:doe-ccd}. When would you choose each approach?
+\end{exercise}
+\begin{solution}
+\solstep{Approach} Compare the two studies by their starting knowledge, the number of runs and the
+true margin of the recommendation.
+\solstep{Calculation} The CCD used 20 runs in a box chosen around the current plant operating
+point and recommended a point with a true margin of 0.268 (96\,\% of the optimum). BO had no prior
+region, searched a box about 30 times larger in volume, and reached a median of 0.264 after 20
+experiments and 0.275 (98.7\,\%) after 30.
+\solstep{Result} With the same number of runs both reach about 95--96\,\%. BO gets further with more
+runs and needs no prior region; RSM gives a fitted model that can be read and interpreted.
+\solstep{Interpretation} Choose RSM when a good operating region is known, the factors are few and
+continuous, the runs can be planned as a block (as on a pilot plant, where every change of the
+operating point costs time), and an interpretable model with effects and a canonical analysis is
+wanted. Choose BO when the promising region is unknown, the response surface may be more complex
+than a quadratic, experiments are made one after another, and the goal is the optimum rather than
+a model. The two combine well: a space-filling or factorial start, BO to locate the optimum, and a
+small CCD around it to describe the neighbourhood for the plant engineers.
+\end{solution}
+
+\begin{exercise}[Integer variables: the BTX column][exr:bo-btx]
+Apply BO to the tray number and feed stage of the BTX column of \companion{Simulator-Based
+Optimisation}, using the column model of the companion code if Aspen Plus is not available. How do
+you handle the integer variables?
+\end{exercise}
+\begin{solution}
+\solstep{Approach} Instead of rounding a continuous proposal, enumerate the candidate set of all
+integer pairs $20\le N\le60$, $4\le N_F\le N-4$, which has about 1300 designs. Fit the GP on the
+scaled integer coordinates, evaluate EI on every candidate, exclude those already simulated, and
+pick the best. Failed simulations, where the purity cannot be reached, are given a value worse
+than the worst feasible TAC, so that the GP learns to avoid that region. Budget: 8 random
+initial designs and 30 simulations in total, 5 repetitions.
+\solstep{Calculation} The five runs find TACs of 459.2, 462.8, 464.5, 468.4 and 468.9~k\$/yr,
+the best at $N = 39$, $N_F = 22$. Each run has 4--6 failed simulations.
+\solstep{Result} With 30 simulations out of 1300 candidates, BO comes within 0.1--2\,\% of the
+best design found by pattern search, $(38, 22)$ with 459.0~k\$/yr.
+\solstep{Interpretation} Enumerating the candidates is the simplest correct treatment of integer
+variables when there are few of them: it never proposes a non-integer point and never repeats a
+simulation. Rounding a continuous proposal, as in the companion-volume exercise, can propose the
+same integer design repeatedly and stall. The TAC surface is flat near the optimum, so the spread
+of 2\,\% between the runs is of little practical importance. Coding failures as bad values is a
+pragmatic choice; a separate classifier for feasibility, as in \cref{exr:bo-constr}, is better
+when failures are frequent.
+\end{solution}
 
 \section*{Further reading}
 \addcontentsline{toc}{section}{Further reading}

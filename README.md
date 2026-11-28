@@ -47,14 +47,14 @@ the tables below.
 
 | Ch. | Title | File | Notebook |
 | --- | --- | --- | --- |
-| 1 | Linear Programming | `ch04_linear_programming` | `ch04_linear_programming.ipynb` |
-| 2 | Duality, Sensitivity and Shadow Prices | `ch05_duality` | `ch05_duality.ipynb` |
-| 3 | Integer and Mixed-Integer Programming | `ch06_milp` | `ch06_milp.ipynb` |
-| 4 | Nonlinear Programming | `ch07_nlp` | `ch07_nlp.ipynb` |
-| 5 | Global and Derivative-Free Optimisation | `ch08_global` | `ch08_global.ipynb` |
-| 6 | Design of Experiments and Response Surfaces | `ch11_doe` | `ch11_design_of_experiments.ipynb` |
-| 7 | Model-Based Design of Experiments | `ch12_mbdoe` | `ch12_model_based_doe.ipynb` |
-| 8 | Surrogate Models and Bayesian Optimisation | `ch13_bayesian_optimization` | `ch13_bayesian_optimization.ipynb` |
+| 1 | Linear Programming | `ch04_linear_programming` | `ch04_linear_programming.ipynb`, `ch04_exercises.ipynb` |
+| 2 | Duality, Sensitivity and Shadow Prices | `ch05_duality` | `ch05_duality.ipynb`, `ch05_exercises.ipynb` |
+| 3 | Integer and Mixed-Integer Programming | `ch06_milp` | `ch06_milp.ipynb`, `ch06_exercises.ipynb` |
+| 4 | Nonlinear Programming | `ch07_nlp` | `ch07_nlp.ipynb`, `ch07_exercises.ipynb` |
+| 5 | Global and Derivative-Free Optimisation | `ch08_global` | `ch08_global.ipynb`, `ch08_exercises.ipynb` |
+| 6 | Design of Experiments and Response Surfaces | `ch11_doe` | `ch11_design_of_experiments.ipynb`, `ch11_exercises.ipynb` |
+| 7 | Model-Based Design of Experiments | `ch12_mbdoe` | `ch12_model_based_doe.ipynb`, `ch12_exercises.ipynb` |
+| 8 | Surrogate Models and Bayesian Optimisation | `ch13_bayesian_optimization` | `ch13_bayesian_optimization.ipynb`, `ch13_exercises.ipynb` |
 | A | Python for Process Engineers | `appA_python` | `appA_python.ipynb` |
 
 All chapters are first drafts.
