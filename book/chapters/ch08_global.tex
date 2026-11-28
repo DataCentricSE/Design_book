@@ -16,7 +16,8 @@ After working through this chapter you will be able to
 \begin{notebook}{notebooks/ch08\_global.ipynb}
 Multistart on the Rastrigin function, a benchmark of GA, PSO and differential evolution, pattern
 search on the constrained CSTR, a Pareto front, and the feeding policy of a fed-batch reactor. The
-GA, PSO and pattern-search implementations are in \texttt{src/designopt/metaheuristics.py}.
+GA, PSO and pattern-search implementations are in \texttt{src/designopt/metaheuristics.py}. The worked solutions of the
+end-of-chapter exercises are in \texttt{notebooks/ch08\_exercises.ipynb}.
 \end{notebook}
 
 \section{When local methods are not enough}\label{sec:glob-why}
@@ -79,6 +80,23 @@ candidate solutions evolves over \emph{generations}:
 \end{enumerate}
 GAs handle integer and categorical variables naturally (with binary or permutation encodings),
 which makes them popular in structural design. Constraints are usually handled by penalties.
+\Cref{fig:glob-ga} summarises one generation.
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[font=\small, node distance=0.5cm and 0.9cm]
+  \node[blk] (pop) {population\\ generation $k$};
+  \node[blk, right=of pop] (sel) {selection\\ (tournament)};
+  \node[blk, right=of sel] (cx) {crossover\\ (blend)};
+  \node[blk, below=of cx] (mut) {mutation\\ (Gaussian)};
+  \node[blk, left=of mut] (eval) {evaluate\\ $f$};
+  \node[blk, left=of eval] (eli) {elitism: keep\\ the best};
+  \draw[arr] (pop) -- (sel); \draw[arr] (sel) -- (cx); \draw[arr] (cx) -- (mut);
+  \draw[arr] (mut) -- (eval); \draw[arr] (eval) -- (eli); \draw[arr] (eli) -- node[lbl, right]{\ $k+1$} (pop);
+\end{tikzpicture}
+\caption{One generation of the real-coded genetic algorithm in \texttt{designopt.metaheuristics}.}
+\label{fig:glob-ga}
+\end{figure}
+
 
 \section{Particle swarm optimisation}\label{sec:glob-pso}
 
@@ -94,7 +112,27 @@ with random vectors $\vect r_1,\vect r_2\in[0,1]^n$. The three terms are inertia
 \emph{cognitive} pull towards the particle's own best and the \emph{social} pull towards the
 swarm's best. Typical parameters are $w\approx0.7$ and $c_1 = c_2\approx1.5$. A large inertia
 favours exploration; a large social coefficient makes the swarm converge quickly, possibly
-prematurely. The complete implementation in the companion code is about fifteen lines.
+prematurely (\cref{fig:glob-pso}). The complete implementation in the companion code is about
+fifteen lines.
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[font=\small, >=Stealth]
+  \coordinate (x) at (0,0); \coordinate (p) at (1.5,3); \coordinate (g) at (6.5,1.6);
+  \coordinate (a) at (2.5,-0.6); \coordinate (b) at (3.25,0.9); \coordinate (c) at (5.2,1.38);
+  \draw[dashed, blue!70!black] (x) -- (p); \draw[dashed, red!70!black] (x) -- (g);
+  \fill (x) circle (2pt) node[left] {$\vect x_i$};
+  \fill[blue!70!black] (p) circle (2pt) node[above] {own best $\vect p_i$};
+  \fill[red!70!black] (g) circle (2pt) node[right] {swarm best $\vect g$};
+  \draw[->, thick, gray] (x) -- (a) node[midway, below, font=\footnotesize] {inertia $w\vect v_i$};
+  \draw[->, thick, blue!70!black] (a) -- (b) node[midway, right, font=\footnotesize] {cognitive};
+  \draw[->, thick, red!70!black] (b) -- (c) node[midway, below right, font=\footnotesize] {social};
+  \draw[->, very thick] (x) -- (c) node[pos=0.25, above, sloped, font=\footnotesize] {new velocity};
+\end{tikzpicture}
+\caption{Velocity update of one particle: the new velocity is the sum of the old velocity (inertia)
+and random fractions of the pulls towards the particle's own best and the swarm's best position.}
+\label{fig:glob-pso}
+\end{figure}
+
 
 \section{Comparing stochastic optimisers}\label{sec:glob-compare}
 
@@ -151,8 +189,35 @@ search well suited to simulators. Its weakness is that a fixed set of poll direc
 stuck at a constraint boundary, where all coordinate directions lead to infeasible or worse
 points, although a feasible descent direction exists. \emph{Mesh adaptive direct search} (MADS)
 remedies this by using poll directions that become dense in the space of directions as the mesh is
-refined. MADS is implemented in the NOMAD solver, which is available from MATLAB (through OPTI) and
+refined (\cref{fig:glob-poll}). MADS is implemented in the NOMAD solver, which is available from MATLAB (through OPTI) and
 from Python (the \texttt{PyNomadBBO} package).
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[font=\small, >=Stealth]
+  \begin{scope}
+    \fill[orange!15] (-1.8,0.6) -- (1.8,-0.6) -- (1.8,1.8) -- (-1.8,1.8) -- cycle;
+    \draw[orange!70!black, thick] (-1.8,0.6) -- (1.8,-0.6);
+    \node[orange!70!black, font=\footnotesize] at (-0.9,1.5) {infeasible};
+    \fill (0,0) circle (2pt);
+    \foreach \d in {(1,0),(-1,0),(0,1),(0,-1)} \draw[->, thick] (0,0) -- \d;
+    \draw[->, thick, green!50!black, dashed] (0,0) -- (1.1,-0.55);
+    \node[font=\footnotesize, align=center] at (0,-1.6) {coordinate poll (GPS):\\ all four directions fail};
+  \end{scope}
+  \begin{scope}[xshift=5cm]
+    \fill[orange!15] (-1.8,0.6) -- (1.8,-0.6) -- (1.8,1.8) -- (-1.8,1.8) -- cycle;
+    \draw[orange!70!black, thick] (-1.8,0.6) -- (1.8,-0.6);
+    \fill (0,0) circle (2pt);
+    \foreach \a in {20,110,200,290} \draw[->, thick] (0,0) -- (\a:1);
+    \foreach \a in {-25,65,155,245} \draw[->, thick, gray] (0,0) -- (\a:1);
+    \node[font=\footnotesize, align=center] at (0,-1.6) {rotated polls (MADS idea):\\ directions become dense};
+  \end{scope}
+\end{tikzpicture}
+\caption{Poll directions at a constraint boundary. The dashed arrow is a feasible descent
+direction. A fixed coordinate stencil may never contain it; directions that change from poll to
+poll eventually point close to it.}
+\label{fig:glob-poll}
+\end{figure}
+
 
 \begin{example}[Pattern search on the constrained CSTR][ex:glob-ps]
 We maximise the CSTR margin subject to $S_C\ge0.95$ (\cref{sec:nlp-cstr}) treating the model as a
@@ -255,19 +320,170 @@ barrier for simulator failures and constraints, and poll directions that become 
 avoid getting stuck. Conflicting objectives lead to a Pareto front rather than a single optimum.
 \end{keypoint}
 
-\section*{Exercises}
-\addcontentsline{toc}{section}{Exercises}
-\begin{enumerate}
-  \item Repeat the benchmark of \cref{ex:glob-bench} on the Rosenbrock function. Which method wins
-        now, and why?
-  \item Study the influence of the PSO parameters $w$, $c_1$ and $c_2$ on the success rate.
-  \item Start the pattern search of \cref{ex:glob-ps} from an infeasible point. What happens, and
-        how could the method be modified?
-  \item Compute a Pareto front of margin against selectivity for the CSTR with the
-        $\varepsilon$-constraint method.
-  \item Use ten feeding intervals in \cref{ex:glob-fedbatch}. Does the shape of the optimal policy
-        change?
-\end{enumerate}
+\section{Exercises with solutions}\label{sec:glob-exercises}
+
+\begin{exercise}[Benchmark on a smooth function][exr:glob-rosen]
+Repeat the benchmark of \cref{ex:glob-bench} on the Rosenbrock function on $[-2,2]^2$, adding
+multistart BFGS and Nelder--Mead with the same budget. Which method wins now, and why?
+\end{exercise}
+\begin{solution}
+\solstep{Approach} Give every method 1000 evaluations, 20 runs each. The local methods are
+restarted from random points until the budget is used, and finite-difference gradient evaluations
+of BFGS count against the budget. Record the median final value and the evaluations needed to
+reach $f<10^{-4}$.
+\solstep{Calculation}
+\begin{center}
+\begin{tabular}{lccc}
+\toprule
+Method & median final $f$ & success ($f<10^{-4}$) & median evaluations to $10^{-4}$ \\
+\midrule
+Genetic algorithm & 0.014 & 10\,\% & 411 \\
+Particle swarm & 0.0015 & 10\,\% & 847 \\
+Differential evolution & $2\cdot10^{-13}$ & 100\,\% & 340 \\
+Random search & 0.039 & 0\,\% & -- \\
+BFGS, multistart & $8\cdot10^{-12}$ & 100\,\% & 96 \\
+Nelder--Mead, multistart & $10^{-10}$ & 100\,\% & 104 \\
+\bottomrule
+\end{tabular}
+\end{center}
+\solstep{Result} The local methods win clearly: BFGS reaches $10^{-4}$ in about 100 evaluations,
+DE needs three times more, and GA and PSO rarely get there at all (\cref{fig:glob-rosen}).
+\solstep{Interpretation} The Rosenbrock function has a single minimum, so a local method cannot
+get trapped, and its curvature information pays off in the narrow valley. GA and PSO spend their
+budget exploring and only slowly refine along the curved valley. DE does better because its
+difference vectors adapt to the shape of the valley. On the Rastrigin function the ranking was
+the opposite. No optimiser is best on all problems, so the method should match the problem: local
+methods for smooth unimodal problems, population methods for rugged multimodal ones.
+\end{solution}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.8\textwidth]{ch08/bench_rosenbrock.pdf}
+  \caption{Median best value on the Rosenbrock function over 20 runs per method. Multistart
+  BFGS and Nelder--Mead converge within about 100 evaluations, DE follows, and GA and PSO stall.}
+  \label{fig:glob-rosen}
+\end{figure}
+
+\begin{exercise}[Tuning the swarm][exr:glob-psoparam]
+Study the influence of the PSO parameters $w$, $c_1$ and $c_2$ on the success rate on the
+Rastrigin function, with 20 particles and 1000 evaluations.
+\end{exercise}
+\begin{solution}
+\solstep{Approach} Run PSO 50 times for each combination of $w\in\{0.4, 0.7, 0.9\}$ and
+$(c_1, c_2)\in\{(1.5,1.5), (2.5,0.5), (0.5,2.5)\}$, and count the runs that reach $f<0.01$.
+\solstep{Calculation} The success rates are shown in \cref{fig:glob-psoparam}. With $w = 0.4$
+and $0.7$ the balanced setting gives 74--76\,\%, the cognitive-heavy setting 60--66\,\% and the
+social-heavy setting 46--52\,\%. With $w = 0.9$ almost no run succeeds.
+\solstep{Result} Balanced coefficients, $c_1 = c_2 = 1.5$, with $w$ between 0.4 and 0.7 work best.
+Large inertia fails, and a dominant social term is worse than a dominant cognitive term.
+\solstep{Interpretation} With $w = 0.9$ the particles keep too much speed: they explore but do not
+settle within 1000 evaluations. A strong social pull makes the swarm collapse early on the first
+good point, often a local minimum next to the origin. A strong cognitive pull keeps particles
+apart, which preserves diversity but slows convergence. The parameters trade exploration against
+exploitation, and the right balance depends on the budget. The results are averages over 50 runs;
+a conclusion from one run per setting would be meaningless.
+\end{solution}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.55\textwidth]{ch08/pso_params.pdf}
+  \caption{Fraction of 50 PSO runs that reach $f<0.01$ on the Rastrigin function, for three
+  inertia weights and three combinations of the cognitive and social coefficients.}
+  \label{fig:glob-psoparam}
+\end{figure}
+
+\begin{exercise}[Starting from an infeasible point][exr:glob-infeasible]
+Start the pattern search of \cref{ex:glob-ps} from the infeasible point $\tau = \SI{30}{min}$,
+$T = \SI{360}{K}$, $r = 1.2$. What happens, and how could the method be modified?
+\end{exercise}
+\begin{solution}
+\solstep{Approach} Run the extreme-barrier version first. Then try a two-phase method: phase 1
+minimises the constraint violation $\max(0, 0.95 - S_C)$ until a feasible point is found, and
+phase 2 runs the extreme-barrier search from there.
+\solstep{Calculation} At the start $S_C = 0.22$. With the extreme barrier every poll point has
+the value $+\infty$, no step is accepted, and the mesh shrinks to its minimum after 85
+evaluations without a single feasible point. Phase 1 reaches the feasible point
+$(\SI{1}{min}, \SI{335}{K}, 2.2)$ with $S_C = 0.988$ after 117 evaluations. Phase 2, with random
+poll directions, then ends at $(\SI{11.4}{min}, \SI{325.0}{K}, 1.01)$ with margin 0.199 after 229
+evaluations.
+\solstep{Result} The extreme barrier needs a feasible start, because it cannot tell an almost
+feasible point from a hopeless one. The two-phase method reaches 0.199, within 0.5\,\% of the
+reference 0.2001, with 346 evaluations in total.
+\solstep{Interpretation} The barrier discards all information about \emph{how} infeasible a
+point is. Phase 1 restores that information. The \emph{progressive barrier} of MADS does the
+same thing more elegantly: it accepts infeasible points whose violation decreases and tightens the
+threshold step by step. The same approach works for simulators: if the constraint value can be
+computed, use it; return $+\infty$ only when the simulation fails.
+\end{solution}
+
+\begin{exercise}[Margin against selectivity][exr:glob-paretosel]
+Compute a Pareto front of margin against selectivity for the CSTR with the
+$\varepsilon$-constraint method.
+\end{exercise}
+\begin{solution}
+\solstep{Approach} Maximise the margin over the scaled variables subject to $S_C\ge\varepsilon$,
+for $\varepsilon$ from 0.70 to 0.98, warm-starting each run from the previous solution.
+\solstep{Calculation}
+\begin{center}
+\begin{tabular}{cccccc}
+\toprule
+$\varepsilon$ & margin & $\tau$ [min] & $T$ [K] & $r$ & active \\
+\midrule
+$\le0.79$ & 0.278 & 13.1 & 340.2 & 1.23 & none \\
+0.84 & 0.274 & 14.2 & 335.8 & 1.27 & $S_C$ \\
+0.90 & 0.251 & 15.2 & 329.6 & 1.28 & $S_C$ \\
+0.94 & 0.214 & 14.9 & 324.3 & 1.18 & $S_C$ \\
+0.96 & 0.183 & 13.0 & 321.5 & 1.00 & $S_C$, $r$ \\
+0.98 & 0.129 & 7.5 & 320.0 & 1.00 & $S_C$, $r$, $T$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+\solstep{Result} Below a selectivity of 0.79 the constraint is inactive. Raising the
+selectivity to 0.90 costs 10\,\% of the margin, to 0.98 more than half (\cref{fig:glob-paretosel}).
+\solstep{Interpretation} The front starts flat and then falls steeply: the first gains in
+selectivity are cheap, because they come from a lower temperature, which favours the first
+reaction. Once $r$ and $T$ reach their bounds, only a shorter residence time remains, and it
+sacrifices conversion. The knee of the front, around $S_C = 0.90$, is a natural compromise.
+The engineers of the separation section can decide with this curve whether a cleaner reactor
+product is worth the lost margin.
+\end{solution}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.6\textwidth]{ch08/pareto_selectivity.pdf}
+  \caption{Pareto front of margin against selectivity of C for the CSTR (blue) and 600 random
+  designs (grey). The front is flat up to $S_C\approx0.90$ and falls steeply beyond.}
+  \label{fig:glob-paretosel}
+\end{figure}
+
+\begin{exercise}[Finer control parametrisation][exr:glob-fedN]
+Use ten (and twenty) feeding intervals in \cref{ex:glob-fedbatch}. Does the shape of the optimal
+policy change?
+\end{exercise}
+\begin{solution}
+\solstep{Approach} Repeat the SLSQP optimisation with $N = 10$ and $N = 20$ piecewise constant
+intervals, starting from uniform feeding.
+\solstep{Calculation} All three parametrisations reach $n_C = \SI{0.9295}{kmol}$, against
+\SI{0.80}{kmol} for uniform feeding. They need 30, 55 and 106 simulations. With ten intervals the
+fractions grow steadily from 1\,\% to 34\,\%; with twenty, the first fifteen intervals receive
+about 2\,\% each and the last five 4--23\,\% (\cref{fig:glob-fedN}).
+\solstep{Result} The shape is the same, little feed early and a ramp in the last hours, but the
+details differ, and the amount of C does not improve.
+\solstep{Interpretation} The objective is very flat with respect to how the early feed is
+distributed: what matters is that most of B arrives late. A finer grid therefore adds variables
+and simulations without adding value. This is typical of dynamic optimisation. A coarse
+parametrisation often captures the essential policy, and refining it is useful only for checking
+that the result is converged. A practical policy would be simplified further, for example to
+``slow feed for six hours, then a fast ramp''.
+\end{solution}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.6\textwidth]{ch08/fedbatch_N.pdf}
+  \caption{Optimal feed-rate profiles of the fed-batch reactor with 5, 10 and 20 intervals. All
+  three give the same amount of C, 0.93~kmol.}
+  \label{fig:glob-fedN}
+\end{figure}
 
 \section*{Further reading}
 \addcontentsline{toc}{section}{Further reading}
