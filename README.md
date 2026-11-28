@@ -22,6 +22,7 @@ example is solved in Python in a Jupyter notebook.
 | --- | --- | --- |
 | 11 Design of Experiments and Response Surfaces | first draft | `ch11_design_of_experiments.ipynb` |
 | 12 Model-Based Design of Experiments | first draft | `ch12_model_based_doe.ipynb` |
+| 13 Surrogate Models and Bayesian Optimisation | first draft | `ch13_bayesian_optimization.ipynb` |
 | all other chapters | outline | planned |
 
 ## Running the notebooks

@@ -1,26 +1,281 @@
 \chapter{Surrogate Models and Bayesian Optimisation}\label{ch:bo}
 
-\chapterstatus{Outline only. The text will be written from the source material below.}
-\source{new chapter; Tematika week 13; sbr\_opt; Optuna scripts}
+\begin{objectives}
+After working through this chapter you will be able to
+\begin{itemize}
+  \item recognise optimisation problems in which every function evaluation is expensive,
+        noisy and gives no derivatives;
+  \item explain what a surrogate model is and compare polynomial, radial-basis and
+        Gaussian-process surrogates;
+  \item fit a Gaussian process and interpret its predictive mean and uncertainty;
+  \item explain the expected-improvement and upper-confidence-bound acquisition functions
+        and the exploration--exploitation trade-off;
+  \item run a Bayesian optimisation loop in Python and benchmark it fairly against random
+        search and a population-based method;
+  \item outline how constraints and multiple objectives are handled.
+\end{itemize}
+\end{objectives}
 
 \begin{notebook}{notebooks/ch13\_bayesian\_optimization.ipynb}
-Planned.
+All numbers and figures of this chapter are produced by the companion notebook. The
+algorithm itself is in \texttt{src/designopt/bayesopt.py}, about 80 lines of Python.
 \end{notebook}
 
-\section{Expensive black-box objectives}
+\section{Expensive black-box optimisation}\label{sec:bo-intro}
 
-\section{Surrogate models: polynomials, radial basis functions, Gaussian processes}
+Many design problems share three features. The objective can only be \emph{evaluated}, not
+written down: it is the result of a laboratory experiment, a pilot-plant run or a rigorous
+flowsheet simulation such as the Aspen Plus column models of \cref{ch:sim}. Each evaluation is
+\emph{expensive}, so the budget is tens, not thousands, of evaluations. And the result is often
+\emph{noisy}, with no derivative information. The gradient-based methods of \cref{ch:nlp} need
+derivatives and many evaluations. The genetic algorithm and particle swarm of
+\cref{ch:global} need no derivatives, but typically several hundred evaluations. The response
+surfaces of \cref{ch:doe} are efficient, but assume that the region of interest is already
+known and small enough for a quadratic model.
 
-\section{Gaussian process regression}
+\emph{Data-driven optimisation} closes this gap. All evaluations made so far are used to build
+a cheap \emph{surrogate model} of the objective, and the surrogate decides where to evaluate
+next. \emph{Bayesian optimisation} (BO) is the most successful form of this idea. It uses a
+probabilistic surrogate, which predicts not only a value but also its uncertainty, and an
+\emph{acquisition function}, which uses both to choose the next experiment. BO is now standard
+for tuning machine-learning models and is increasingly used for reaction optimisation, process
+development and simulator-based design.
 
-\section{Acquisition functions: EI, PI, UCB}
+\section{Surrogate models}\label{sec:bo-surrogates}
 
-\section{Constraints and multiple objectives}
+A surrogate model is a cheap approximation $\hat f(\vect x)$ of the expensive function
+$f(\vect x)$, fitted to the data $\{(\vect x_i, y_i)\}_{i=1}^n$. Three families are common.
+\begin{description}
+  \item[Polynomials] The quadratic response surfaces of \cref{ch:doe}. They are cheap,
+        interpretable and have few parameters, but are only valid locally.
+  \item[Radial basis functions] $\hat f(\vect x) = \sum_i w_i\,\phi(\lVert\vect x - \vect x_i\rVert)$.
+        They interpolate the data and are flexible, but give no measure of uncertainty.
+  \item[Gaussian processes] A flexible, nonparametric model that returns a predictive
+        distribution. This is the standard choice in BO.
+\end{description}
+Neural networks and tree ensembles are also used, mainly when much more data is available.
 
-\section{Batch and parallel evaluations}
+\subsection{Gaussian-process regression}
 
-\section{Case study: fed-batch reactor and distillation column; comparison with GA and PSO}
+A Gaussian process (GP) is a probability distribution over functions. It is specified by a
+mean function, here a constant, and a \emph{covariance function} or kernel $k(\vect x, \vect x')$,
+which states how strongly the function values at two points are correlated. The Mat\'ern 5/2
+kernel with one length scale $\ell_d$ per input,
+\begin{equation}
+  k(\vect x, \vect x') = s^2\left(1 + \sqrt5\,\rho + \tfrac53\rho^2\right)e^{-\sqrt5\rho},
+  \qquad \rho^2 = \sum_d \frac{(x_d - x'_d)^2}{\ell_d^2},
+\end{equation}
+is the usual choice. It produces functions that are smooth, but not unrealistically so. A
+long length scale means that the response changes slowly in that direction. Measurement noise
+is modelled by adding $\sigma_n^2$ to the diagonal of the covariance matrix.
+
+Given data $\vect y$ at points $\mat X$, the GP prediction at a new point $\vect x$ is Gaussian with
+mean and variance
+\begin{align}
+  \mu(\vect x) &= \vect k(\vect x)\T\left(\mat K + \sigma_n^2\mat I\right)^{-1}\vect y, \\
+  \sigma^2(\vect x) &= k(\vect x,\vect x) - \vect k(\vect x)\T\left(\mat K + \sigma_n^2\mat I\right)^{-1}\vect k(\vect x),
+\end{align}
+where $\mat K_{ij} = k(\vect x_i, \vect x_j)$ and $\vect k(\vect x)_i = k(\vect x, \vect x_i)$ (for
+simplicity the constant mean is taken as zero). The hyperparameters $s$, $\ell_d$ and $\sigma_n$
+are estimated by maximising the marginal likelihood of the data. Near the data the
+uncertainty $\sigma(\vect x)$ is small; far from them it returns to the prior level $s$. In
+Python the whole model is a few lines with scikit-learn:
+\begin{lstlisting}
+from sklearn.gaussian_process import GaussianProcessRegressor
+from sklearn.gaussian_process.kernels import ConstantKernel, Matern, WhiteKernel
+kernel = ConstantKernel() * Matern(length_scale=[0.3, 0.3, 0.3], nu=2.5) + WhiteKernel()
+gp = GaussianProcessRegressor(kernel, normalize_y=True).fit(U, y)
+mu, sd = gp.predict(U_new, return_std=True)
+\end{lstlisting}
+The inputs are scaled to the unit cube, for the same reason as the coded variables of
+\cref{ch:doe}.
+
+\section{Acquisition functions}\label{sec:bo-acquisition}
+
+The acquisition function $a(\vect x)$ scores every candidate experiment using the GP prediction.
+It is cheap to evaluate, so it can be maximised thoroughly, for example by a multi-start
+gradient method. It must balance two goals: \emph{exploitation}, which means sampling where
+$\mu(\vect x)$ is high, and \emph{exploration}, which means sampling where $\sigma(\vect x)$ is
+large, because the optimum may be hidden there.
+
+\paragraph{Expected improvement (EI).} Let $y^*$ be the best value found so far. The
+improvement of a new observation is $\max(0, f(\vect x) - y^*)$; its expectation under the GP
+has the closed form
+\begin{equation}
+  \mathrm{EI}(\vect x) = \left(\mu - y^* - \xi\right)\Phi(z) + \sigma\,\varphi(z),
+  \qquad z = \frac{\mu - y^* - \xi}{\sigma},
+  \label{eq:bo-ei}
+\end{equation}
+where $\Phi$ and $\varphi$ are the standard normal distribution and density functions, and
+$\xi\ge0$ is a small margin that encourages exploration. The first term rewards a high mean,
+the second a high uncertainty. With noisy data $y^*$ is better taken as the best \emph{predicted}
+value at the evaluated points than as the best noisy observation.
+
+\paragraph{Upper confidence bound (UCB).} $\mathrm{UCB}(\vect x) = \mu(\vect x) + \beta\,\sigma(\vect x)$,
+an optimistic estimate of $f$. The parameter $\beta$ sets the balance explicitly: a small $\beta$
+exploits, a large $\beta$ explores.
+
+\paragraph{Probability of improvement (PI)} $\Phi(z)$ is the probability that a new point
+beats $y^*$. It ignores how large the improvement is and tends to exploit too much.
+
+\begin{example}[Bayesian optimisation in one dimension]\label{ex:bo-1d}
+Consider the margin $\Phi$ of the CSTR of \cref{ch:doe} as a function of the residence time
+only, at $T=\SI{340}{K}$ and $r = 1.25$, over the wide range $\tau\in[2, 40]\,\si{min}$.
+\Cref{fig:bo-1d} shows three iterations starting from three experiments. Here the kernel
+hyperparameters are fixed, because three points cannot determine them. The initial
+experiments are at \SIlist{3.9;21;38.1}{min}. In iteration~1 the GP is uncertain everywhere
+between the data, and EI is highest at \SI{13.2}{min}, between the best observation and a region
+of large uncertainty. In iteration~2 EI proposes \SI{10.9}{min}, checking the other side of the
+new best point, and in iteration~3 \SI{14.5}{min}, close to the true optimum at about
+\SI{13}{min}. The secondary EI peak near \SI{30}{min} is exploration: the GP is still
+uncertain there.
+\end{example}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\textwidth]{ch13/gp_ei_1d.pdf}
+  \caption{Three iterations of Bayesian optimisation in one dimension. Top: true function
+  (dashed), GP mean and $\pm2\sigma$ band, experiments (dots). Bottom: expected improvement;
+  the vertical line marks the next experiment.}
+  \label{fig:bo-1d}
+\end{figure}
+
+\section{The Bayesian optimisation loop}\label{sec:bo-loop}
+
+The complete algorithm is short.
+\begin{enumerate}
+  \item Evaluate an initial space-filling design of $n_0$ points, for example a Latin
+        hypercube (\cref{sec:doe-spacefilling}).
+  \item Fit the GP, including its hyperparameters, to all data.
+  \item Maximise the acquisition function over the design space.
+  \item Evaluate $f$ at the maximiser and add the result to the data.
+  \item Repeat from step~2 until the budget is spent. Recommend the point with the best
+        predicted mean among the evaluated points.
+\end{enumerate}
+Fitting a GP costs $\mathcal O(n^3)$ operations. That is negligible for the tens or hundreds of
+points typical of expensive problems, but limits plain GPs to a few thousand points. A rule of
+thumb for the initial design is $n_0\approx 2d$ to $5d$ points in $d$ dimensions, so that most of
+the budget is left for adaptive sampling.
+
+\begin{example}[BO versus random search and particle swarm]\label{ex:bo-benchmark}
+We maximise the CSTR margin over the wide region $\tau\in[2,40]\,\si{min}$,
+$T\in[310,370]\,\si{K}$ and $r\in[0.8, 2.5]$, with measurement noise $\sigma = 0.01$ and a budget
+of 30 experiments. Unlike in \cref{ch:doe}, no prior knowledge of a good region is used. Three
+methods are compared, each repeated with 10 random seeds:
+\begin{itemize}
+  \item BO with EI, 8 initial Latin-hypercube points and 22 adaptive points;
+  \item random search, 30 uniformly distributed points;
+  \item particle swarm (\cref{ch:global}), 6 particles for 5 generations.
+\end{itemize}
+After each experiment we record the true margin of the point an experimenter would recommend,
+the one with the best observed value so far. \Cref{fig:bo-convergence} and
+\cref{tab:bo-benchmark} show the result.
+
+For the first 10 to 20 experiments the three methods are similar. The margin surface has a long
+ridge of good operating points (\cref{fig:doe-contours}), so even random points often land near
+it. In the last third of the budget BO pulls ahead: it concentrates its experiments along the
+ridge and reaches a median of 98.7\,\% of the true optimum, compared with about 95\,\% for the
+other two methods. BO is also the most reliable. Its worst run out of ten reaches $0.259$; the
+worst particle-swarm run reaches $0.229$. With only 30 evaluations, a particle swarm has had
+time for just five generations, too few to converge.
+\end{example}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.75\textwidth]{ch13/convergence.pdf}
+  \caption{True margin of the recommended point versus the number of experiments: median
+  (line) and interquartile range (band) over 10 repetitions. The dotted line marks the end of
+  the initial design of BO.}
+  \label{fig:bo-convergence}
+\end{figure}
+
+\begin{table}[ht]
+\centering
+\caption{Benchmark on the CSTR margin (10 repetitions, budget 30). True optimum $\Phi^* = 0.278$.}
+\label{tab:bo-benchmark}
+\begin{tabular}{lccccc}
+\toprule
+ & \multicolumn{3}{c}{Median after $n$ experiments} & Worst & Median \\
+\cmidrule(lr){2-4}
+Method & 10 & 20 & 30 & after 30 & \% of $\Phi^*$ \\
+\midrule
+Bayesian optimisation & 0.255 & 0.264 & 0.275 & 0.259 & 98.7 \\
+Random search & 0.258 & 0.264 & 0.264 & 0.246 & 95.0 \\
+Particle swarm & 0.251 & 0.262 & 0.262 & 0.229 & 94.3 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\Cref{fig:bo-surrogate} shows the GP after 30 experiments of one BO run. The surrogate is
+accurate where it matters, around the optimum and along the ridge, and rough elsewhere. This is
+the intended behaviour: BO does not try to learn the whole function, only where its maximum is.
+The recommended point, $\tau=\SI{13.2}{min}$, $T=\SI{342}{K}$, $r=1.05$, has a true margin of
+$0.275$.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\textwidth]{ch13/gp_surrogate.pdf}
+  \caption{Left: GP mean after 30 experiments, with the initial Latin hypercube (white) and the
+  BO proposals (red), projected on the $\tau$--$T$ plane at $r=1.05$. Right: the true margin; the
+  star marks the true optimum.}
+  \label{fig:bo-surrogate}
+\end{figure}
+
+\begin{keypoint}
+Bayesian optimisation pays off when evaluations are expensive and the budget is small. It
+learns the objective only where the optimum is likely to be. Compare methods by the quality of
+the recommended point after a fixed number of evaluations, over several repetitions, never by a
+single lucky run.
+\end{keypoint}
+
+\section{Constraints, multiple objectives and parallel experiments}\label{sec:bo-extensions}
+
+\paragraph{Constraints.} Product purity, selectivity or safety limits are often themselves
+outputs of the expensive experiment. Each such constraint $g(\vect x)\ge 0$ gets its own GP, and
+the acquisition function is multiplied by the predicted \emph{probability of feasibility},
+$\mathrm{EI}(\vect x)\,\Pr[g(\vect x)\ge0]$. Constraints that are cheap and known, such as bounds or
+linear limits on the inputs, are simply imposed when the acquisition function is maximised.
+
+\paragraph{Multiple objectives.} Yield against reactor volume, or purity against energy demand,
+are typical trade-offs. The goal is then a Pareto front, as in \cref{ch:global}. Multi-objective
+BO uses one GP per objective and acquisition functions such as the expected hypervolume
+improvement, which measures how much a new point would enlarge the area dominated by the current
+front. Libraries such as BoTorch and Optuna provide these methods ready to use. The Aspen Plus
+column optimisation scripts of \cref{ch:sim}, which use Optuna's NSGA-II sampler, can be switched
+to a BO sampler by changing a single line.
+
+\paragraph{Parallel experiments.} Laboratories often run several reactors at once, and
+simulations can run on several cores. Batch acquisition functions propose $q$ points at a time,
+for example by adding each proposal as a ``fantasy'' observation before choosing the next.
+
+\paragraph{When not to use BO.} If evaluations are cheap, gradient-based or population-based
+methods are simpler and scale better. If a reliable mechanistic model exists, model-based
+optimisation (\cref{ch:nlp}) and model-based design of experiments (\cref{ch:mbdoe}) use that
+knowledge more efficiently. In more than about 20 dimensions, plain GP-based BO becomes
+difficult. BO is strongest in the middle ground: a handful of continuous or integer decision
+variables, a costly black box, and a budget of tens of evaluations.
 
 \section*{Exercises}
+\addcontentsline{toc}{section}{Exercises}
+\begin{enumerate}
+  \item Replace EI with UCB and compare $\beta = 0.5$, $2$ and $5$ on the benchmark of
+        \cref{ex:bo-benchmark}. Explain the differences in terms of exploration and exploitation.
+  \item Keep the budget at 30 and vary the initial design size $n_0 = 4$, $8$, $16$. What is the
+        best split between space-filling and adaptive experiments?
+  \item Require a selectivity of C of at least $0.85$ (\texttt{CSTRModel.selectivity\_C}). Model the
+        constraint with a second GP and use constrained EI.
+  \item Optimise the yield and the residence time as two objectives and plot the Pareto front.
+        Use Optuna or BoTorch.
+  \item Compare the 30-experiment BO result with the 20-run response-surface study of
+        \cref{ex:doe-ccd}. When would you choose each approach?
+  \item Apply BO to the tray number and feed stage of the BTX column of \cref{ch:sim}, using
+        the offline data table if Aspen Plus is not available. How do you handle the integer
+        variables?
+\end{enumerate}
 
 \section*{Further reading}
+\addcontentsline{toc}{section}{Further reading}
+The design-of-experiments background is in \citet{box2005} and \citet{myers2016}; Latin
+hypercube initial designs go back to \citet{mckay1979}. The documentation of scikit-learn
+(Gaussian processes), BoTorch and Optuna gives practical guidance on kernels, acquisition
+functions and multi-objective samplers.

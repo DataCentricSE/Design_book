@@ -4,5 +4,6 @@ pandas>=2.0
 matplotlib>=3.8
 statsmodels>=0.14
 pyDOE3>=1.0
+scikit-learn>=1.4
 jupyter
 nbformat
