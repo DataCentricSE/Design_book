@@ -28,11 +28,13 @@ example is solved in Python in a Jupyter notebook.
 | 6 Integer and Mixed-Integer Programming | first draft | `ch06_milp.ipynb` |
 | 7 Nonlinear Programming | first draft | `ch07_nlp.ipynb` |
 | 8 Global and Derivative-Free Optimisation | first draft | `ch08_global.ipynb` |
+| 9 Simulator-Based Optimisation | first draft | `ch09_simulator_optimization.ipynb` |
 | 10 Reactor Design and Kinetic Parameter Estimation | first draft | `ch10_reactor_design.ipynb` |
 | 11 Design of Experiments and Response Surfaces | first draft | `ch11_design_of_experiments.ipynb` |
 | 12 Model-Based Design of Experiments | first draft | `ch12_model_based_doe.ipynb` |
 | 13 Surrogate Models and Bayesian Optimisation | first draft | `ch13_bayesian_optimization.ipynb` |
-| all other chapters | outline | planned |
+| Appendix A Python for Process Engineers | first draft | `appA_python.ipynb` |
+| Appendix B Connecting Python to Aspen Plus | first draft | – (`src/designopt/aspen.py`) |
 
 ## Running the notebooks
 

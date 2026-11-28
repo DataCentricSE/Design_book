@@ -1,26 +1,238 @@
 \chapter{Simulator-Based Optimisation: Distillation Superstructures}\label{ch:sim}
+\chaptermark{Simulator-Based Optimisation}
 
-\chapterstatus{Outline only. The text will be written from the source material below.}
-\source{Kolonna\_optimalizálás.pptx; Tervezés\_Optimalizálás\_Szuperstruktúra.pptx; Python\_Aspen\_kapcsolat; 2020/komp3}
+\begin{objectives}
+After working through this chapter you will be able to
+\begin{itemize}
+  \item explain why flowsheet simulators are coupled with external optimisers;
+  \item draw the superstructure of simple-column sequences for a three-component separation;
+  \item design a column with the shortcut method and refine it with a rigorous stage model;
+  \item optimise the number of stages and the feed stage on total annual cost;
+  \item select the best separation sequence, separately or simultaneously with the column design;
+  \item work with offline simulation data and surrogate models.
+\end{itemize}
+\end{objectives}
 
 \begin{notebook}{notebooks/ch09\_simulator\_optimization.ipynb}
-Planned.
+Shortcut and rigorous design of the BTX columns, optimisation of stages and feed stage by
+enumeration, pattern search and Optuna, comparison of the direct and indirect sequences, and a
+surrogate built from offline data. The column models are in \texttt{src/designopt/column.py}; with
+\texttt{USE\_ASPEN = True} the same code drives Aspen Plus (\cref{app:aspen}).
 \end{notebook}
 
-\section{Why flowsheet simulators need external optimisers}
+\section{Why flowsheet simulators need external optimisers}\label{sec:sim-why}
 
-\section{Superstructure for BTX separation}
+Commercial flowsheet simulators such as Aspen Plus contain rigorous models of every unit and large
+property databases, which makes them the standard tool of process design. Their optimisation
+capabilities are limited, however. A Sensitivity block scans one or two variables over a grid;
+with more variables, the number of runs explodes. The built-in optimiser handles only continuous
+variables, while the number of stages, the feed stage and the choice between structures are
+discrete. Finally, simulations fail to converge for some inputs, which gradient-based optimisers
+handle poorly.
 
-\section{Shortcut (DSTWU) and rigorous (RadFrac) column models}
+The remedy is to treat the simulator as a black box and drive it from an external program
+(\cref{fig:aspen-loop}). The optimiser proposes a design, the simulator evaluates it and returns
+the objective and constraints. Everything from \cref{ch:nlp,ch:global,ch:bo} becomes available:
+enumeration, pattern search, metaheuristics and surrogate-based optimisation. The price is the
+cost of one simulation per evaluation, typically seconds to minutes, so the number of evaluations
+matters more than in any previous chapter.
 
-\section{Coupling Python and Aspen Plus}
+\section{Superstructure for BTX separation}\label{sec:sim-btx}
 
-\section{Tray number and feed stage optimisation}
+\begin{example}[BTX separation]\label{ex:sim-btx}
+A mixture of benzene (B), toluene (T) and p-xylene (X), \SI{10000}{kg/h} with one third of each
+by mass (110.25~kmol/h; mole fractions 0.387, 0.328 and 0.285), is to be separated into three
+products of at least 99.5\,\% purity. Which sequence of distillation columns should be used, and
+how should each column be designed?
+\end{example}
 
-\section{Structure selection on capital and energy cost}
+With simple columns (one feed, two products, sharp split between adjacent components), a mixture
+of $n$ components can be separated in
+\begin{equation}
+  S_n = \frac{[2(n-1)]!}{n!\,(n-1)!}
+\end{equation}
+sequences: 2 for three components, 5 for four and 14 for five. For BTX, the \emph{direct}
+sequence removes the lightest component first (B $|$ TX, then T $|$ X), the \emph{indirect}
+sequence the heaviest (BT $|$ X, then B $|$ T). A superstructure (\cref{ch:repr}) contains both,
+with the four possible columns and the intermediate streams. Classical heuristics, such as
+``remove the most plentiful component first'' or ``favour the direct sequence'', give a first
+guess \citep{douglas1988}; the costs decide.
 
-\section{Offline surrogate data for students without Aspen}
+Each column has a reflux ratio, a number of stages and a feed stage. The reflux ratio is
+determined by the purity specification (a \emph{design specification} in Aspen Plus), so the
+decision variables of one column are two integers, $N$ and $N_F$, and the structure adds a binary
+choice.
+
+\section{Shortcut and rigorous column models}\label{sec:sim-models}
+
+\paragraph{Shortcut (DSTWU).} The Fenske--Underwood--Gilliland--Kirkbride method, implemented in
+Aspen Plus as DSTWU, gives a first design from the key-component specifications:
+\begin{itemize}
+  \item Fenske: the minimum number of stages at total reflux,
+        $N_{\min} = \ln\!\left[\frac{(d/b)_{LK}}{(d/b)_{HK}}\right]/\ln\alpha_{LK,HK}$;
+  \item Underwood: the minimum reflux ratio from the root $\vartheta$ of
+        $\sum_i\alpha_iz_i/(\alpha_i-\vartheta) = 1-q$;
+  \item Gilliland: an empirical relation between $N$ and $R$ at finite reflux;
+  \item Kirkbride: the feed-stage location.
+\end{itemize}
+For BTX with constant relative volatilities of 5.4, 2.3 and 1.0 and splits of 99.8\,\% (on a
+molar basis; this makes the final products purer than 99.5\,\%), the shortcut gives:
+\begin{center}
+\begin{tabular}{lrrrrr}
+\toprule
+Column & $N_{\min}$ & $R_{\min}$ & $R = 1.2R_{\min}$ & $N$ & $N_F$ \\
+\midrule
+B $|$ TX & 13.8 & 1.46 & 1.75 & 31.2 & 16 \\
+BT $|$ X & 14.0 & 0.68 & 0.82 & 34.4 & 20 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\paragraph{Rigorous (RadFrac).} The rigorous model solves the material balances, equilibrium
+relations, summations and enthalpy balances (the MESH equations) on every stage. In Aspen Plus
+this is RadFrac. Students without Aspen can use the Python model of the companion code: an
+equilibrium-stage model with constant relative volatilities and constant molar overflow, solved by
+Newton's method. It reproduces the features that matter for optimisation: the feed stage has a
+strong effect, the reflux ratio needed for a specification falls with the number of stages
+towards $R_{\min}$, and too few stages make the specification infeasible, in which case the
+evaluation fails like a non-converged simulation. Its numbers are not those of a rigorous
+simulation with real thermodynamics; the optimisation methods are the same.
+
+\Cref{fig:sim-stages} shows both effects for the column B $|$ TX. The reboiler duty has a broad
+minimum in the feed stage, with steep walls when the feed is placed far too high or too low. The
+reflux ratio decreases with the number of stages and approaches the Underwood minimum; the shortcut
+curve follows the rigorous one closely for large $N$ but deviates near the minimum number of
+stages. No design with fewer than 16 stages meets the specification.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\textwidth]{ch09/stages_feed.pdf}
+  \caption{Column B $|$ TX. Left: reboiler duty against the feed stage for three column heights.
+  Right: reflux ratio against the number of stages (rigorous model with the best feed stage, and
+  the Gilliland correlation).}
+  \label{fig:sim-stages}
+\end{figure}
+
+\section{Coupling Python and Aspen Plus}\label{sec:sim-coupling}
+
+The coupling is described in detail in \cref{app:aspen}. In short, \texttt{pywin32} opens the
+simulation file, the variable tree gives access to every input (for RadFrac:
+\texttt{NSTAGE}, \texttt{FEED\_STAGE}) and output (duties, reflux ratio, purities), and
+\texttt{Engine.Run2()} runs the simulation. The companion code wraps this in a class with the same
+\texttt{evaluate(N, NF)} method as the Python model, so the optimisation code of this chapter runs
+unchanged on either. Two rules are essential: wait until the engine has finished before reading
+results, and turn every failed run into an infeasible point (the extreme barrier,
+\cref{sec:glob-mads}).
+
+\section{Tray number and feed stage optimisation}\label{sec:sim-trays}
+
+The objective is the total annual cost (TAC), the sum of the annualised investment (shell, trays,
+reboiler and condenser, with a three-year payback) and the utilities (steam at 8.22~\$/GJ, cooling
+water at 0.354~\$/GJ, 8000~h/yr). More stages cost more capital but need less reflux and
+therefore less energy (\cref{fig:sim-tac}). Three ways to find the optimum of column B $|$ TX were
+compared:
+\begin{center}
+\begin{tabular}{lccc}
+\toprule
+Method & $N$, $N_F$ & TAC [k\$/yr] & simulations \\
+\midrule
+Enumeration on a coarse grid & 37, 21 & 459.0 & 178 \\
+Pattern search on the integer mesh & 38, 22 & 459.0 & 82 \\
+Optuna (TPE sampler) & 37, 21 & 459.0 & 67 \\
+\bottomrule
+\end{tabular}
+\end{center}
+All three find practically the same design. The optimum lies at about 2.7 times the minimum number
+of stages, with $R = 1.54$, or $1.05R_{\min}$: at these energy prices it pays to build a tall
+column and save steam. This is higher than the rule of thumb $R = 1.2$--$1.3R_{\min}$, which
+reflects older price ratios between steel and energy. Enumeration needs no tuning and shows the
+whole landscape, but its cost grows exponentially with the number of variables. The pattern search
+and the TPE sampler need about half as many simulations here; the advantage grows with the number
+of variables.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\textwidth]{ch09/tac_tradeoff.pdf}
+  \caption{Column B $|$ TX with the best feed stage for each $N$. Left: annualised capital,
+  utilities and TAC. Right: the capital--energy trade-off; every point is a non-dominated design.}
+  \label{fig:sim-tac}
+\end{figure}
+
+The right-hand panel of \cref{fig:sim-tac} shows the same results as a Pareto front of capital
+against operating cost (\cref{sec:glob-pareto}). The TAC is one point on this front, selected by
+the payback time. A company with expensive capital (short payback) would choose fewer stages.
+
+\section{Structure selection on capital and energy cost}\label{sec:sim-structure}
+
+\paragraph{Sequential approach.} Each sequence is evaluated by optimising its columns one after
+the other; the second column is fed with the product of the first.
+\begin{center}
+\begin{tabular}{lcccccc}
+\toprule
+Sequence & \multicolumn{2}{c}{Column 1} & \multicolumn{2}{c}{Column 2} & TAC & simulations \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+ & $N$, $N_F$, $R$ & $Q_{\mathrm{reb}}$ [kW] & $N$, $N_F$, $R$ & $Q_{\mathrm{reb}}$ [kW] & [k\$/yr] & \\
+\midrule
+Direct & 38, 21, 1.54 & 1036 & 38, 21, 1.53 & 908 & 871 & 242 \\
+Indirect & 32, 20, 0.76 & 1376 & 35, 20, 1.50 & 983 & 998 & 242 \\
+\bottomrule
+\end{tabular}
+\end{center}
+The direct sequence is 13\,\% cheaper. In the indirect sequence, the first column takes 72\,\% of
+the feed overhead (benzene and toluene), so its vapour flow and reboiler duty are large even though
+its reflux ratio is low. In the direct sequence only benzene is evaporated in the first column.
+
+\paragraph{Simultaneous approach.} The structure can also be one of the variables. An Optuna study
+with a categorical variable for the sequence, the stage numbers of both columns and their feed
+locations (as fractions of $N$) found, in 150 trials and 298 simulations, the direct sequence
+with $N_1 = 38$, $N_2 = 40$ and TAC = 870~k\$/yr, the same result as the sequential approach. The
+best indirect design it tried cost 1033~k\$/yr. The sampler learns quickly that the indirect
+branch is worse and spends most trials on the direct one. This answers the question of the
+course: structure and column design can be optimised together if the structure is a categorical
+variable of a sampler that handles mixed variables, or a binary variable in a MINLP
+(\cref{ch:milp}).
+
+\section{Offline surrogate data for students without Aspen}\label{sec:sim-offline}
+
+Not every student has access to Aspen Plus, and simulations are slow. A table of simulation
+results, generated once, can replace the simulator in exercises. The notebook samples 40 designs
+of column B $|$ TX by Latin hypercube sampling (\cref{ch:doe}), saves them as
+\texttt{data/ch09\_btx\_column1.csv} (columns \texttt{N}, \texttt{NF}, \texttt{R},
+\texttt{Q\_reb\_kW}, \texttt{TAC\_k\$}), and fits a Gaussian process (\cref{ch:bo}) to the
+logarithm of the TAC. The same table can be exported from Aspen Plus with a Sensitivity block or
+the Python link and used with the same code.
+
+Minimising the surrogate gives $N = 32$, $N_F = 22$ with a predicted TAC of 461~k\$/yr. Simulating
+this design gives 523~k\$/yr, 14\,\% worse than the true optimum. Forty scattered points do not
+resolve the narrow valley in the feed stage seen in \cref{fig:sim-stages}. The lesson is general:
+the optimum of a surrogate must always be checked with the simulator, and the surrogate should be
+refined where it matters, which is exactly what the sequential strategy of Bayesian optimisation
+does.
+
+\begin{keypoint}
+External optimisers make flowsheet simulators usable for structural and integer design decisions.
+Shortcut models give starting points and bounds; rigorous models decide. With failed simulations
+treated as infeasible, enumeration, pattern search and samplers such as TPE find the optimal number
+of stages and feed stage, and a categorical variable lets the structure be optimised at the same
+time. Every optimum found on a surrogate must be verified by simulation.
+\end{keypoint}
 
 \section*{Exercises}
+\addcontentsline{toc}{section}{Exercises}
+\begin{enumerate}
+  \item Double the steam price. How do the optimal number of stages and the reflux ratio of
+        column B $|$ TX change? Explain with \cref{fig:sim-tac}.
+  \item Tighten the specification to 99.9\,\%. Is the direct sequence still optimal?
+  \item Draw the superstructure for the four-component mixture ethylene--propane--cyclobutane--%
+        n-pentane of the course slides and list its five sequences. Which utilities would the
+        condensers need?
+  \item Run the pattern search from five starting points. Does it always find the same design?
+  \item Refine the surrogate of \cref{sec:sim-offline} with ten Bayesian-optimisation steps
+        (\cref{ch:bo}) and compare the result with the true optimum.
+\end{enumerate}
 
 \section*{Further reading}
+\addcontentsline{toc}{section}{Further reading}
+\citet{douglas1988} and \citet{dimian2008} discuss separation-sequence heuristics and column
+design. \citet{biegler1997} treat the shortcut methods and MINLP formulations of column
+sequencing; \citet{ryu2020} present a general superstructure framework for process synthesis.
