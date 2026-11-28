@@ -65,7 +65,7 @@ sensitivities. If the right-hand side of constraint $j$ is relaxed by $\varepsil
 objective changes by approximately $-\mu_j\varepsilon$. In fact the dual variables of an LP are
 exactly the KKT multipliers of the LP viewed as an NLP.
 
-\begin{example}[KKT conditions]\label{ex:nlp-kkt}
+\begin{example}[KKT conditions][ex:nlp-kkt]
 Minimise $f = (x_1-2)^2 + (x_2-1)^2$ subject to $g_1 = x_1^2 - x_2\le0$ and
 $g_2 = x_1 + x_2 - 2\le0$. The unconstrained minimum $(2,1)$ is infeasible. SLSQP finds
 $\vect x^* = (1,1)$ with $f^* = 1$, where both constraints are active. Stationarity gives
@@ -133,7 +133,7 @@ interval by the factor 0.618. \emph{Bisection} on the derivative halves the inte
 but needs $\varphi'$. Brent's method combines golden section with parabolic interpolation and is
 faster on smooth functions.
 
-\begin{example}[Optimal residence time]\label{ex:nlp-golden}
+\begin{example}[Optimal residence time][ex:nlp-golden]
 The yield of C in the CSTR of \cref{ch:doe} at $T = \SI{340}{K}$ and $r = 1.2$ has a maximum in
 $\tau$: too short a residence time leaves A unconverted, too long a time lets C react on to D.
 Golden-section search on $[1, 100]$~min with tolerance $10^{-3}$ needs 26 evaluations and finds
@@ -175,7 +175,7 @@ $f(\vect x_k+\alpha\vect d_k)\le f(\vect x_k) + c\,\alpha\nabla f_k\T\vect d_k$ 
         handle indefinite Hessians naturally.
 \end{description}
 
-\begin{example}[The Rosenbrock function]\label{ex:nlp-rosenbrock}
+\begin{example}[The Rosenbrock function][ex:nlp-rosenbrock]
 The function $f = 100(x_2-x_1^2)^2 + (1-x_1)^2$ has its minimum at $(1,1)$ at the bottom of a
 narrow curved valley; it is a standard test of local methods. From $(-1.2, 1)$ (\cref{fig:nlp-rb}):
 \begin{itemize}
@@ -272,7 +272,7 @@ Gauss--Newton with steepest descent. At the solution, $s^2(\mat J\T\mat J)^{-1}$
 covariance matrix of the parameters, the same matrix that appears as the inverse Fisher
 information in \cref{ch:mbdoe}.
 
-\begin{example}[Logistic growth]\label{ex:nlp-logistic}
+\begin{example}[Logistic growth][ex:nlp-logistic]
 The population of the United States from 1790 to 2000 is fitted with the logistic model
 $P(t) = K/(1 + e^{-r(t-t_0)})$ using \texttt{scipy.optimize.least\_squares}. The estimates are
 $K = 444\pm36$ million, $r = 0.0216\pm0.0010$~1/year and $t_0 = 1977\pm8$. The fit is good within

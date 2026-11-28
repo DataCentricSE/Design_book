@@ -118,7 +118,7 @@ exploits, a large $\beta$ explores.
 \paragraph{Probability of improvement (PI)} $\Phi(z)$ is the probability that a new point
 beats $y^*$. It ignores how large the improvement is and tends to exploit too much.
 
-\begin{example}[Bayesian optimisation in one dimension]\label{ex:bo-1d}
+\begin{example}[Bayesian optimisation in one dimension][ex:bo-1d]
 Consider the margin $\Phi$ of the CSTR of \cref{ch:doe} as a function of the residence time
 only, at $T=\SI{340}{K}$ and $r = 1.25$, over the wide range $\tau\in[2, 40]\,\si{min}$.
 \Cref{fig:bo-1d} shows three iterations starting from three experiments. Here the kernel
@@ -157,7 +157,7 @@ points typical of expensive problems, but limits plain GPs to a few thousand poi
 thumb for the initial design is $n_0\approx 2d$ to $5d$ points in $d$ dimensions, so that most of
 the budget is left for adaptive sampling.
 
-\begin{example}[BO versus random search and particle swarm]\label{ex:bo-benchmark}
+\begin{example}[BO versus random search and particle swarm][ex:bo-benchmark]
 We maximise the CSTR margin over the wide region $\tau\in[2,40]\,\si{min}$,
 $T\in[310,370]\,\si{K}$ and $r\in[0.8, 2.5]$, with measurement noise $\sigma = 0.01$ and a budget
 of 30 experiments. Unlike in \cref{ch:doe}, no prior knowledge of a good region is used. Three

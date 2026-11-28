@@ -57,9 +57,20 @@
   after title={\hfill\texttt{#1}}}
 \newtcolorbox{keypoint}{colback=Goldenrod!8,colframe=Goldenrod!80!black,
   title=Key point,fonttitle=\bfseries,breakable}
-\newtcolorbox[auto counter,number within=chapter]{example}[1][]{colback=white,
+% usage: \begin{example}[title][label]
+\NewTColorBox[auto counter,number within=chapter,crefname={Example}{Examples}]{example}{O{}o}{colback=white,
   colframe=gray!60,fonttitle=\bfseries,breakable,
-  title={Example~\thetcbcounter\ifstrempty{#1}{}{: #1}}}
+  title={Example~\thetcbcounter\ifstrempty{#1}{}{: #1}},IfValueT={#2}{label={#2}}}
+
+% exercises with worked solutions
+% usage: \begin{exercise}[title][label]
+\NewTColorBox[auto counter,number within=chapter,crefname={Exercise}{Exercises}]{exercise}{O{}o}{colback=MidnightBlue!3,
+  colframe=MidnightBlue!45,fonttitle=\bfseries,breakable,
+  title={Exercise~\thetcbcounter\ifstrempty{#1}{}{: #1}},IfValueT={#2}{label={#2}}}
+\newtcolorbox{solution}{colback=white,colframe=ForestGreen!55,fonttitle=\bfseries,breakable,
+  title={Solution},enhanced,borderline west={2pt}{0pt}{ForestGreen!55}}
+% steps inside a solution: \solstep{Approach} ... \solstep{Result} ... \solstep{Interpretation}
+\newcommand{\solstep}[1]{\par\smallskip\noindent\textbf{\color{ForestGreen!60!black}#1.}\ }
 
 % ---------------------------------------------------------------- drafting aids
 % \chapterstatus{...} marks chapters that are still an outline.

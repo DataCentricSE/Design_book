@@ -873,22 +873,152 @@ which the following chapters develop. Decisions under uncertainty need an explic
 criterion.
 \end{keypoint}
 
-\section*{Exercises}
-\addcontentsline{toc}{section}{Exercises}
-\begin{enumerate}
-  \item Verify the regret table of \cref{sec:intro-decisions}. Which decision does the
-        expected-value criterion choose if $P(s) = (0.2, 0.3, 0.5)$? Check with the notebook.
-  \item Apply the first four levels of Douglas' hierarchy to the production of ethanol by the
-        hydration of ethylene, with diethyl ether as by-product. Sketch the flowsheets of
-        \cref{fig:intro-douglas} for this process.
-  \item Take a design problem from your own work or studies and make it well-defined with the four
-        steps of \cref{sec:intro-steps}.
-  \item List three heuristics from your own field and decide whether each could be replaced by an
-        optimisation model. Which chapter of this book would you use?
-  \item Using the table of estimate costs, what fraction of the project budget would three
-        preliminary studies of a 3~M\$ project consume? Comment on the value of model-based
-        screening.
-\end{enumerate}
+\section*{Exercises with solutions}
+\addcontentsline{toc}{section}{Exercises with solutions}
+
+\begin{exercise}[Decision criteria][exr:intro-decision]
+For the pay-off table of \cref{sec:intro-decisions}, (a) verify the regret table and the
+minimax-regret decision, and (b) find the expected-value decision if the probabilities are
+$P(s) = (0.2, 0.3, 0.5)$.
+\end{exercise}
+\begin{solution}
+\solstep{Approach} The regret of decision $d_i$ in situation $s_j$ is the best pay-off in column
+$j$ minus $V_{ij}$. The column maxima are 4, 5 and $-1$.
+\solstep{Calculation} (a) Regrets: $d_1$: $(4-4, 5-4, -1+2) = (0, 1, 1)$; $d_2$: $(4, 2, 0)$;
+$d_3$: $(3, 0, 2)$. The largest regrets are 1, 4 and 3, so minimax regret chooses $d_1$.
+(b) $E[V(d_1)] = 0.2\cdot4 + 0.3\cdot4 + 0.5\cdot(-2) = 1.0$,
+$E[V(d_2)] = 0 + 0.9 - 0.5 = 0.4$, $E[V(d_3)] = 0.2 + 1.5 - 1.5 = 0.2$.
+\solstep{Result} $d_1$ is chosen by minimax regret and by the expected value, even when the bad
+situation $s_3$ is the most probable.
+\solstep{Interpretation} $d_1$ is a robust decision: it is never far from the best decision in any
+situation (maximum regret 1). Its worst case ($-2$) is worse than that of $d_2$, so a strongly
+risk-averse company using maximin would still prefer $d_2$. The notebook shows that $d_1$ remains
+the expected-value choice until $P(s_3)$ exceeds about 0.75.
+\end{solution}
+
+\begin{exercise}[Hierarchical design of an ethanol plant][exr:intro-ethanol]
+Ethanol is produced by the direct hydration of ethylene over a phosphoric-acid catalyst,
+$\mathrm{C_2H_4 + H_2O \rightarrow C_2H_5OH}$, with diethyl ether as by-product,
+$\mathrm{2\,C_2H_5OH \rightleftharpoons (C_2H_5)_2O + H_2O}$. The ethylene feed contains a little
+methane. Apply levels 1 to 4 of Douglas' hierarchy and compute the economic potential $EP_2$ per
+kmol of ethylene for a selectivity to ethanol of 95\,\%. Assume prices of 0.90~\euro/kg for
+ethylene, 1.00~\euro/kg for ethanol and 1.10~\euro/kg for diethyl ether, and neglect the cost of
+water.
+\end{exercise}
+\begin{solution}
+\solstep{Level 1} Ethanol is a bulk chemical (hundreds of kilotonnes per year), far above the batch
+limit of the heuristic in \cref{sec:intro-methods-general}: the process is continuous.
+\solstep{Level 2: input--output structure} Feeds: ethylene (with methane) and water. Products:
+ethanol; by-product: diethyl ether; methane must leave through a purge, which also carries some
+ethylene. Per kmol of ethylene converted, $\sigma$ kmol of ethanol and $(1-\sigma)/2$ kmol of ether
+are formed. With molar masses of 28.05, 46.07 and 74.12~kg/kmol,
+\begin{equation*}
+  EP_2 = 46.07\,\sigma\cdot1.00 + 74.12\,\tfrac{1-\sigma}{2}\cdot1.10 - 28.05\cdot0.90
+       = 43.77 + 2.04 - 25.25 = 20.56~\text{\euro/kmol}
+\end{equation*}
+for $\sigma = 0.95$, or about 0.47~\euro\ per kg of ethanol.
+\solstep{Level 3: recycle structure} The equilibrium conversion of ethylene per pass is low (about
+5\,\% at the usual 250--300\,\textdegree C and 60--70~bar), so unconverted ethylene is recycled by a
+compressor, and a purge removes the methane. Excess water is recycled as liquid
+(\cref{fig:intro-ethanol}).
+\solstep{Level 4: separation subsystem} After cooling, a phase separator splits the reactor effluent
+into a gas (ethylene, methane), which goes to the recycle and purge, and a liquid (water, ethanol,
+ether). The liquid is separated by distillation: an ether column, then an ethanol--water column
+that gives the azeotrope; water is recycled.
+\solstep{Interpretation} $EP_2$ is clearly positive, so the alternative is worth developing. It is,
+however, only an upper bound: every further level subtracts costs (compressor, purge losses of
+ethylene, columns, steam), and the low conversion per pass makes the recycle compressor and the
+purge losses the decisive costs at level 3. The by-product is not a loss here, because ether is
+worth more per kilogram than ethanol; if it could not be sold, $EP_2$ would fall to
+$43.77 - 25.25 = 18.5$~\euro/kmol.
+\end{solution}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=0.88,transform shape,every node/.style={font=\scriptsize}]
+  \node[blk] (mix) at (0,0) {mixer};
+  \node[blk] (r) at (2.5,0) {reactor\\(H$_3$PO$_4$, 70 bar)};
+  \node[blk] (f) at (5.4,0) {cooler and\\phase separator};
+  \node[blk] (d) at (8.2,-1.3) {distillation:\\ether column,\\ethanol column};
+  \node[blk,fill=orange!12] (c) at (5.4,1.6) {compressor};
+  \draw[arr] (-1.8,0.25) node[left]{ethylene (+ CH$_4$)} -- ($(mix.west)+(0,0.25)$);
+  \draw[arr] (-1.8,-0.25) node[left]{water} -- ($(mix.west)+(0,-0.25)$);
+  \draw[arr] (mix) -- (r); \draw[arr] (r) -- (f);
+  \draw[arr] (f.north) -- node[right]{gas} (c.south);
+  \draw[arr] (c.west) -| node[near start,above]{ethylene recycle} (mix.north);
+  \draw[arr] (c.east) -- ++(1.0,0) node[right]{purge};
+  \draw[arr] (f.south) |- node[near start,left]{liquid} (d.west);
+  \draw[arr] (d.east) -- ++(0.8,0.4) node[right]{ethanol (azeotrope)};
+  \draw[arr] (d.east) -- ++(0.8,-0.2) node[right]{diethyl ether};
+  \draw[arr] (d.south) -- ++(0,-0.4) -| node[near start,below]{water recycle} (mix.south);
+\end{tikzpicture}
+\caption{Levels 3--4 of the hierarchy for the ethanol process of \cref{exr:intro-ethanol}.}
+\label{fig:intro-ethanol}
+\end{figure}
+
+\begin{exercise}[Making a problem well-defined][exr:intro-welldefined]
+A plant manager asks: ``Do something about the solvent we lose with the waste water.'' Make the
+problem well-defined with the four steps of \cref{sec:intro-steps}.
+\end{exercise}
+\begin{solution}
+\solstep{1. Goals} Recover the solvent so that the total annual cost (investment plus operation
+minus the value of recovered solvent) is minimal; meet the discharge limit for the solvent in the
+waste water; fit into the existing plant; no new safety hazard. The discharge limit and the safety
+requirement become constraints; the cost is the objective.
+\solstep{2. Tests} Every alternative will be compared on the same information: solvent recovery
+(\%), residual concentration in the water (mg/L), investment (order-of-magnitude, $\pm40\,\%$) and
+annual operating cost. Only data needed for these tests are collected; detailed equipment design
+is not needed yet.
+\solstep{3. Starting points} Given: the waste-water flow and composition (to be measured if not
+known), the solvent price, the discharge limit, the available utilities (steam, cooling water) and
+the plot space.
+\solstep{4. Space of alternatives} A base case, for example steam stripping of the waste water, is
+worked out, and the decisions taken are recorded: the separation principle (stripping,
+distillation, extraction, adsorption, membrane), whether to treat the water at the source or at
+the end of the pipe, and whether to reduce the loss in the process itself. The other options at
+each decision form the alternatives; the later decisions (column type, heat integration) are
+listed as future decision points.
+\solstep{Interpretation} The vague request has become an optimisation problem with an objective,
+constraints, given data and a defined set of alternatives, which can be screened with the
+synthesis--analysis--evaluation cycle. The most important step is often the fourth: the
+alternative ``reduce the loss at the source'' is easily forgotten if one starts directly with
+end-of-pipe equipment.
+\end{solution}
+
+\begin{exercise}[Testing heuristics with models][exr:intro-heuristics]
+Three heuristics of \cref{sec:intro-methods-general} are: (a) at 95\,\% conversion, five stirred
+tanks in series are equivalent to a tubular reactor; (b) favour the direct sequence for
+distillation; (c) use a reflux ratio of 1.2--1.3 times the minimum. Which chapters of this book test
+them, and what do they find?
+\end{exercise}
+\begin{solution}
+\solstep{(a)} The cascade example of \cref{ch:reactor} (\cref{ex:reac-cascade}) computes the
+volume of $N$ tanks for 95\,\% conversion: five tanks need \SI{41}{m^3} against \SI{30}{m^3} for a
+PFR, ten tanks still \SI{35}{m^3}. The heuristic is a fair approximation of the volume, but with
+fixed costs per vessel the cost optimum is only two tanks.
+\solstep{(b)} The BTX study of \cref{ch:sim} confirms the heuristic: the direct sequence is 13\,\%
+cheaper, because the indirect sequence evaporates most of the feed in its first column.
+\solstep{(c)} The same study finds an optimal reflux ratio of $1.05R_{\min}$ for the first column,
+with many stages, at current steam prices.
+\solstep{Interpretation} Heuristics encode the economics of the time and place they were derived.
+A model replaces them where the prices or the scale differ, and confirms them where the physics
+dominates.
+\end{solution}
+
+\begin{exercise}[The price of better estimates][exr:intro-estimates]
+Three alternatives of a 3~M\$ project are worked out to preliminary-estimate level. Using the
+table of \cref{sec:intro-design}, what does this cost, and what accuracy is obtained?
+\end{exercise}
+\begin{solution}
+\solstep{Calculation} A preliminary estimate for a 1--5~M\$ project costs 30--60~k\$, so three
+cost 90--180~k\$, i.e. 3--6\,\% of the project budget, and each has an accuracy of about
+$\pm12\,\%$.
+\solstep{Interpretation} If the alternatives differ by less than about 12\,\% in cost, the
+estimates cannot rank them reliably, and the money spent on three preliminary estimates is a large
+fraction of the 5--10\,\% usually available for design. This is the economic argument for
+model-based screening: a validated process model and a cost correlation can rank many alternatives
+at order-of-magnitude cost, so that only the two or three best are estimated in detail.
+\end{solution}
 
 \section*{Further reading}
 \addcontentsline{toc}{section}{Further reading}

@@ -69,7 +69,7 @@ The search ends when no open node remains; the incumbent is then optimal. The ga
 incumbent and the best bound among the open nodes measures how far from proven optimality the
 search is, and solvers report it as the relative MIP gap.
 
-\begin{example}[Branch and bound by hand]\label{ex:milp-bb}
+\begin{example}[Branch and bound by hand][ex:milp-bb]
 Maximise $5x_1 + 8x_2$ subject to $x_1 + x_2\le6$, $5x_1 + 9x_2\le45$, $x_1, x_2\in\mathbb N$.
 The notebook prints the whole tree:
 \begin{itemize}
@@ -103,7 +103,7 @@ It is the simplest MILP and appears inside many larger ones, for example in sele
 under a budget. \emph{Bin packing}, the assignment of items to the smallest number of containers,
 generalises it.
 
-\begin{example}[Knapsack with logical conditions]\label{ex:milp-knapsack}
+\begin{example}[Knapsack with logical conditions][ex:milp-knapsack]
 Thirteen items with weights between 1 and 5~kg must be packed into a 19~kg rucksack; the number of
 items is maximised. In addition, at least one of the following must hold: the fishing rod (item 9)
 is packed, or both the landing net (12) and the boots (8); the food (2) is packed, or both the
@@ -139,7 +139,7 @@ approximated by several linear segments, each with its own binary.
 
 \section{Reactor network selection}\label{sec:milp-reactor}
 
-\begin{example}[Reactor selection]\label{ex:milp-reactor}
+\begin{example}[Reactor selection][ex:milp-reactor]
 Product B is required at \SI{10}{kmol/h}. It can be made from A in reactor R1, with yield 0.8,
 or in reactor R2, with yield 0.67, or in both. The annualised investment costs are $5.5u_1^{0.6}$
 and $4.0u_2^{0.6}$~\euro/h, where $u_i$ is the feed of A in kmol/h, and A costs 5~\euro/kmol. The
@@ -167,7 +167,7 @@ sub-network. Mass balances become linear equations in the flows, the existence v
 units on and off through big-M constraints, and logical constraints keep the structure consistent,
 for example ``a splitter exists only if at least two of its downstream units exist''.
 
-\begin{example}[Process network synthesis]\label{ex:milp-pns}
+\begin{example}[Process network synthesis][ex:milp-pns]
 A feed of \SI{100}{t} can be processed in four alternative units, U4--U7, with yields of 90, 95,
 92 and 85\,\% and product values of 10, 8, 9 and 12~\euro/t. Their fixed costs are 200, 150, 190
 and 210~\euro. Splitters U1--U3 distribute the feed: U2 between U4 and U5, U3 between U6 and U7,

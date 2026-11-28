@@ -71,7 +71,7 @@ The modelling steps are always the same: (1) choose the decision variables and t
 (2) write the objective as a linear function of them, (3) write every limitation as a linear
 equality or inequality, and (4) add bounds such as non-negativity.
 
-\begin{example}[Product mix]\label{ex:lp-mix}
+\begin{example}[Product mix][ex:lp-mix]
 A plant makes five products, I--V, from seven active ingredients, A--G. One tonne of product I
 needs one tonne each of A, B and C; product II needs 1.4 t of A, 1.6 t of B and 1 t of D; and so
 on. Availabilities are 10, 1.5, 7.5, 5, 1, 9 and 3 thousand tonnes, and the products earn 350,
@@ -112,7 +112,7 @@ intersection is a convex polygon. The level sets of the objective, $\vect c\T\ve
 parallel lines; increasing $z$ moves the line in the direction $\vect c$ until it leaves the
 polygon. The last point touched is the optimum.
 
-\begin{example}[Graphical LP]\label{ex:lp-graph}
+\begin{example}[Graphical LP][ex:lp-graph]
 A plant makes products A and B (in m/week). Raw material, production cost and auxiliary material
 are limited:
 \begin{align*}
@@ -178,7 +178,7 @@ while True:
     basis[i] = j
 \end{lstlisting}
 
-\begin{example}[Simplex tableau]\label{ex:lp-simplex}
+\begin{example}[Simplex tableau][ex:lp-simplex]
 Maximise $Z = 2x_1 + x_2 + 3x_3 + x_4 + 2x_5$ subject to
 \begin{align*}
   x_1 + 2x_2 + x_3 + x_5 &\le 100, \\

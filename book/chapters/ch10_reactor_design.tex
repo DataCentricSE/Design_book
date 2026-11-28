@@ -68,7 +68,7 @@ data by two classical methods.
         gives $n$ directly, but differentiating noisy data amplifies the noise.
 \end{description}
 
-\begin{example}[Reaction order]\label{ex:reac-order}
+\begin{example}[Reaction order][ex:reac-order]
 Thirteen measurements of $c_A$ in a batch reactor over two hours, with 3\,\% noise, are tested
 (\cref{fig:reac-order}). The linearised plots give $R^2 = 0.701$ (zero order), 0.916 (first
 order) and 0.992 (second order), and the second-order plot gives
@@ -112,7 +112,7 @@ intervals, and its normalised off-diagonal elements the correlations of the esti
 $\chi^2/\text{dof}$ of the weighted residual sum of squares to the degrees of freedom should be
 close to one if the model is adequate and the noise level is known.
 
-\begin{example}[Kinetics of A + B $\to$ C $\to$ D]\label{ex:reac-fit}
+\begin{example}[Kinetics of A + B $\to$ C $\to$ D][ex:reac-fit]
 Batch runs at 320, 340 and \SI{360}{K} with $c_{A0} = 1$ and $c_{B0} = \SI{1.2}{mol/L}$ are
 sampled every \SI{10}{min} for two hours; $c_A$ and $c_C$ are measured with
 $\sigma = \SI{0.02}{mol/L}$. The four parameters
@@ -165,7 +165,7 @@ falls gradually from the inlet to the outlet. Two consequences follow.
         CSTR or a fed-batch reactor.
 \end{itemize}
 
-\begin{example}[CSTR or PFR]\label{ex:reac-cstr-pfr}
+\begin{example}[CSTR or PFR][ex:reac-cstr-pfr]
 With the kinetics of \cref{ex:reac-fit} at \SI{340}{K} and $r = 1.2$, the maximum yield of C is
 0.401 in a CSTR at $\tau = \SI{22}{min}$, and 0.571 in a PFR at $\tau = \SI{20}{min}$
 (\cref{fig:reac-cstr-pfr}, left). The PFR gives 42\,\% more product from the same feed. For the
@@ -196,7 +196,7 @@ conversion $X$, each tank has the volume
 The number of tanks is an integer design variable that trades volume against the fixed cost per
 vessel.
 
-\begin{example}[Optimal cascade]\label{ex:reac-cascade}
+\begin{example}[Optimal cascade][ex:reac-cascade]
 For $k = \SI{0.1}{min^{-1}}$, $Q = \SI{1}{m^3/min}$ and $X = 0.95$, one CSTR needs
 \SI{190}{m^3}, two tanks need \SI{69}{m^3} in total, ten tanks \SI{35}{m^3}, and a PFR
 \SI{30}{m^3}. With a cost of $40 + 10V^{0.6}$~k\euro\ per tank, the totals are 273, 248, 285 and
@@ -223,7 +223,7 @@ S-shaped, and the heat-removal line $R$ can cut it up to three times. A steady s
 the removal line is steeper than the generation curve, $\mathrm dG/\mathrm dT < 1$: a small
 temperature rise then removes more heat than it generates.
 
-\begin{example}[Adiabatic CSTR]\label{ex:reac-mss}
+\begin{example}[Adiabatic CSTR][ex:reac-mss]
 For $k = \exp(25 - 10^4/T)$~min$^{-1}$, $\tau = \SI{10}{min}$, $T_0 = \SI{300}{K}$ and
 $\Delta T_{\mathrm{ad}} = \SI{200}{K}$ there are three steady states (\cref{fig:reac-mss}): at
 \SI{300.5}{K} with $X = 0.003$ (stable, practically no reaction), at \SI{353.1}{K} with $X = 0.27$

@@ -66,7 +66,7 @@ Simple sequential calculation applies when every stream is either a feed, a prod
 from an ``earlier'' to a ``later'' unit in some order. The order is a topological sort of the
 graph (\cref{sec:repr-structure}).
 
-\begin{example}[Splitter--mixer network without recycle]\label{ex:fs-task1}
+\begin{example}[Splitter--mixer network without recycle][ex:fs-task1]
 Three feeds with components A, B and C:
 \begin{center}
 \begin{tabular}{lccc}
@@ -99,7 +99,7 @@ the loop defines a function $\vect g$ and the problem becomes the fixed-point eq
   \vect x = \vect g(\vect x).
 \end{equation}
 
-\begin{example}[Network with recycle]\label{ex:fs-recycle}
+\begin{example}[Network with recycle][ex:fs-recycle]
 Now U1 mixes the fresh feed S01 with the recycle S04, U2 adds S02 and gives S06, U4 splits S06
 into S07 (60\,\%) and S08 (40\,\%), U3 splits S07 into the recycle S04 (40\,\%) and the product S09
 (60\,\%), and U5 mixes S08 and S03 into the product S10. The single cycle is

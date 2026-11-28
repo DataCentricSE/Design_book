@@ -44,7 +44,7 @@ result. Each start finds the local minimum whose \emph{region of attraction} con
 method works well when there are few local minima with large regions of attraction, as in the CSTR
 of \cref{sec:nlp-cstr}, where all eight starts found the same optimum.
 
-\begin{example}[Multistart on a rugged function]\label{ex:glob-multistart}
+\begin{example}[Multistart on a rugged function][ex:glob-multistart]
 The Rastrigin function $f(\vect x) = 20 + \sum_{i=1}^2\left[x_i^2 - 10\cos(2\pi x_i)\right]$ on
 $[-5.12, 5.12]^2$ has its global minimum 0 at the origin and a regular grid of $11\times11 = 121$
 local minima. One hundred BFGS runs from random points found 73 different local minima, and none
@@ -103,7 +103,7 @@ comparison uses the same budget of function evaluations, repeats each method man
 different seeds, and reports the distribution of the results, for example the median best value
 and the fraction of successful runs.
 
-\begin{example}[Benchmark on the Rastrigin function]\label{ex:glob-bench}
+\begin{example}[Benchmark on the Rastrigin function][ex:glob-bench]
 GA, PSO, differential evolution (DE, from SciPy) and pure random search each received 1000
 evaluations, 20 runs per method:
 \begin{center}
@@ -154,7 +154,7 @@ remedies this by using poll directions that become dense in the space of directi
 refined. MADS is implemented in the NOMAD solver, which is available from MATLAB (through OPTI) and
 from Python (the \texttt{PyNomadBBO} package).
 
-\begin{example}[Pattern search on the constrained CSTR]\label{ex:glob-ps}
+\begin{example}[Pattern search on the constrained CSTR][ex:glob-ps]
 We maximise the CSTR margin subject to $S_C\ge0.95$ (\cref{sec:nlp-cstr}) treating the model as a
 black box with an extreme barrier, starting from the feasible point $\tau = \SI{5}{min}$,
 $T = \SI{325}{K}$, $r = 1.2$. Coordinate polling stops after 153 evaluations at
@@ -183,7 +183,7 @@ Two classical methods turn the problem into a series of single-objective problem
 Multi-objective evolutionary algorithms, such as NSGA-II \citep{deb2001}, approximate the whole
 front in one run by ranking the population by dominance.
 
-\begin{example}[Yield against reactor size]\label{ex:glob-pareto}
+\begin{example}[Yield against reactor size][ex:glob-pareto]
 For the CSTR with $r = 1.2$ we maximise the yield of C and minimise the residence time, which is
 proportional to the reactor volume; the temperature is free. The $\varepsilon$-constraint method
 maximises the yield for $\tau\le\varepsilon$:
@@ -217,7 +217,7 @@ approach is \emph{control vector parametrisation}: the control is piecewise cons
 intervals, and the $N$ levels become the decision variables of an NLP whose objective requires a
 simulation of the dynamic model.
 
-\begin{example}[Feeding policy]\label{ex:glob-fedbatch}
+\begin{example}[Feeding policy][ex:glob-fedbatch]
 In a fed-batch reactor the reactions $A + B\to C$ ($k_1 = 0.5$~L/(mol\,h)) and
 $C + B\to D$ ($k_2 = 0.3$~L/(mol\,h)) take place. The reactor initially holds \SI{1}{m^3} of A at
 \SI{2}{mol/L}, and \SI{1}{m^3} of B solution at \SI{4}{mol/L} is fed over \SI{10}{h} in five
