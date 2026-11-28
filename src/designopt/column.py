@@ -193,7 +193,10 @@ class BTXProblem:
         """Simulate one column; returns a dict with R, duties [kW] and TAC [$/yr],
         or TAC = inf if the specification cannot be met (simulator failure)."""
         self.n_evals += 1
-        R, x = rigorous(alpha, z, F, int(N), int(NF), n_light, self.purity)
+        try:
+            R, x = rigorous(alpha, z, F, int(N), int(NF), n_light, self.purity)
+        except (np.linalg.LinAlgError, ValueError, FloatingPointError):
+            R, x = np.inf, None                       # numerical failure = failed simulation
         if not np.isfinite(R):
             return {"R": np.inf, "TAC": np.inf}
         D = F * np.sum(z[:n_light])
@@ -205,5 +208,8 @@ class BTXProblem:
         zB = np.zeros_like(z)
         zD = x[0]
         zB = (F * np.asarray(z) - D * zD) / B
+        if (np.any(zB < -1e-6) or np.any(zD < -1e-6)
+                or abs(zD[:n_light].sum() - self.purity) > 1e-4):
+            return {"R": np.inf, "TAC": np.inf}       # spurious (non-physical) solution = failure
         return {"R": R, "V": V, "Q_reb": Q_reb, "Q_cond": Q_cond, "TAC": tac,
                 "capital": cap, "utilities": util, "D": D, "B": B, "xD": zD, "xB": zB}

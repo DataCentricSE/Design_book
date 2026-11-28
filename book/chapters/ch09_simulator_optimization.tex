@@ -17,7 +17,8 @@ After working through this chapter you will be able to
 Shortcut and rigorous design of the BTX columns, optimisation of stages and feed stage by
 enumeration, pattern search and Optuna, comparison of the direct and indirect sequences, and a
 surrogate built from offline data. The column models are in \texttt{src/designopt/column.py}; with
-\texttt{USE\_ASPEN = True} the same code drives Aspen Plus (\cref{app:aspen}).
+\texttt{USE\_ASPEN = True} the same code drives Aspen Plus (\cref{app:aspen}). The figures and
+exercise solutions added in this chapter are in \texttt{notebooks/ch09\_exercises.ipynb}.
 \end{notebook}
 
 \section{Why flowsheet simulators need external optimisers}\label{sec:sim-why}
@@ -56,7 +57,36 @@ sequence removes the lightest component first (B $|$ TX, then T $|$ X), the \emp
 sequence the heaviest (BT $|$ X, then B $|$ T). A superstructure (\cref{ch:repr}) contains both,
 with the four possible columns and the intermediate streams. Classical heuristics, such as
 ``remove the most plentiful component first'' or ``favour the direct sequence'', give a first
-guess \citep{douglas1988}; the costs decide.
+guess \citep{douglas1988}; the costs decide. \Cref{fig:sim-btx-sts} shows the superstructure.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\scriptsize}]
+  \tikzset{col/.style={draw,fill=blue!5,rounded corners=6pt,minimum width=0.95cm,minimum height=1.4cm,align=center}}
+  \node[circle,draw,fill=gray!15,inner sep=1.5pt] (sp) at (0.5,0) {};
+  \draw[arr] (-1.3,0) node[left,align=right] {BTX\\110.25 kmol/h} -- (sp);
+  \node[col] (c1) at (2,1.5) {B $|$ TX};  \node[col] (c3) at (4.6,1.5) {T $|$ X};
+  \node[col] (c2) at (2,-1.5) {BT $|$ X}; \node[col] (c4) at (4.6,-1.5) {B $|$ T};
+  \draw[arr] (sp) |- node[pos=0.25,left] {$y_D$} (c1.west);
+  \draw[arr] (sp) |- node[pos=0.25,left] {$y_I$} (c2.west);
+  \draw[arr] (c1.north) |- (6.6,2.7) node[right] {benzene};
+  \draw[arr] (c1.south) -- (2,0.45) -- node[above,pos=0.6] {TX} (3.6,0.45) |- (c3.west);
+  \draw[arr] (c3.north) |- (6.6,2.35) node[right] {toluene};
+  \draw[arr] (c3.south) |- (6.6,0.65) node[right] {p-xylene};
+  \draw[arr] (c2.south) |- (6.6,-2.7) node[right] {p-xylene};
+  \draw[arr] (c2.north) -- (2,-0.45) -- node[below,pos=0.6] {BT} (3.6,-0.45) |- (c4.west);
+  \draw[arr] (c4.north) |- (6.6,-0.65) node[right] {benzene};
+  \draw[arr] (c4.south) |- (6.6,-2.35) node[right] {toluene};
+  \draw[dashed,gray] (1.2,0.2) rectangle (5.8,3.0);
+  \draw[dashed,gray] (1.2,-0.2) rectangle (5.8,-3.0);
+  \node[gray,anchor=east] at (1.1,2.6) {direct};
+  \node[gray,anchor=east] at (1.1,-2.6) {indirect};
+\end{tikzpicture}
+\caption{Superstructure of the BTX separation with simple columns. The binary variables $y_D$ and
+$y_I$ ($y_D + y_I = 1$) select the direct or the indirect sequence; each column has its own
+number of stages, feed stage and reflux ratio.}
+\label{fig:sim-btx-sts}
+\end{figure}
 
 Each column has a reflux ratio, a number of stages and a feed stage. The reflux ratio is
 determined by the purity specification (a \emph{design specification} in Aspen Plus), so the
@@ -104,6 +134,20 @@ reflux ratio decreases with the number of stages and approaches the Underwood mi
 curve follows the rigorous one closely for large $N$ but deviates near the minimum number of
 stages. No design with fewer than 16 stages meets the specification.
 
+\Cref{fig:sim-profile} shows the liquid composition profile of the optimal column ($N=37$,
+$N_F=21$). Benzene is enriched above the feed, p-xylene leaves with the bottoms, and toluene, the
+heavy key, has a maximum just below the feed. A feed stage that is too high or too low places the
+feed where the column composition differs from the feed composition, and the mixing losses must
+be paid for with extra reflux; this is the physical reason for the minimum in
+\cref{fig:sim-stages}.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.58\textwidth]{ch09/column_profile.pdf}
+  \caption{Liquid composition profile of column B $|$ TX with $N=37$ and $N_F=21$ ($R=1.56$).}
+  \label{fig:sim-profile}
+\end{figure}
+
 \begin{figure}[ht]
   \centering
   \includegraphics[width=\textwidth]{ch09/stages_feed.pdf}
@@ -138,7 +182,7 @@ Method & $N$, $N_F$ & TAC [k\$/yr] & simulations \\
 \midrule
 Enumeration on a coarse grid & 37, 21 & 459.0 & 178 \\
 Pattern search on the integer mesh & 38, 22 & 459.0 & 82 \\
-Optuna (TPE sampler) & 37, 21 & 459.0 & 67 \\
+Optuna (TPE sampler) & 39, 22 & 459.2 & 64 \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -148,12 +192,22 @@ column and save steam. This is higher than the rule of thumb $R = 1.2$--$1.3R_{\
 reflects older price ratios between steel and energy. Enumeration needs no tuning and shows the
 whole landscape, but its cost grows exponentially with the number of variables. The pattern search
 and the TPE sampler need about half as many simulations here; the advantage grows with the number
-of variables.
+of variables. \Cref{fig:sim-landscape} shows the landscape the optimisers search: a long, flat
+valley along $N$ with steep walls in the feed stage, steeply rising costs towards the minimum
+number of stages, and failed simulations when the feed is placed too close to the reboiler.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.62\textwidth]{ch09/tac_landscape.pdf}
+  \caption{TAC of column B $|$ TX over the number of stages and the feed stage (one simulation
+  per point). Crosses: the specification cannot be met.}
+  \label{fig:sim-landscape}
+\end{figure}
 
 \begin{figure}[ht]
   \centering
   \includegraphics[width=\textwidth]{ch09/tac_tradeoff.pdf}
-  \caption{Column B $|$ TX with the best feed stage for each $N$. Left: annualised capital,
+  \caption{Column B $|$ TX with the best feed stage for each $N \ge 19$. Left: annualised capital,
   utilities and TAC. Right: the capital--energy trade-off; every point is a non-dominated design.}
   \label{fig:sim-tac}
 \end{figure}
@@ -181,10 +235,20 @@ Indirect & 32, 20, 0.76 & 1376 & 35, 20, 1.50 & 983 & 998 & 242 \\
 The direct sequence is 13\,\% cheaper. In the indirect sequence, the first column takes 72\,\% of
 the feed overhead (benzene and toluene), so its vapour flow and reboiler duty are large even though
 its reflux ratio is low. In the direct sequence only benzene is evaporated in the first column.
+\Cref{fig:sim-seqcost} splits the costs: the indirect sequence loses mainly on utilities (580
+against 478~k\$/yr), because its first column boils up 139~kmol/h of vapour against 109 in the
+direct one.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.55\textwidth]{ch09/sequence_costs.pdf}
+  \caption{Annualised capital and utility costs of the two sequences, split by column.}
+  \label{fig:sim-seqcost}
+\end{figure}
 
 \paragraph{Simultaneous approach.} The structure can also be one of the variables. An Optuna study
 with a categorical variable for the sequence, the stage numbers of both columns and their feed
-locations (as fractions of $N$) found, in 150 trials and 298 simulations, the direct sequence
+locations (as fractions of $N$) found, in 150 trials and 295 simulations, the direct sequence
 with $N_1 = 38$, $N_2 = 40$ and TAC = 870~k\$/yr, the same result as the sequential approach. The
 best indirect design it tried cost 1033~k\$/yr. The sampler learns quickly that the indirect
 branch is worse and spends most trials on the direct one. This answers the question of the
@@ -203,8 +267,10 @@ logarithm of the TAC. The same table can be exported from Aspen Plus with a Sens
 the Python link and used with the same code.
 
 Minimising the surrogate gives $N = 32$, $N_F = 22$ with a predicted TAC of 461~k\$/yr. Simulating
-this design gives 523~k\$/yr, 14\,\% worse than the true optimum. Forty scattered points do not
-resolve the narrow valley in the feed stage seen in \cref{fig:sim-stages}. The lesson is general:
+this design gives 523~k\$/yr, 14\,\% worse than the true optimum, although the table itself
+contains a design within 0.6\,\% of the optimum ($N=41$, $N_F=22$). A smooth surrogate fitted to
+forty scattered points does not resolve the narrow valley in the feed stage seen in
+\cref{fig:sim-stages} (\cref{exr:sim-bo}). The lesson is general:
 the optimum of a surrogate must always be checked with the simulator, and the surrogate should be
 refined where it matters, which is exactly what the sequential strategy of Bayesian optimisation
 does.
@@ -217,19 +283,156 @@ of stages and feed stage, and a categorical variable lets the structure be optim
 time. Every optimum found on a surrogate must be verified by simulation.
 \end{keypoint}
 
-\section*{Exercises}
-\addcontentsline{toc}{section}{Exercises}
-\begin{enumerate}
-  \item Double the steam price. How do the optimal number of stages and the reflux ratio of
-        column B $|$ TX change? Explain with \cref{fig:sim-tac}.
-  \item Tighten the specification to 99.9\,\%. Is the direct sequence still optimal?
-  \item Draw the superstructure for the four-component mixture ethylene--propane--cyclobutane--%
-        n-pentane of the course slides and list its five sequences. Which utilities would the
-        condensers need?
-  \item Run the pattern search from five starting points. Does it always find the same design?
-  \item Refine the surrogate of \cref{sec:sim-offline} with ten Bayesian-optimisation steps
-        (\companion{Surrogate Models and Bayesian Optimisation}) and compare the result with the true optimum.
-\end{enumerate}
+\section{Exercises with solutions}\label{sec:sim-exercises}
+
+The solutions are computed in \texttt{notebooks/ch09\_exercises.ipynb} with the Python column
+model; with Aspen Plus the numbers differ, the conclusions do not.
+
+\begin{exercise}[Shortcut design by hand][exr:sim-shortcut]
+Calculate $N_{\min}$ (Fenske) and $R_{\min}$ (Underwood) of column B $|$ TX by hand: feed
+110.25~kmol/h with $\vect z = (0.387, 0.328, 0.285)$, $\vect\alpha = (5.4, 2.3, 1.0)$, saturated
+liquid, 99.8\,\% purity of distillate and bottoms.
+\end{exercise}
+\begin{solution}
+\solstep{Approach} Sharp split: all benzene except a small loss goes to the distillate $D = Fz_B$.
+The purity specification fixes the key flows; Fenske uses the key ratios, Underwood the root
+$\vartheta$ between the key volatilities.
+\solstep{Calculation} $D = 42.67$, $B = 67.57$~kmol/h. Heavy key in the distillate $d_{T} =
+0.002D = 0.085$, light key in the bottoms $b_{B} = 0.002B = 0.135$, so $d_{B} = 42.54$ and $b_{T} =
+36.09$~kmol/h. With $\alpha_{BT} = 5.4/2.3 = 2.348$:
+\begin{equation*}
+  N_{\min} = \frac{\ln\left[(42.54/0.085)(36.09/0.135)\right]}{\ln 2.348} = \frac{11.80}{0.854}
+  = 13.8 .
+\end{equation*}
+Underwood with $q=1$: $\sum_i\alpha_iz_i/(\alpha_i-\vartheta) = 0$ gives $\vartheta = 3.213$ in
+$(2.3, 5.4)$; then $R_{\min} + 1 = \sum_i\alpha_ix_{D,i}/(\alpha_i-\vartheta)$ with $\vect x_D =
+(0.998, 0.002, 0)$ gives $R_{\min} = 1.46$.
+\solstep{Result} $N_{\min} = 13.8$ and $R_{\min} = 1.46$, as in the shortcut table of
+\cref{sec:sim-models}.
+\solstep{Interpretation} The shortcut needs a calculator and gives the bounds of the search: no
+design with fewer than 14 stages or a reflux ratio below 1.46 exists. The optimum found by the
+rigorous optimisation ($N=37$, $R=1.56$) lies at $2.7N_{\min}$ and $1.07R_{\min}$.
+\end{solution}
+
+\begin{exercise}[Doubled steam price][exr:sim-steam]
+Double the steam price. How do the optimal number of stages and the reflux ratio of column B $|$ TX
+change? Explain with \cref{fig:sim-tac}.
+\end{exercise}
+\begin{solution}
+\solstep{Approach} Repeat the enumeration of \cref{sec:sim-trays} with the steam price set to
+16.44~\$/GJ, extending the grid to 110 stages.
+\solstep{Calculation} With steam at 8.22~\$/GJ the optimum is $N=37$, $N_F=21$, $R=1.557$, TAC
+459.0~k\$/yr (capital 202.9, utilities 256.0). With 16.44~\$/GJ it moves to $N=40$, $N_F=22$,
+$R=1.519$, $Q_{\mathrm{reb}} = \SI{1026}{kW}$ and TAC 703.1~k\$/yr (capital 207.9, utilities
+495.2).
+\solstep{Result} Three more stages and a 2.4\,\% lower reflux ratio; the TAC rises by 53\,\%,
+almost entirely through the utilities.
+\solstep{Interpretation} Energy is now more expensive relative to steel, so the optimum moves along
+the capital--energy front of \cref{fig:sim-tac} towards more stages and less reflux. The shift is
+small because $R$ is already only 7\,\% above $R_{\min}$: further stages buy hardly any reduction of
+the duty, as the flat right end of \cref{fig:sim-stages} shows. Once the column is near minimum
+reflux, the energy bill can only be cut by other means, such as heat integration or a different
+sequence. Price ratios, not engineering
+rules of thumb, fix the optimal reflux ratio.
+\end{solution}
+
+\begin{exercise}[Tighter specification][exr:sim-purity]
+Tighten the specification from 99.8 to 99.95\,\%. Is the direct sequence still optimal?
+\end{exercise}
+\begin{solution}
+\solstep{Approach} Repeat the sequential optimisation of \cref{sec:sim-structure} for both
+sequences with the new purity.
+\solstep{Calculation} With 99.95\,\% purity the direct sequence needs $N_1 = N_2 = 45$ stages
+with $R_1 = 1.54$ and $R_2 = 1.53$, TAC 900.9~k\$/yr (871 at 99.8\,\%). The indirect sequence needs
+$N_1 = 41$, $R_1 = 0.76$, $N_2 = 45$, $R_2 = 1.45$, TAC 1036.7~k\$/yr (998 at 99.8\,\%).
+\solstep{Result} Both sequences become about 3.5--4\,\% more expensive and need 7--10 more stages
+per column; the direct sequence stays 13\,\% cheaper.
+\solstep{Interpretation} A tighter specification mainly adds stages ($N_{\min}$ grows with the
+logarithm of the key ratios), while the minimum reflux hardly changes; the reflux ratio, and with
+it the energy, stays almost the same. The ranking of the sequences is fixed by the vapour flows,
+which depend on the feed split, not on the purity: the direct sequence remains optimal. Purity is
+cheap in stages and expensive only near azeotropes or with close-boiling keys.
+\end{solution}
+
+\begin{exercise}[A four-component problem][exr:sim-four]
+Draw the superstructure for the mixture ethylene (A)--propane (B)--cyclobutane (C)--n-pentane (D)
+and list its sequences of simple columns. Which utilities would the condensers need?
+\end{exercise}
+\begin{solution}
+\solstep{Approach} \Cref{eq:repr-seq} gives the number of sequences; the list follows
+\cref{exr:repr-sequences}. The condenser temperature is set by the lightest component of each
+distillate (normal boiling points: ethylene $-104$, propane $-42$, cyclobutane 12.5, n-pentane
+\SI{36}{\celsius}).
+\solstep{Calculation} Five sequences use ten distinct columns:
+\begin{center}\small
+\begin{tabular}{@{}cll@{}}
+\toprule
+ & sequence & refrigerated condensers \\
+\midrule
+1 & A/BCD, B/CD, C/D & 1 (A/BCD) \\
+2 & A/BCD, BC/D, B/C & 1 (A/BCD) \\
+3 & AB/CD, A/B, C/D & 2 (AB/CD, A/B) \\
+4 & ABC/D, A/BC, B/C & 2 (ABC/D, A/BC) \\
+5 & ABC/D, AB/C, A/B & 3 (ABC/D, AB/C, A/B) \\
+\bottomrule
+\end{tabular}
+\end{center}
+Every column whose distillate contains ethylene needs refrigeration (ethylene condenses at about
+\SI{-30}{\celsius} even at 20~bar). Propane can be condensed with cooling water at about 15--18~bar,
+cyclobutane and n-pentane at low pressure.
+\solstep{Result} Five sequences; the direct-type sequences 1 and 2 need only one refrigerated
+condenser, sequence 5 three.
+\solstep{Interpretation} Refrigeration costs several times more per GJ than cooling water, so the
+heuristic ``remove the component that needs refrigeration first'' (and the direct sequence in
+general) is very strong here: sequences 1 and 2 are the ones to simulate. The superstructure keeps
+all five, but a decision tree (\cref{fig:repr-tree}) could prune three of them before any
+simulation.
+\end{solution}
+
+\begin{exercise}[Robustness of the pattern search][exr:sim-ps]
+Run the pattern search of \cref{sec:sim-trays} from five starting points. Does it always find the
+same design?
+\end{exercise}
+\begin{solution}
+\solstep{Approach} Start the integer pattern search at (20, 8), (30, 15), (50, 20), (65, 45) and
+(45, 35), with the same mesh parameters, and record the end point and the number of simulations.
+\solstep{Calculation} From (30, 15), (50, 20), (65, 45) and (45, 35) the search ends at
+$N=38$, $N_F=22$ with TAC 459.0~k\$/yr after 82, 56, 93 and 74 simulations. From (20, 8) it stops
+at $N=36$, $N_F=20$ with 459.7~k\$/yr after 39 simulations.
+\solstep{Result} Four of five starts reach the same design; one stops at a neighbour that is only
+0.15\,\% worse. The cost varies between 39 and 93 simulations.
+\solstep{Interpretation} A pattern search is a local method: it stops where no poll point improves,
+which on a flat valley with integer steps can be some distance from the best point. The TAC values
+of the end points are nevertheless close, because the valley is flat along $N$. Multiple starts, a
+final enumeration around the best point, or a global sampler protect against stopping early;
+a start in the infeasible region costs simulations before the search finds feasible designs.
+\end{solution}
+
+\begin{exercise}[Refining the surrogate][exr:sim-bo]
+Refine the surrogate of \cref{sec:sim-offline} with ten Bayesian-optimisation steps (expected
+improvement on the integer grid) and compare the result with the true optimum.
+\end{exercise}
+\begin{solution}
+\solstep{Approach} Fit the Gaussian process to the feasible offline points, evaluate the expected
+improvement on all integer designs, simulate the best candidate, add it to the data and refit; ten
+times.
+\solstep{Calculation} Expected improvement proposes, in order, $(70,49)$, $(32,22)$,
+$(70,48)$, $(69,48)$, $(70,47)$, $(69,47)$, $(47,27)$, $(47,26)$, $(42,12)$ and $(40,28)$. Four of
+the ten designs fail (the specification is not met with an extreme feed position), the others cost
+468--570~k\$/yr. The best simulated design remains the one already in the table, $(41,22)$ with
+461.6~k\$/yr; the minimum of the refined surrogate moves from $(32,22)$, which simulates at
+522.8, to $(43,30)$, which simulates at 482.8~k\$/yr.
+\solstep{Result} Ten steps improve the surrogate's recommendation from 14\,\% to 5\,\% above the
+true optimum (459.0), but do not find a better design than the best point of the table, which is
+within 0.6\,\% of the optimum.
+\solstep{Interpretation} The narrow valley in the feed stage is hard for a smooth Gaussian process
+with 40 points: its minimum lands in the wrong place, and expected improvement first explores the
+corners of the domain, where the uncertainty is largest and several designs are infeasible. Two
+practical lessons follow. Always report the best \emph{simulated} design, not the minimum of the
+surrogate. And treat failed simulations explicitly (here they are excluded from the candidates; a
+classifier of feasibility, \companion{Surrogate Models and Bayesian Optimisation}, would be
+better), otherwise the optimiser keeps proposing them.
+\end{solution}
 
 \section*{Further reading}
 \addcontentsline{toc}{section}{Further reading}

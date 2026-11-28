@@ -113,6 +113,7 @@ print(f"Optuna TPE: N = {study.best_params['N']}, NF = {study.best_params['NF']}
 nb.code(r"""
 # capital-energy trade-off: best design for each N
 best_N = grid.loc[grid.groupby("N").TAC.idxmin()]
+best_N = best_N[best_N.N >= 19]          # N = 16 is so close to N_min that it dwarfs the rest
 parts = [prob.evaluate(int(r.N), int(r.NF), F, z, 1) for r in best_N.itertuples()]
 cap = np.array([p["capital"] for p in parts]) / 1e3; util = np.array([p["utilities"] for p in parts]) / 1e3
 fig, axs = plt.subplots(1, 2, figsize=(9.5, 3.3))
