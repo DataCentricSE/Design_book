@@ -1,28 +1,350 @@
 \chapter{Model-Based Design of Experiments}\label{ch:mbdoe}
 
-\chapterstatus{Outline only. The text will be written from the source material below.}
-\source{new chapter; uses the kinetic and SBR models of Chapter~\ref{ch:reactor}}
+\begin{objectives}
+After working through this chapter you will be able to
+\begin{itemize}
+  \item compute parametric sensitivities of a dynamic model and interpret them;
+  \item form the Fisher information matrix of an experimental design and use it to predict
+        the precision and correlation of parameter estimates;
+  \item explain the D, A and E optimality criteria and their geometric meaning;
+  \item design temperatures and sampling times of batch experiments that maximise the
+        information on kinetic parameters;
+  \item check a design by Monte Carlo re-estimation;
+  \item explain why model-based design is sequential, and carry out one design cycle.
+\end{itemize}
+\end{objectives}
 
-\begin{notebook}{notebooks/ch12\_mbdoe.ipynb}
-Planned.
+\begin{notebook}{notebooks/ch12\_model\_based\_doe.ipynb}
+All numbers and figures of this chapter are produced by the companion notebook.
 \end{notebook}
 
-\section{Uncertainty of estimated parameters}
+\section{From empirical to model-based design}\label{sec:mbdoe-intro}
 
-\section{Parametric sensitivities and the Fisher information matrix}
+The designs of \cref{ch:doe} assume nothing about the process except that the response is
+smooth enough to be approximated by a low-order polynomial. In reactor design we usually
+know much more. The reaction network and the form of the rate laws are known from chemistry,
+and only the kinetic parameters, such as pre-exponential factors and activation energies, are
+unknown. These parameters are estimated from experiments, as in \cref{ch:reactor}, and the
+quality of every later design decision depends on their precision.
 
-\section{Optimality criteria: D, A, E and modified E}
+\emph{Model-based design of experiments} (MBDoE) uses the model itself to decide which
+experiments to run. The idea is simple. Before an experiment is made, the model predicts how
+strongly the measurements will react to each parameter. An experiment in which the
+measurements are sensitive to the parameters, and sensitive in \emph{different} ways to
+different parameters, will give precise and uncorrelated estimates. The design variables
+can be the initial conditions, the temperature or feed profile, and the sampling times. In
+industry MBDoE is used to plan kinetic studies, to calibrate models of crystallisers and
+bioreactors, and to discriminate between rival mechanisms \citep{franceschini2008}.
 
-\section{Optimal sampling times for a batch reactor}
+\section{The case study: kinetics in a batch reactor}\label{sec:mbdoe-case}
 
-\section{Optimal dynamic inputs: temperature and feed profiles}
+We use the reaction network of \cref{ch:doe},
+$\mathrm{A}+\mathrm{B}\rightarrow\mathrm{C}\rightarrow\mathrm{D}$, now in an isothermal batch
+reactor with $c_{A0} = \SI{1}{mol/L}$ and $c_{B0} = \SI{1.2}{mol/L}$:
+\begin{equation}
+  \frac{\mathrm d c_A}{\mathrm d t} = \frac{\mathrm d c_B}{\mathrm d t} = -r_1, \qquad
+  \frac{\mathrm d c_C}{\mathrm d t} = r_1 - r_2, \qquad
+  \frac{\mathrm d c_D}{\mathrm d t} = r_2 ,
+\end{equation}
+with $r_1 = k_1 c_A c_B$ and $r_2 = k_2 c_C$. The rate constants are written around a
+reference temperature $T_{\mathrm{ref}} = \SI{340}{K}$,
+\begin{equation}
+  k_i(T) = \exp\!\left[\ln k_{i,\mathrm{ref}} - \frac{E_{a,i}}{R}
+           \left(\frac{1}{T}-\frac{1}{T_{\mathrm{ref}}}\right)\right],
+  \label{eq:mbdoe-arrhenius}
+\end{equation}
+and the parameter vector is
+\begin{equation}
+  \vect\theta = \left[\ln k_{1,\mathrm{ref}},\ \ln k_{2,\mathrm{ref}},\
+                E_{a,1}/10^4,\ E_{a,2}/10^4\right]\T .
+\end{equation}
+The logarithms and the scaling by $10^4$ put all parameters on a similar numerical scale,
+which helps both the estimation and the design. Writing the Arrhenius law around
+$T_{\mathrm{ref}}$ instead of in the classical form $k = k_0\exp(-E_a/RT)$ is not a cosmetic
+choice: it removes most of the correlation between the pre-exponential factor and the
+activation energy (Exercise~2).
 
-\section{Sequential (adaptive) design}
+One experiment is a batch run at a chosen constant temperature
+$T\in[\SI{320}{K},\SI{360}{K}]$, in which $c_A$ and $c_C$ are measured at chosen times within
+\SI{120}{min}. The measurement error is Gaussian with standard deviation
+$\sigma = \SI{0.02}{mol/L}$. The budget is three runs with eight samples each.
 
-\section{Design for model discrimination}
+\section{Parametric sensitivities}\label{sec:mbdoe-sens}
 
-\section{Identifiability}
+The \emph{sensitivity} of output $y_i$ to parameter $\theta_j$ at time $t$ is
+\begin{equation}
+  s_{ij}(t) = \frac{\partial y_i(t;\vect\theta)}{\partial\theta_j}.
+\end{equation}
+Sensitivities can be computed by integrating the sensitivity equations together with the
+model, by automatic differentiation, or, most simply, by central finite differences:
+$s_{ij} \approx [y_i(\vect\theta + h\vect e_j) - y_i(\vect\theta - h\vect e_j)]/(2h)$.
+The notebook uses finite differences with a tight ODE tolerance.
+
+\Cref{fig:mbdoe-sens} shows the concentration profiles and the sensitivities of $c_C$ at
+three temperatures. Several features are worth noting.
+\begin{itemize}
+  \item At $T = T_{\mathrm{ref}} = \SI{340}{K}$ the sensitivities to both activation energies
+        are exactly zero, because the term $1/T - 1/T_{\mathrm{ref}}$ in
+        \eqref{eq:mbdoe-arrhenius} vanishes. Experiments at a single temperature carry no
+        information about activation energies. Runs far from $T_{\mathrm{ref}}$, on both
+        sides, are needed.
+  \item At \SI{355}{K} the reaction is fast and all sensitivities are concentrated in the
+        first \SI{30}{min}. Samples taken later are almost worthless.
+  \item At \SI{325}{K} the sensitivity to $\ln k_{1,\mathrm{ref}}$ peaks early, while the
+        sensitivity to $\ln k_{2,\mathrm{ref}}$ grows steadily. Early and late samples therefore
+        inform about different parameters.
+\end{itemize}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\textwidth]{ch12/sensitivities.pdf}
+  \caption{Top: concentration profiles of A and C at three temperatures. Bottom:
+  sensitivities of $c_C$ to the four parameters. At $T_{\mathrm{ref}}=\SI{340}{K}$ the
+  sensitivities to the activation energies vanish.}
+  \label{fig:mbdoe-sens}
+\end{figure}
+
+\section{The Fisher information matrix}\label{sec:mbdoe-fim}
+
+Collect the sensitivities of all measured outputs at sampling time $t_k$ of a run in the
+matrix $\mat S_k$ (outputs $\times$ parameters). For independent Gaussian errors with standard
+deviation $\sigma$, the \emph{Fisher information matrix} (FIM) of a design with several runs
+is
+\begin{equation}
+  \mat F = \frac{1}{\sigma^2}\sum_{\text{runs}}\ \sum_{k} \mat S_k\T \mat S_k .
+  \label{eq:mbdoe-fim}
+\end{equation}
+Its inverse is the Cram\'er--Rao lower bound of the covariance of any unbiased estimator. For
+nonlinear least squares with small errors it is also a good approximation of the actual
+covariance:
+\begin{equation}
+  \operatorname{cov}(\hat{\vect\theta}) \approx \mat F^{-1}.
+  \label{eq:mbdoe-cov}
+\end{equation}
+The square roots of the diagonal of $\mat F^{-1}$ are the predicted standard errors, and the
+normalised off-diagonal elements are the predicted correlations. The $(1-\alpha)$ joint
+confidence region is approximately the ellipsoid
+$(\vect\theta - \hat{\vect\theta})\T\mat F(\vect\theta - \hat{\vect\theta})\le\chi^2_{p,1-\alpha}$.
+
+Two properties of \eqref{eq:mbdoe-fim} make it the central tool of MBDoE. First, it can be
+evaluated \emph{before} any experiment is made, since it needs only the model, a parameter
+value and the design. Second, it is \emph{additive}: the information of a design is the sum of
+the information of its runs and samples. Adding an experiment to those already made just
+adds its contribution.
+
+\subsection{Design criteria}
+
+A design is good when $\mat F$ is ``large''. Because $\mat F$ is a matrix, a scalar criterion
+is needed. The classical choices are listed in \cref{tab:mbdoe-criteria}.
+
+\begin{table}[ht]
+\centering
+\caption{Optimality criteria for parameter precision.}\label{tab:mbdoe-criteria}
+\begin{tabularx}{\textwidth}{llX}
+\toprule
+Criterion & Objective & Meaning for the confidence ellipsoid \\
+\midrule
+D-optimal & $\max \log\det\mat F$ & smallest volume; invariant to rescaling of parameters \\
+A-optimal & $\min \operatorname{tr}\mat F^{-1}$ & smallest average variance of the parameters \\
+E-optimal & $\max \lambda_{\min}(\mat F)$ & shortest longest axis; protects the worst-determined direction \\
+Modified E & $\min \lambda_{\max}/\lambda_{\min}$ & most spherical ellipsoid; reduces correlation \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+D-optimality is the most widely used. It is a natural choice when all parameters are of
+interest, and its result does not depend on the units of the parameters. A useful derived
+quantity is the \emph{D-efficiency} of a design $\xi$ relative to the D-optimal design $\xi^*$,
+\begin{equation}
+  \mathrm{eff}_D(\xi) = \left(\frac{\det\mat F(\xi)}{\det\mat F(\xi^*)}\right)^{1/p},
+\end{equation}
+where $p$ is the number of parameters. An efficiency of $0.5$ means that the design needs
+roughly twice as many runs to give the same information as the optimal one.
+
+\section{Designing the experiments}\label{sec:mbdoe-design}
+
+\subsection{A conventional design}
+
+Without a design method one might run the reactor at \SI{330}{K}, \SI{340}{K} and
+\SI{350}{K} and sample every \SI{15}{min} from \SIrange{15}{120}{min}. From
+\eqref{eq:mbdoe-cov} this design predicts standard errors of $0.33$ for $E_{a,1}/10^4$ and
+$0.23$ for $E_{a,2}/10^4$, that is, \SIlist{3.3;2.3}{kJ/mol} for the activation energies.
+$\ln k_{1,\mathrm{ref}}$ and $E_{a,1}$ are correlated with coefficient $0.54$. One run lies exactly at
+$T_{\mathrm{ref}}$, where the activation energies are invisible, and the other two are only
+\SI{10}{K} away from it. At \SI{350}{K} most samples are taken after the reaction is over.
+
+\subsection{D-optimal temperatures and sampling times}
+
+The design variables are the three temperatures, chosen from
+$\{320, 325,\dots,360\}\,\si{K}$, and eight sampling times per run, chosen from a grid of
+\SI{2}{min} spacing. Because of the additivity of $\mat F$, the information contribution of
+every candidate sample, $\mat S_k\T\mat S_k/\sigma^2$, is computed once. For each combination
+of temperatures the sampling times are then selected by a greedy algorithm, which repeatedly
+adds the sample that increases $\log\det\mat F$ most, followed by an exchange step, which
+swaps selected and unselected samples while this improves the criterion. This is a simple
+version of the Fedorov exchange algorithm. The whole search takes a few seconds.
+
+\begin{example}[D-optimal kinetic experiments]\label{ex:mbdoe-dopt}
+The D-optimal design (\cref{fig:mbdoe-design}) uses the two extremes of the temperature range
+and one intermediate temperature:
+\begin{itemize}
+  \item \SI{360}{K}, samples at \SIrange{2}{16}{min}: the fast initial phase, which fixes
+        $k_1$ at high temperature;
+  \item \SI{320}{K}, samples at \SIrange{20}{34}{min}: the maximum of the sensitivity to
+        $\ln k_{1,\mathrm{ref}}$ at low temperature;
+  \item \SI{330}{K}, samples at \SIrange{106}{120}{min}: the end of the run, where the slow
+        consumption of C reveals $k_2$.
+\end{itemize}
+\Cref{tab:mbdoe-results} compares the predicted standard errors. With the same 24 samples
+the standard error of $E_{a,1}$ is reduced by a factor of 3.9 and that of $E_{a,2}$ by a
+factor of 1.9. The D-efficiency of the conventional design is
+$\exp[(20.59 - 25.45)/4] = 0.30$: it would need more than three times as many experiments to
+reach the same joint precision.
+\end{example}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\textwidth]{ch12/dopt_design.pdf}
+  \caption{The D-optimal design: concentration profiles of the three runs and the selected
+  sampling times (circles).}
+  \label{fig:mbdoe-design}
+\end{figure}
+
+\begin{table}[ht]
+\centering
+\caption{Predicted standard errors of the parameters for the two designs (3 runs, 24 samples
+each), and the empirical standard deviations from 200 Monte Carlo re-estimations.}
+\label{tab:mbdoe-results}
+\begin{tabular}{lcccc}
+\toprule
+ & \multicolumn{2}{c}{Conventional} & \multicolumn{2}{c}{D-optimal} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Parameter & predicted & Monte Carlo & predicted & Monte Carlo \\
+\midrule
+$\ln k_{1,\mathrm{ref}}$ & 0.030 & 0.029 & 0.018 & 0.018 \\
+$\ln k_{2,\mathrm{ref}}$ & 0.018 & 0.016 & 0.018 & 0.019 \\
+$E_{a,1}/10^4$ & 0.332 & 0.327 & 0.085 & 0.085 \\
+$E_{a,2}/10^4$ & 0.235 & 0.238 & 0.126 & 0.121 \\
+\midrule
+$\log\det\mat F$ & \multicolumn{2}{c}{20.59} & \multicolumn{2}{c}{25.45} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The D-optimal design clusters the samples of each run in a short window. This is typical:
+the optimum puts the measurements where the information is largest, and with a perfect
+model it would even repeat the same sampling time. In practice one adds constraints, such as a
+minimum spacing between samples or a few samples spread over the whole run, both to respect
+the analytical capacity of the laboratory and to keep the ability to detect model errors.
+Exercise~1 explores how the A and E criteria change the design.
+
+\section{Checking the design by Monte Carlo}\label{sec:mbdoe-mc}
+
+\Cref{eq:mbdoe-cov} is a linearisation. For a strongly nonlinear model, or large errors, the
+actual distribution of the estimates may differ from the predicted ellipsoid. A Monte Carlo
+check is easy: simulate many data sets with the design, add random noise, re-estimate the
+parameters by nonlinear least squares each time, and look at the scatter of the estimates.
+\begin{lstlisting}
+def residuals(theta, design, data):
+    return np.concatenate([(model.simulate(theta, T, t) - y).ravel()
+                           for (T, t), y in zip(design, data)]) / SIGMA
+
+theta_hat = least_squares(residuals, theta_start, args=(design, data)).x
+\end{lstlisting}
+
+\Cref{fig:mbdoe-mc} shows 200 estimates for each design together with the linearised 95\,\%
+confidence ellipses. The empirical standard deviations in \cref{tab:mbdoe-results} agree with
+the predictions to within a few per cent, so the FIM is a reliable guide here. The figure
+also shows the change in correlation: the conventional ellipse of
+$(\ln k_{1,\mathrm{ref}}, E_{a,1})$ is tilted, the D-optimal one is nearly aligned with the
+axes.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\textwidth]{ch12/monte_carlo.pdf}
+  \caption{Parameter estimates from 200 simulated data sets for the conventional (red) and
+  D-optimal (blue) designs, with the linearised 95\,\% confidence ellipses. The cross marks
+  the true parameters.}
+  \label{fig:mbdoe-mc}
+\end{figure}
+
+\section{Sequential design}\label{sec:mbdoe-sequential}
+
+There is an apparent paradox in MBDoE: the sensitivities, and therefore the optimal design,
+depend on $\vect\theta$, which is exactly what we want to estimate. A design computed for
+wrong parameter values may be far from optimal. Three remedies are used in practice.
+\begin{enumerate}
+  \item \textbf{Sequential design}, the most common. Run a first, conventional
+        experiment; estimate $\vect\theta$; design the next experiment with the current
+        estimate, adding its information to that of the experiments already made; repeat.
+  \item \textbf{Robust design.} Optimise the expected value, or the worst case, of the
+        criterion over a prior distribution or a box of parameter values.
+  \item \textbf{Prior knowledge.} Use literature values or analogous systems for the first
+        design.
+\end{enumerate}
+
+\begin{example}[One sequential cycle]\label{ex:mbdoe-seq}
+A first run is made at \SI{340}{K} with the conventional sampling. From one temperature the
+activation energies cannot be estimated, so they are fixed at a rough prior guess
+($E_{a,1} = \SI{60}{kJ/mol}$, $E_{a,2} = \SI{80}{kJ/mol}$, against true values of 50 and 90).
+Only $\ln k_{1,\mathrm{ref}}$ and $\ln k_{2,\mathrm{ref}}$ are fitted. With these estimates two
+further runs are designed to maximise $\log\det(\mat F_1 + \mat F_{\text{new}})$. The result is a run
+at \SI{360}{K} sampled early and a run at \SI{320}{K} sampled at \SIrange{28}{32}{min} and at
+the end. Evaluated with the true parameters, this sequential design has
+$\log\det\mat F = 24.56$, a D-efficiency of $0.80$ relative to the D-optimal design of
+\cref{ex:mbdoe-dopt}, which was computed with knowledge of the true parameters. That is much
+better than the conventional design ($0.30$), even though the prior guesses of the activation
+energies were wrong by 20\,\% and 11\,\%.
+\end{example}
+
+\begin{keypoint}
+The Fisher information matrix predicts the precision of a design before the experiments are
+made. Place experiments where the outputs are sensitive to the parameters, and sensitive in
+different ways to different parameters. Because the optimal design depends on the unknown
+parameters, design sequentially: estimate, design, experiment, and repeat.
+\end{keypoint}
+
+\section{Model discrimination and identifiability}\label{sec:mbdoe-discrimination}
+
+Precision is not the only goal of experiments. When several mechanisms are plausible, for
+example a side reaction $\mathrm{C}\rightarrow\mathrm{D}$ or $\mathrm{C}+\mathrm{B}\rightarrow\mathrm{D}$,
+the first task is to find out which model is right. Designs for \emph{model discrimination}
+choose the experiment in which the predictions of the rival models differ most, relative to
+the measurement error and the prediction uncertainty. The simplest criterion, due to Hunter
+and Reiner, maximises the squared difference of the predictions,
+$\sum_k \lVert \vect y^{(1)}(t_k) - \vect y^{(2)}(t_k)\rVert^2$. After the experiment the
+models are compared by their fit, and the cycle is repeated until one model is clearly
+better. Only then are the experiments designed for precision.
+
+A related question is \emph{identifiability}: can the parameters be determined at all from a
+given type of experiment? If $\mat F$ is singular for every design, some parameter
+combination cannot be estimated, and the model has to be reparameterised or other outputs
+have to be measured. The vanishing sensitivity to the activation energies at a single
+temperature (\cref{fig:mbdoe-sens}) is the simplest example. A near-singular $\mat F$, that is,
+a very large condition number, signals practical non-identifiability, and the E or modified E
+criteria are then more useful than D.
 
 \section*{Exercises}
+\addcontentsline{toc}{section}{Exercises}
+\begin{enumerate}
+  \item Compute A- and E-optimal designs. How do the temperatures and sampling times change,
+        and what is the D-efficiency of each?
+  \item Rewrite the model with the classical Arrhenius form $k=k_0\exp(-E_a/RT)$, or
+        equivalently set $T_{\mathrm{ref}} = \SI{300}{K}$, and recompute the correlation matrix of
+        the conventional design. Explain the result.
+  \item Suppose only $c_C$ can be measured. Redo the D-optimal design. Which parameter
+        suffers most, and why?
+  \item Add the constraint that the samples of a run must be at least \SI{8}{min} apart. How
+        much D-efficiency is lost?
+  \item Continue the sequential procedure of \cref{ex:mbdoe-seq}: estimate all four parameters
+        from the three runs and design a fourth run.
+  \item A rival model has the side reaction $\mathrm{C}+\mathrm{B}\rightarrow\mathrm{D}$. Design
+        one run that maximises the difference between the predictions of the two models.
+\end{enumerate}
 
 \section*{Further reading}
+\addcontentsline{toc}{section}{Further reading}
+\citet{franceschini2008} review model-based design of experiments for parameter precision in
+chemical engineering, including dynamic input design and robust and sequential approaches.
+The statistical background of optimal designs is covered in the later chapters of
+\citet{montgomery2019}.
