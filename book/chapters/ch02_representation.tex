@@ -1,22 +1,156 @@
 \chapter{Representing Process Alternatives: Graphs and Superstructures}\label{ch:repr}
 
-\chapterstatus{Outline only. The text will be written from the source material below.}
-\source{Tervezés\_02\_Folyamatszintézis.pptx (slides 1--12); folyszin*.m}
+\begin{objectives}
+After working through this chapter you will be able to
+\begin{itemize}
+  \item describe a process at the input--output, recycle and flowsheet levels;
+  \item represent a flowsheet as a structural graph and write its incidence, adjacency and
+        cycle matrices;
+  \item explain what a superstructure and a decision tree are, and why they are needed for
+        optimisation-based synthesis;
+  \item find cycles and a calculation order of a flowsheet with Python.
+\end{itemize}
+\end{objectives}
 
 \begin{notebook}{notebooks/ch02\_representation.ipynb}
-Planned.
+Builds the matrices of this chapter and analyses the network of \cref{ch:flowsheet} with
+\texttt{networkx}.
 \end{notebook}
 
-\section{Levels of representation: input--output, recycle structure, flowsheet}
+\section{Levels of representation}\label{sec:repr-levels}
 
-\section{Structural graphs and signal flow graphs}
+Process synthesis generates alternatives, and alternatives have to be written down before they
+can be calculated or compared. A plant producing ethanol from ethylene and water, with diethyl
+ether as by-product, can be described at increasing levels of detail.
+\begin{description}
+  \item[Input--output level] One block with the feeds (ethylene, water, impurities) and the
+        products (ethanol, diethyl ether, purge).
+  \item[Recycle level] Feed preparation, reaction and recovery, with the recycle of unreacted
+        ethylene and water.
+  \item[Flowsheet level] The individual units and streams.
+  \item[Task level] The physical and chemical changes in each unit: pressure, temperature and
+        composition changes, mixing and reaction.
+\end{description}
+For calculation and optimisation the flowsheet must be represented in a form that a computer
+can manipulate. Graphs and matrices are that form.
 
-\section{Incidence, adjacency and cycle matrices}
+\section{Graphs and matrices}\label{sec:repr-graphs}
 
-\section{Superstructures and decision trees}
+A flowsheet is a directed graph $(U, S)$: the set of units $U = \{u_1,\dots,u_n\}$ are the nodes,
+and the set of streams $S = \{s_1,\dots,s_m\}$ are the directed edges. Feed and product streams
+connect a unit with the environment. Adding to each stream its relation to the units, positive
+for an inlet and negative for an outlet, gives the \emph{signal flow graph} $(U, S, C)$.
 
-\section{Example: benzene from toluene}
+\begin{example}[Mixer--reactor--separator with recycle]\label{ex:repr-mrs}
+A mixer M combines the feeds $s_1$ and $s_2$ with the recycle $s_5$ and sends $s_3$ to the
+reactor R. The reactor outlet $s_4$ is separated in Se into the recycle $s_5$ and the product
+$s_6$.
+\end{example}
+
+\paragraph{Incidence matrix.} $\mat A\in\{-1,0,1\}^{n\times m}$ with $A_{ij} = +1$ if stream $j$
+enters unit $i$, $-1$ if it leaves, and $0$ otherwise. For \cref{ex:repr-mrs}
+\begin{equation}
+  \mat A = \bordermatrix{ & s_1 & s_2 & s_3 & s_4 & s_5 & s_6 \cr
+            \mathrm{M}  & 1 & 1 & -1 & 0 & 1 & 0 \cr
+            \mathrm{R}  & 0 & 0 & 1 & -1 & 0 & 0 \cr
+            \mathrm{Se} & 0 & 0 & 0 & 1 & -1 & -1 }.
+\end{equation}
+Each internal stream has exactly one $+1$ and one $-1$ in its column; feeds and products have a
+single entry. The incidence matrix is also the coefficient matrix of the total mass balances:
+$\mat A\vect F = \vect 0$ for the vector of stream flows $\vect F$ at steady state.
+
+\paragraph{Adjacency matrix.} $\mat N\in\{0,1\}^{n\times n}$ with $N_{ik} = 1$ if a stream goes
+from unit $i$ to unit $k$:
+\begin{equation}
+  \mat N = \bordermatrix{ & \mathrm{M} & \mathrm{R} & \mathrm{Se} \cr
+            \mathrm{M}  & 0 & 1 & 0 \cr
+            \mathrm{R}  & 0 & 0 & 1 \cr
+            \mathrm{Se} & 1 & 0 & 0 }.
+\end{equation}
+The powers of $\mat N$ count paths: $(\mat N^k)_{ii} > 0$ means that unit $i$ lies on a cycle of
+length $k$.
+
+\paragraph{Cycle matrix.} Each row marks the streams of one cycle. Here there is a single cycle,
+$\vect c_1 = (0,0,1,1,1,0)$, formed by $s_3$, $s_4$ and $s_5$. A cycle is \emph{independent} if it
+has at least one edge that belongs to no other cycle.
+
+In Python, the matrices are built directly from a dictionary of streams. Cycles are found by
+Johnson's algorithm in \texttt{networkx}:
+\begin{lstlisting}
+streams = {"s1": (None, "M"), "s2": (None, "M"), "s3": ("M", "R"),
+           "s4": ("R", "Se"), "s5": ("Se", "M"), "s6": ("Se", None)}
+G = nx.DiGraph([(a, b) for a, b in streams.values() if a and b])
+list(nx.simple_cycles(G))        # [['M', 'R', 'Se']]
+\end{lstlisting}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.62\textwidth]{ch02/network_graph.pdf}
+  \caption{Structural graph of the splitter--mixer network of \cref{ch:flowsheet}. Feed and
+  product streams are not drawn. The single cycle U1--U2--U4--U3 is closed by the recycle S04.}
+  \label{fig:repr-network}
+\end{figure}
+
+\section{Structure analysis}\label{sec:repr-structure}
+
+The graph tells how a flowsheet can be calculated. A simulator that calculates one unit at a
+time (\cref{ch:flowsheet}) needs the inlets of a unit before the unit itself. Without cycles, a
+\emph{topological sort} of the graph gives a valid order. With cycles, some streams have to be
+guessed (\emph{torn}) so that the rest becomes acyclic. Structure analysis therefore has four
+steps:
+\begin{enumerate}
+  \item cycle search;
+  \item partitioning into groups of units that must be solved together (the strongly connected
+        components of the graph);
+  \item choosing the minimum number of tear streams that open every cycle;
+  \item determining the calculation order.
+\end{enumerate}
+For the network of \cref{fig:repr-network} the only cycle is U1--U2--U4--U3. Tearing S04 gives
+the order U1 $\rightarrow$ U2 $\rightarrow$ U4 $\rightarrow$ U3 $\rightarrow$ U5.
+
+Many cycle-search algorithms exist. Floyd's ``tortoise and hare'' and Brent's algorithm detect
+cycles in sequences by moving two pointers at different speeds. Graph algorithms such as
+Johnson's enumerate all elementary cycles. Tearing algorithms used in equation-based simulators
+are compared by Waurich and co-workers in the OpenModelica literature. The lecture also presents
+a ``domino'' algorithm: the connections encoded in the incidence matrix are chained like domino
+tiles to map the paths, repetitions reveal cycles, and the cycles are then checked for
+independence.
+
+\section{Superstructures and decision trees}\label{sec:repr-superstructure}
+
+To find the best flowsheet by optimisation, all alternatives must be present in one model. A
+\emph{superstructure} is a flowsheet that contains every candidate unit and every candidate
+connection. Each alternative flowsheet is obtained by switching some units and streams off.
+Examples include the superstructure of a heat exchanger network, in which every hot stream can
+exchange heat with every cold stream in several stages, the superstructure of benzene production
+from toluene, and the distillation sequences for a three-component mixture (\cref{ch:sim}). In
+the optimisation model each candidate unit gets a binary existence variable, and logical
+constraints keep the selected units consistent (\cref{ch:milp}). The generalised framework of
+\citet{ryu2020} shows how far this idea can be taken.
+
+A \emph{decision tree} represents the same alternatives sequentially. For example, the effluent
+of a reactor may be cooled and split into phases, the vapour sent to a compressor and recycled or
+purged, and the liquid sent to distillation, extraction or crystallisation. Each branch is a
+decision, and each leaf a complete flowsheet. Decision trees match the hierarchical procedure of
+\cref{ch:intro}. Superstructures match mathematical programming.
+
+\begin{keypoint}
+A flowsheet is a directed graph. Its incidence matrix holds the mass balances, its adjacency
+matrix the connectivity, and its cycle matrix the recycles. A superstructure embeds all
+alternatives in one graph, which turns synthesis into an optimisation problem.
+\end{keypoint}
 
 \section*{Exercises}
+\addcontentsline{toc}{section}{Exercises}
+\begin{enumerate}
+  \item Add a purge splitter P on the recycle of \cref{ex:repr-mrs} and write the new incidence,
+        adjacency and cycle matrices.
+  \item Show that $\mat N^3$ has a non-zero diagonal for \cref{ex:repr-mrs} and interpret it.
+  \item Draw the superstructure of all simple distillation sequences for a four-component
+        mixture. How many sequences does it contain?
+\end{enumerate}
 
 \section*{Further reading}
+\addcontentsline{toc}{section}{Further reading}
+\citet{biegler1997} treat flowsheet representation and structure analysis in detail;
+\citet{ryu2020} present a general superstructure framework.

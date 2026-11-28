@@ -1,22 +1,266 @@
 \chapter{Introduction to Process Design}\label{ch:intro}
 
-\chapterstatus{Outline only. The text will be written from the source material below.}
-\source{Tervezés\_Bevezetés\_v1.pptx}
+\begin{objectives}
+After working through this chapter you will be able to
+\begin{itemize}
+  \item describe design as the inverse problem of systems analysis;
+  \item name the phases of a design project and explain why early decisions matter most;
+  \item explain the synthesis--analysis--evaluation cycle and the main families of
+        systematic design methods;
+  \item apply Douglas' hierarchical procedure and the economic potential to a process;
+  \item choose between alternatives under uncertainty with decision tables and expected values.
+\end{itemize}
+\end{objectives}
 
-\section{Systems thinking and the design problem}
+\section{Systems and the design problem}\label{sec:intro-systems}
 
-\section{Phases of design: conceptual, preliminary, detailed}
+Systems theory, which developed rapidly from the late 1940s, looks at processes in their
+context: as parts of a larger whole that interact with their environment. Its rise had
+practical reasons: growing consumption of materials and energy, faster technical change,
+increasingly complex products, automation, and large technical systems whose design,
+operation and control could no longer be treated one component at a time. Ackoff described
+the shift as a move from the \emph{machine age}, built on reductionism and simple
+cause--effect explanations, to the \emph{systems age}, built on expansionism: every object
+is part of a larger system, and the whole is rarely equal to the sum of its parts.
 
-\section{Design as an iterative search: synthesis, analysis, evaluation}
+A system is characterised by its inputs, its outputs, its structure, state and parameters,
+and the disturbances that act between it and its environment (\cref{fig:intro-system}). Three
+basic problems can be posed about a system.
+\begin{enumerate}
+  \item \textbf{Analysis} (the direct problem): given the inputs and the system, determine the
+        outputs. This is what a process simulator does.
+  \item \textbf{Design} (the first inverse problem): given the inputs and the desired outputs,
+        determine the system, that is, its structure and parameters.
+  \item \textbf{Control} (the second inverse problem): given the system and the desired outputs,
+        determine the inputs.
+\end{enumerate}
+Inverse problems are harder than direct ones. They usually have many solutions or none, and
+they are solved by repeatedly solving direct problems inside a search. This book is about the
+methods of that search.
 
-\section{Heuristic, thermodynamic and optimisation-based design methods}
+\begin{figure}[ht]
+\centering
+\setlength{\unitlength}{1mm}
+\begin{picture}(110,30)
+  \put(35,5){\framebox(40,20){\shortstack{System\\[1mm]\footnotesize structure, state,\\\footnotesize parameters}}}
+  \put(5,15){\vector(1,0){30}}\put(8,17){Inputs}
+  \put(75,15){\vector(1,0){30}}\put(85,17){Outputs}
+  \put(45,0){\vector(0,1){5}}\put(65,5){\vector(0,-1){5}}
+  \put(20,0){\footnotesize disturbances}\put(67,0){\footnotesize emissions}
+\end{picture}
+\caption{A system and its environment.}\label{fig:intro-system}
+\end{figure}
 
-\section{Douglas' hierarchical design procedure and economic potential}
+Chemical plants are \emph{technical--economic systems}: large, heterogeneous networks of
+people and equipment that produce products or services. They have a technical subsystem,
+in which materials and energy are converted, transported and stored; an economic subsystem,
+which creates value; and an information subsystem, which controls the others. Design has to
+satisfy all three, and today also the requirements of \emph{sustainable development}:
+economic viability, environmental protection and social acceptance.
 
-\section{Decision making under uncertainty: decision tables and decision trees}
+\section{The nature of design}\label{sec:intro-design}
 
-\section{Cost estimation accuracy and the cost of design decisions}
+Design is a search between goals and possibilities to meet functional, performance and
+sometimes aesthetic requirements. It is the basic task of engineering: turning an
+under-defined problem into a working solution. A design problem always has more unknowns
+than equations; the missing information is supplied by the decisions of the designer.
+
+\subsection{Types of design}
+\begin{description}
+  \item[Routine design] The components are given, and so is the procedure for building a
+        system from them that meets the goals and constraints.
+  \item[Innovative design] The components are given, but no procedure is known.
+  \item[Creative design] Neither the components nor the procedure are known.
+\end{description}
+Most of this book deals with innovative design: the units are known (reactors, columns, heat
+exchangers), but their selection, connection and sizing have to be found.
+
+\subsection{Phases of a design project}
+
+A project moves through the definition of the need, conceptual and preliminary design,
+detailed design and development, construction, operation, and finally shutdown and
+decommissioning.
+\begin{itemize}
+  \item \emph{Conceptual design} decides feasibility, the product, the life cycle and
+        social acceptance.
+  \item \emph{Preliminary design} carries out functional analysis, synthesis of alternatives,
+        their evaluation and optimisation, and the definition of the system.
+  \item \emph{Detailed design} fixes performance, reliability, maintainability, operability,
+        productivity, sustainability and economic feasibility.
+\end{itemize}
+
+Two curves dominate the economics of a project. The commitment to a solution grows quickly
+in the early phases, while the money spent is still small. The freedom to change the design,
+and the potential cost savings, shrink just as quickly. Most of the cost of a plant is fixed by
+decisions made in conceptual and preliminary design, when only a few per cent of the budget
+has been spent. This is why systematic methods are most valuable early. The accuracy of cost
+estimates improves along the way, from about $\pm40\,\%$ for an order-of-magnitude estimate
+based on similar plants, through $\pm25\,\%$ for factored estimates and $\pm12\,\%$ for
+preliminary estimates, to $\pm3$--$6\,\%$ for detailed estimates. Only about one idea in a
+hundred reaches the implementation phase.
+
+\subsection{Design as an iterative process}
+
+Every design level follows the same cycle (\cref{fig:intro-cycle}):
+\begin{description}
+  \item[Synthesis] generate possible solutions (alternatives);
+  \item[Analysis] compute their performance, for example by mass and energy balances;
+  \item[Evaluation] judge them by economics, flexibility, safety and other criteria, and
+        tune the operating parameters by \emph{optimisation}.
+\end{description}
+The plausible solutions are a small part of all conceivable ones. They are limited by physical
+laws, resources, standards, authorities and safety, materials, available operations,
+personnel and time.
+
+\begin{figure}[ht]
+\centering
+\setlength{\unitlength}{1mm}
+\begin{picture}(80,32)
+  \put(30,24){\framebox(20,7){Synthesis}}
+  \put(5,2){\framebox(20,7){Analysis}}
+  \put(55,2){\framebox(20,7){Evaluation}}
+  \put(32,24){\vector(-1,-1){15}}
+  \put(25,5.5){\vector(1,0){30}}
+  \put(63,9){\vector(-1,1){15}}
+\end{picture}
+\caption{The synthesis--analysis--evaluation cycle repeated at every design level.}
+\label{fig:intro-cycle}
+\end{figure}
+
+Two broad approaches can be distinguished. In \emph{conventional design} the designer
+specifies structure and sizes from experience, calculates the system, checks the variables
+against their limits and modifies the design by trial and error. In \emph{model-based design}
+the designer specifies a mathematical model and its constraints, and the structure and sizes
+are found by computer experiments with the model, often by optimisation. If the result is not
+acceptable, the model or the constraints are revised.
+
+Software engineering has given names to the life-cycle models used in large projects. The
+\emph{waterfall} model has no feedback to earlier phases, which makes the result rigid and
+sensitive to uncertainty. The \emph{iterative}, \emph{V} and \emph{spiral} models build in
+verification against the requirements and repeated refinement. Process design is closest to the
+spiral model.
+
+\section{Systematic design methods}\label{sec:intro-methods}
+
+\emph{Heuristic} methods use rules of thumb: rules based on experience that are not strictly
+proven. A few examples:
+\begin{itemize}
+  \item use a batch process below about \SI{5e5}{kg/year} of production, or when several products
+        are made on the same equipment;
+  \item do not place a mixer directly after a splitter;
+  \item at about 95\,\% conversion, a cascade of five stirred tanks is equivalent to a tubular
+        reactor;
+  \item remove an inert impurity present in large amounts early in the process;
+  \item for liquid separations prefer energy-based methods (distillation) to mass-based ones
+        (absorption, extraction), and those to transport-based ones (membranes).
+\end{itemize}
+\emph{Algorithmic} methods use strictly ordered computational steps, mostly in the search for
+optimal systems. Practical methods mix both.
+
+Systematic design methods fall into three groups.
+\begin{enumerate}
+  \item \textbf{Heuristic methods}, above all the hierarchical procedure, which decomposes the
+        problem and makes decisions level by level.
+  \item \textbf{Thermodynamic methods}: pinch analysis for heat integration, residue curve maps
+        for the separation of mixtures, and the attainable region for reactor networks.
+  \item \textbf{Optimisation-based methods}: mathematical programming, in which synthesis is
+        formulated as finding the optimum of an economic objective subject to constraints, and
+        \emph{superstructure optimisation}, in which all alternatives are embedded in a single
+        structure and the best is selected by solving one optimisation problem
+        (\cref{ch:repr,ch:milp,ch:sim}).
+\end{enumerate}
+
+The design of a process is often pictured as an \emph{onion}. At the core is the reactor (R),
+then the separation system (S), the heat exchanger network (H) and the utilities (U). R and S
+are fixed by the mass balance: this is \emph{process synthesis}. H and U refine the flowsheet
+through the energy balance: this is \emph{process integration}. Until about 1990 these layers
+were designed one after the other. Integrated process design also considers environmental
+impact (E) and controllability and safety (C) from the start.
+
+\section{Hierarchical design and economic potential}\label{sec:intro-douglas}
+
+\citet{douglas1988} proposed a hierarchy of decisions, each level adding detail to the previous
+one:
+\begin{enumerate}
+  \setcounter{enumi}{-1}
+  \item problem statement;
+  \item batch, continuous or discrete-event process;
+  \item input--output structure;
+  \item recycle structure;
+  \item conversion (reactor) subsystem;
+  \item separation subsystem: phase split, vapour, liquid and solid recovery;
+  \item feed preparation;
+  \item product purification and formulation;
+  \item energy (and solvent) integration;
+  \item evaluation of the alternatives.
+\end{enumerate}
+At each level the \emph{economic potential} is updated,
+\begin{equation}
+  EP_i = \begin{cases}
+     \text{revenue} - \text{costs of raw materials}, & i = 2,\\
+     EP_{i-1} - \text{cost of implementing level } i, & i > 2,
+  \end{cases}
+\end{equation}
+and an alternative is dropped as soon as its economic potential becomes negative. The procedure
+rests on a few principles. The design is developed on several levels of abstraction, from the
+top down. Specifications are refined step by step, and the constraints of a higher level are
+passed down while new constraints from the more detailed level are added. Every level uses the
+synthesis--analysis--evaluation cycle, and its result becomes the specification of the next
+level.
+
+\section{Decisions under uncertainty}\label{sec:intro-decisions}
+
+Design decisions are made before the future is known: prices, demand and regulations may
+change. Consider three decisions $d_1, d_2, d_3$ and three possible future situations
+$s_1, s_2, s_3$ with the pay-off table
+\begin{center}
+\begin{tabular}{cccc}
+\toprule
+ & $s_1$ & $s_2$ & $s_3$ \\
+\midrule
+$d_1$ & 4 & 4 & $-2$ \\
+$d_2$ & 0 & 3 & $-1$ \\
+$d_3$ & 1 & 5 & $-3$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+When nothing is known about the probabilities of the situations, several criteria are used.
+\begin{itemize}
+  \item \emph{Optimistic} (maximax): choose the decision with the best best case, here $d_3$
+        (5).
+  \item \emph{Pessimistic} (maximin, Wald): choose the decision with the best worst case, here
+        $d_2$ ($-1$).
+  \item \emph{Minimax regret} (Savage): for each situation compute the regret, the loss compared
+        with the best decision for that situation; choose the decision whose largest regret is
+        smallest, here $d_1$ (maximum regret 1).
+  \item \emph{Insufficient reason} (Laplace): treat the situations as equally likely and choose
+        the best average, here $d_1$ (2).
+\end{itemize}
+When probabilities are known, for example $P(s) = (0.5, 0.3, 0.2)$, the \emph{expected value}
+criterion $E[V(d_i)] = \sum_j P(s_j)V_{ij}$ gives $2.8$, $0.7$ and $1.4$, so $d_1$ is chosen.
+Decision trees chain such choices over several stages. The criteria encode different attitudes
+to risk, and the designer has to state which one is used.
+
+\begin{keypoint}
+Design is an inverse problem solved by repeated analysis. The early, conceptual decisions fix
+most of the cost, so they deserve systematic methods: hierarchical decomposition, thermodynamic
+insight and optimisation, which the following chapters develop.
+\end{keypoint}
 
 \section*{Exercises}
+\addcontentsline{toc}{section}{Exercises}
+\begin{enumerate}
+  \item Compute the regret table of \cref{sec:intro-decisions} and verify the minimax-regret
+        decision. Which decision does the expected-value criterion choose if
+        $P(s) = (0.2, 0.3, 0.5)$?
+  \item Apply the first four levels of Douglas' hierarchy to the production of ethanol by the
+        hydration of ethylene, with diethyl ether as by-product.
+  \item List three heuristics from your own field and decide whether each could be replaced by
+        an optimisation model.
+\end{enumerate}
 
 \section*{Further reading}
+\addcontentsline{toc}{section}{Further reading}
+\citet{douglas1988} is the classic text on hierarchical conceptual design.
+\citet{biegler1997} covers systematic, optimisation-based methods, and \citet{dimian2008}
+presents computer-aided case studies.

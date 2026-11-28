@@ -1,24 +1,175 @@
 \chapter{Flowsheeting: Sequential-Modular Calculation and Tearing}\label{ch:flowsheet}
 
-\chapterstatus{Outline only. The text will be written from the source material below.}
-\source{Tervezés\_02\_Folyamatszintézis.pptx (slides 13--30); F1/F2 Python; kor\_folyszin*.m}
+\begin{objectives}
+After working through this chapter you will be able to
+\begin{itemize}
+  \item write the model equations of splitters and mixers and count their degrees of freedom;
+  \item calculate an acyclic flowsheet by the sequential-modular method;
+  \item calculate a flowsheet with recycle by tearing and iteration;
+  \item compare successive substitution and Wegstein acceleration;
+  \item solve a linear flowsheet in the equation-oriented way.
+\end{itemize}
+\end{objectives}
 
 \begin{notebook}{notebooks/ch03\_flowsheeting.ipynb}
-Planned.
+Reproduces all four tasks of this chapter; the unit models are in
+\texttt{src/designopt/flowsheet.py}.
 \end{notebook}
 
-\section{Unit models and degrees of freedom: splitter and mixer}
+\section{Flowsheet simulation}\label{sec:fs-intro}
 
-\section{Simple sequential calculation}
+Flowsheeting means calculating all streams of a flowsheet from its feeds, unit models and
+specifications. Two strategies exist. In the \emph{sequential-modular} approach, used by most
+commercial simulators such as Aspen Plus, every unit is a module that computes its outlets from
+its inlets, and the modules are called one after the other. In the \emph{equation-oriented}
+approach all equations of all units are collected and solved simultaneously. The first is robust
+and easy to debug. The second converges recycles naturally and suits optimisation, but needs good
+initial guesses.
 
-\section{Recycle loops: cycle search, partitioning and tearing}
+\section{Unit models and degrees of freedom}\label{sec:fs-units}
 
-\section{Convergence of tear streams: successive substitution and Wegstein}
+A stream with $K$ components is described by its mass flow $F$, mass fractions
+$c_1,\dots,c_K$, temperature $T$ and pressure $p$: $K+3$ variables, of which $K+2$ are independent
+because $\sum_k c_k = 1$.
 
-\section{Equation-oriented alternative and analytic solution}
+\paragraph{Splitter.} One inlet, $N$ outlets with the composition and state of the inlet:
+\begin{align}
+  F^{\mathrm{out}}_n &= \xi_n F^{\mathrm{in}}, & \textstyle\sum_n \xi_n &= 1, \\
+  c^{\mathrm{out}}_{kn} &= c^{\mathrm{in}}_k, & T^{\mathrm{out}}_n &= T^{\mathrm{in}},
+  \qquad p^{\mathrm{out}}_n = p^{\mathrm{in}} .
+\end{align}
+Counting variables and equations leaves $N-1$ degrees of freedom: the split fractions $\xi_n$.
 
-\section{Worked example: splitter--mixer network}
+\paragraph{Mixer.} $N$ inlets, one outlet. Total, component and enthalpy balances, and the
+outlet pressure equal to the lowest inlet pressure:
+\begin{align}
+  F^{\mathrm{out}} &= \sum_n F^{\mathrm{in}}_n, &
+  c^{\mathrm{out}}_k F^{\mathrm{out}} &= \sum_n c^{\mathrm{in}}_{kn}F^{\mathrm{in}}_n, \\
+  F^{\mathrm{out}}c_p^{\mathrm{out}}T^{\mathrm{out}} &= \sum_n F^{\mathrm{in}}_n c^{\mathrm{in}}_{p,n} T^{\mathrm{in}}_n, &
+  p^{\mathrm{out}} &= \min_n p^{\mathrm{in}}_n .
+\end{align}
+With an ideal mixture the outlet heat capacity is the mass-weighted mean of the inlet values.
+A mixer has no degrees of freedom. In Python each unit is a small function:
+\begin{lstlisting}
+def mixer(*inlets):
+    F = sum(s["F"] for s in inlets)
+    w = sum(s["F"] * s["w"] for s in inlets) / F
+    cp = sum(s["F"] * s["cp"] for s in inlets) / F
+    T = sum(s["F"] * s["cp"] * s["T"] for s in inlets) / (F * cp)
+    return stream(F, w, T, cp)
+\end{lstlisting}
+
+\section{Sequential calculation of an acyclic flowsheet}\label{sec:fs-sequential}
+
+Simple sequential calculation applies when every stream is either a feed, a product, or goes
+from an ``earlier'' to a ``later'' unit in some order. The order is a topological sort of the
+graph (\cref{sec:repr-structure}).
+
+\begin{example}[Splitter--mixer network without recycle]\label{ex:fs-task1}
+Three feeds with components A, B and C:
+\begin{center}
+\begin{tabular}{lccc}
+\toprule
+ & S01 & S02 & S03 \\
+\midrule
+$F$ [kg/h] & 1000 & 750 & 650 \\
+$(w_A, w_B, w_C)$ & (0.8, 0.2, 0) & (0.3, 0.5, 0.2) & (0.1, 0.3, 0.6) \\
+$T$ [K] & 350 & 400 & 325 \\
+$c_p$ [kJ/(kg\,K)] & 4.182 & 3.5 & 2.7 \\
+\bottomrule
+\end{tabular}
+\end{center}
+U1 splits S01 into S04 (40\,\%) and S05 (60\,\%); U2 mixes S05 and S02 into S06; U4 splits S06
+into S07 (40\,\%) and S08 (60\,\%); U3 mixes S04 and S07 into S09; U5 mixes S08 and S03 into S10.
+Calculated in this order, with equal heat capacities of \SI{4.182}{kJ/(kg.K)}, the products are
+S09 (\SI{940}{kg/h}, \SI{366.0}{K}) and S10 (\SI{1460}{kg/h}, \SI{354.3}{K}). With the different
+heat capacities of the table, the temperatures become \SI{364.1}{K} and \SI{357.2}{K}. In both
+cases the total, component and enthalpy balances of the whole network close exactly, which is the
+first check of any flowsheet calculation.
+\end{example}
+
+\section{Recycles: tearing and iteration}\label{sec:fs-recycle}
+
+With a recycle, no unit of the cycle has all its inlets known. The \emph{iterative sequential}
+method tears one stream of every cycle: it guesses the torn stream, calculates around the loop,
+and compares the result with the guess. If $\vect x$ is the vector of the tear stream variables,
+the loop defines a function $\vect g$ and the problem becomes the fixed-point equation
+\begin{equation}
+  \vect x = \vect g(\vect x).
+\end{equation}
+
+\begin{example}[Network with recycle]\label{ex:fs-recycle}
+Now U1 mixes the fresh feed S01 with the recycle S04, U2 adds S02 and gives S06, U4 splits S06
+into S07 (60\,\%) and S08 (40\,\%), U3 splits S07 into the recycle S04 (40\,\%) and the product S09
+(60\,\%), and U5 mixes S08 and S03 into the product S10. The single cycle is
+U1--U2--U4--U3, and S04 is torn.
+\end{example}
+
+\subsection{Analytic solution}
+
+For this network all balances are linear in the flows, so the loop can be closed by hand. The
+total balance around the loop gives
+\begin{equation}
+  F_{04} = 0.4\cdot0.6\,(F_{01} + F_{02} + F_{04})
+  \;\Rightarrow\; F_{04} = \frac{0.24\cdot1750}{1-0.24} = \SI{552.6}{kg/h},
+\end{equation}
+and the same argument applied to the component flows $F w_k$ and to the enthalpy-like quantities
+$F c_p$ and $F c_p T$ gives $w_{A,04} = 0.586$, $c_{p,04} = \SI{3.890}{kJ/(kg.K)}$ and
+$T_{04} = \SI{369.3}{K}$. This is the equation-oriented solution: all loop equations solved
+simultaneously, without iteration.
+
+\subsection{Successive substitution}
+
+The simplest iteration is $\vect x^{(k+1)} = \vect g(\vect x^{(k)})$. It converges if the loop
+is contractive, and the error decreases by roughly the \emph{loop gain} in every iteration. For
+the flow rate in \cref{ex:fs-recycle} the gain is $0.6\cdot0.4 = 0.24$. Starting from an empty
+recycle, successive substitution needs 15 iterations to reach a tolerance of $10^{-6}$
+(\cref{fig:fs-convergence}). For a recycle fraction close to one, convergence becomes very
+slow (Exercise~1).
+
+\subsection{Wegstein acceleration}
+
+Wegstein's method extrapolates each tear variable along the secant of the last two iterations.
+With the slope estimate
+$s_i = [g_i(\vect x^{(k)}) - g_i(\vect x^{(k-1)})]/[x_i^{(k)} - x_i^{(k-1)}]$,
+\begin{equation}
+  x_i^{(k+1)} = q_i\,x_i^{(k)} + (1-q_i)\,g_i(\vect x^{(k)}), \qquad q_i = \frac{s_i}{s_i - 1},
+\end{equation}
+where $q_i$ is usually bounded, for example to $[-5, 0]$, for robustness. For a linear loop the
+secant is exact, and the method converges in a few steps: three iterations here. Commercial
+simulators use Wegstein's method as default for tear streams, and Broyden or Newton methods for
+strongly coupled loops.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.6\textwidth]{ch03/tear_convergence.pdf}
+  \caption{Convergence of the tear stream S04 by successive substitution and by Wegstein
+  acceleration.}
+  \label{fig:fs-convergence}
+\end{figure}
+
+The converged result agrees with the analytic solution: S09 is \SI{828.9}{kg/h} and S10 is
+\SI{1571.1}{kg/h} at \SI{354.7}{K}, and the overall balances close.
+
+\begin{keypoint}
+Sequential-modular simulation calculates units in the order of the flow. Recycles are handled by
+tearing a stream and solving the fixed-point problem $\vect x = \vect g(\vect x)$. The loop gain
+determines how fast successive substitution converges; acceleration methods such as Wegstein's
+cut the number of iterations dramatically.
+\end{keypoint}
 
 \section*{Exercises}
+\addcontentsline{toc}{section}{Exercises}
+\begin{enumerate}
+  \item Change the recycle fraction of U3 to 0.9. How many iterations does successive substitution
+        need? Relate the result to the loop gain.
+  \item Tear S06 instead of S04. Does the number of iterations change?
+  \item Write the network of \cref{ex:fs-recycle} as a linear system for the component flows and
+        solve it with \texttt{np.linalg.solve}.
+  \item Replace U2 by a heater that raises the temperature by \SI{20}{K}. Which equations change?
+\end{enumerate}
 
 \section*{Further reading}
+\addcontentsline{toc}{section}{Further reading}
+\citet{biegler1997} discuss sequential-modular and equation-oriented flowsheeting, tearing and
+convergence methods in depth.
