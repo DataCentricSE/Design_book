@@ -13,7 +13,8 @@ After working through this chapter you will be able to
 
 \begin{notebook}{notebooks/ch05\_duality.ipynb}
 Primal and dual of the forest problem, verification of shadow prices by re-solving, a parametric
-study of the capital, and a production plan on four units with its dual values.
+study of the capital, and a production plan on four units with its dual values. The worked
+solutions of the end-of-chapter exercises are in \texttt{notebooks/ch05\_exercises.ipynb}.
 \end{notebook}
 
 \section{Primal and dual problems}\label{sec:dual-def}
@@ -30,7 +31,32 @@ the dual is
 \end{equation}
 There is one dual variable $y_i$ per primal constraint and one dual constraint per primal
 variable. The objective coefficients and the right-hand sides swap roles, and the constraint
-matrix is transposed. The dual of the dual is again the primal.
+matrix is transposed. The dual of the dual is again the primal. \Cref{fig:dual-map} summarises
+the correspondence.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[font=\small,
+  cell/.style={draw, rounded corners=2pt, minimum width=4.6cm, minimum height=0.75cm, align=center},
+  pcell/.style={cell, fill=blue!8}, dcell/.style={cell, fill=orange!12}]
+  \node[font=\bfseries] at (0,0.9) {Primal (P): max};
+  \node[font=\bfseries] at (7,0.9) {Dual (D): min};
+  \foreach \p/\d/\y in {{objective $\vect c\T\vect x$}/{objective $\vect b\T\vect y$}/0,
+      {constraint $i$: $\vect a_i\T\vect x\le b_i$}/{variable $y_i\ge0$}/-1,
+      {constraint $i$: $\vect a_i\T\vect x= b_i$}/{variable $y_i$ free}/-2,
+      {variable $x_j\ge0$}/{constraint $j$: $(\mat A\T\vect y)_j\ge c_j$}/-3,
+      {variable $x_j$ free}/{constraint $j$: $(\mat A\T\vect y)_j= c_j$}/-4,
+      {coefficient matrix $\mat A$}/{coefficient matrix $\mat A\T$}/-5}{
+    \node[pcell] (p\y) at (0,\y) {\p};
+    \node[dcell] (d\y) at (7,\y) {\d};
+    \draw[<->, thick, gray] (p\y.east) -- (d\y.west);
+  }
+\end{tikzpicture}
+\caption{Rules for writing the dual of a maximisation LP. Each primal constraint gives one dual
+variable, and each primal variable gives one dual constraint. Inequalities correspond to
+sign-restricted variables, and equalities to free variables.}
+\label{fig:dual-map}
+\end{figure}
 
 The dual can be derived from a simple bounding argument. Multiply each primal constraint by
 $y_i\ge0$ and add them up: $\vect y\T\mat A\vect x\le\vect y\T\vect b$. If
@@ -174,19 +200,133 @@ Shadow prices are valid only within the range in which the optimal basis does no
 it the optimal value is a different linear piece of a concave function.
 \end{keypoint}
 
-\section*{Exercises}
-\addcontentsline{toc}{section}{Exercises}
-\begin{enumerate}
-  \item Show that the dual of the dual (D) is the primal (P).
-  \item Write the dual of an LP with equality constraints. What changes in the sign restrictions
-        of the dual variables?
-  \item In \cref{ex:dual-forest}, verify complementary slackness. Then compute the range of the
-        land area in which the shadow price 32.5~\$/ha remains valid.
-  \item In \cref{ex:dual-plan}, the planner can rent 10 extra hours on any one unit for
-        5000~\euro. Is it worth it, and on which unit? Check your answer by re-solving.
-  \item Compute the shadow price of ingredient B in the product mix of \cref{ex:lp-mix}. Relate
-        it to the profit of product I.
-\end{enumerate}
+\section{Exercises with solutions}\label{sec:dual-exercises}
+
+\begin{exercise}[The dual of the dual][exr:dual-dualdual]
+Show that the dual of the dual (D) in \cref{eq:dual-dual} is the primal (P). Illustrate the pair
+on the forest problem of \cref{ex:dual-forest}.
+\end{exercise}
+\begin{solution}
+\solstep{Approach} Rewrite (D) in the form of (P), a maximisation with $\le$ constraints and
+non-negative variables, then apply the rule of \cref{eq:dual-dual} once more.
+\solstep{Calculation} (D) is equivalent to
+$\max_{\vect y}\, (-\vect b)\T\vect y$ s.t.\ $(-\mat A\T)\vect y\le-\vect c$, $\vect y\ge\vect 0$.
+Its dual, by the same rule with $\mat A\to-\mat A\T$, $\vect b\to-\vect c$, $\vect c\to-\vect b$, is
+$\min_{\vect x}\, (-\vect c)\T\vect x$ s.t.\ $(-\mat A)\vect x\ge-\vect b$, $\vect x\ge\vect 0$.
+Multiplying the objective and the constraints by $-1$ gives
+$\max\,\vect c\T\vect x$ s.t.\ $\mat A\vect x\le\vect b$, $\vect x\ge\vect 0$, which is (P).
+\solstep{Result} Duality is symmetric. For the forest problem (\cref{fig:dual-pair}) both problems
+reach the value 6250 at $\vect x^*=(25,75)$ and $\vect y^*=(32.5,0.75)$.
+\solstep{Interpretation} In the primal the objective line is pushed up until it leaves the
+feasible set. In the dual it is pushed down until it leaves the dual feasible set. The two meet at
+the same value, which is strong duality. Which of the two problems is called ``primal'' is only a
+matter of convention; solvers often solve whichever is cheaper.
+\end{solution}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.95\textwidth]{ch05/primal_dual.pdf}
+  \caption{The forest problem (left) and its dual (right). Dotted lines are level sets of the
+  objectives. Both optima, marked by stars, have the value 6250: the best plan earns exactly as
+  much as the cheapest valuation of land and capital.}
+  \label{fig:dual-pair}
+\end{figure}
+
+\begin{exercise}[Equality constraints and free dual variables][exr:dual-equality]
+Write the dual of an LP with equality constraints. What changes in the sign restrictions of the
+dual variables? Solve the forest problem with ``harvest exactly 100~ha'' and then with prices at
+which both methods lose money, $c = (-5, -10)$.
+\end{exercise}
+\begin{solution}
+\solstep{Approach} Write $\vect a_i\T\vect x = b_i$ as the pair $\vect a_i\T\vect x\le b_i$ and
+$-\vect a_i\T\vect x\le -b_i$, with dual variables $y_i^+, y_i^-\ge0$.
+\solstep{Calculation} The pair enters the dual only through $y_i = y_i^+ - y_i^-$, which can have
+either sign. So an equality constraint gives a \emph{free} dual variable (\cref{fig:dual-map}).
+With $x_1+x_2=100$, \texttt{linprog} returns the same plan $(25,75)$ and $y_\text{land}=32.5$,
+because the land constraint was already binding. With $c=(-5,-10)$ and capital 4000~\$ the plan
+is $(100, 0)$, the profit is $-500$~\$, and $y_\text{land} = -5$~\$/ha.
+\solstep{Result} The dual variable of an equality is unrestricted in sign. It is negative when
+the equality forces the use of a resource that one would rather leave idle.
+\solstep{Interpretation} A negative shadow price is a cost of the obligation: each extra hectare
+that must be harvested costs 5~\$, the loss of the cheaper method. In process models, mass balances
+are equalities, and their duals are the marginal values of the streams, which can be negative for
+waste streams that must be disposed of.
+\end{solution}
+
+\begin{exercise}[Complementary slackness and the validity range][exr:dual-cs]
+In \cref{ex:dual-forest}, verify complementary slackness. Then compute the range of the land
+area in which the shadow price 32.5~\$/ha remains valid.
+\end{exercise}
+\begin{solution}
+\solstep{Approach} Check the two products of \cref{fig:dual-map}: primal slack times dual
+variable, and dual slack times primal variable. For the range, keep both constraints binding and
+require the resulting plan to stay non-negative.
+\solstep{Calculation} Primal slacks: $100-25-75=0$ and $4000-250-3750=0$. Dual slacks:
+$32.5+10\cdot0.75-40=0$ and $32.5+50\cdot0.75-70=0$. All four products vanish. With land $L$ and
+both constraints binding, $x_2=(4000-10L)/40$ and $x_1=(50L-4000)/40$. Both are non-negative for
+$80\le L\le400$~ha.
+\solstep{Result} Complementary slackness holds, trivially here because everything is tight. The
+shadow price of 32.5~\$/ha is valid for $80\le L\le400$~ha (\cref{fig:dual-land}). Below 80~ha the
+land is worth 70~\$/ha (only method~2); above 400~ha it is worth nothing (only method~1, capital
+exhausted).
+\solstep{Interpretation} The base case, 100~ha, is close to the lower end of the range. Selling
+more than 20~ha would change the plan structure and raise the value of the remaining land. The
+range is as important as the price itself: a shadow price quoted without its range can mislead.
+\end{solution}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.55\textwidth]{ch05/parametric_land.pdf}
+  \caption{Optimal profit of the forest problem against the available land. The slope, the shadow
+  price of land, drops from 70 to 32.5 to 0~\$/ha. The base case (100~ha) lies in the middle piece.}
+  \label{fig:dual-land}
+\end{figure}
+
+\begin{exercise}[Renting extra capacity][exr:dual-rent]
+In \cref{ex:dual-plan}, the planner can rent 10 extra hours on any one unit for 5000~\euro. Is it
+worth it, and on which unit? Check your answer by re-solving.
+\end{exercise}
+\begin{solution}
+\solstep{Approach} Predict the gain as $10\,y_u$ from the shadow prices, compare it with the rent,
+and confirm by re-solving the LP with $H_u+10$.
+\solstep{Calculation}
+\begin{center}
+\begin{tabular}{lrrrr}
+\toprule
+unit & shadow price [\euro/h] & predicted gain & re-solved gain & net of rent \\
+\midrule
+U1 & 500 & 5000 & 5000 & 0 \\
+U2 & 600 & 6000 & 6000 & 1000 \\
+U3 & 400 & 4000 & 4000 & $-1000$ \\
+U4 & 750 & 7500 & 7500 & 2500 \\
+\bottomrule
+\end{tabular}
+\end{center}
+\solstep{Result} Rent the hours on U4: the net gain is 2500~\euro. U2 would also pay off, U1
+breaks even and U3 loses money.
+\solstep{Interpretation} The predicted and re-solved gains agree exactly, so 10 hours are within
+the validity range of every shadow price. The rent of 5000~\euro\ for 10 hours is a price of
+500~\euro/h; the rule is simply to rent wherever the shadow price exceeds the rental price.
+\end{solution}
+
+\begin{exercise}[Pricing the bottleneck ingredient][exr:dual-mixB]
+Compute the shadow price of ingredient B in the product mix of \cref{ex:lp-mix}. Relate it to the
+profit of product I and compute the reduced costs of the other products.
+\end{exercise}
+\begin{solution}
+\solstep{Approach} Read the marginals of the ingredient constraints from \texttt{linprog}. The
+reduced cost of product $j$ is the value of the ingredients it consumes at shadow prices minus its
+profit, $(\mat A\T\vect y)_j - c_j$.
+\solstep{Calculation} Only B has a non-zero dual value: $y_B = 350$~\euro/t. Product I uses
+1~t of B per tonne, so $1\cdot350-350=0$. The others use 1.6, 3.0, 1.0 and 2.6~t of B, which gives
+reduced costs $560-440=120$, $1050-500=550$, $350-300=50$ and $910-400=510$~\euro/t.
+\solstep{Result} One extra tonne of B is worth 350~\euro, exactly the profit of the tonne of
+product I it allows. Products II--V have positive reduced costs and are not made.
+\solstep{Interpretation} The shadow price of the bottleneck equals the best profit per tonne of
+bottleneck that any product can earn. Product IV is the closest competitor: its price would need
+to rise by only 50~\euro/t before it enters the plan. Reduced costs are the shadow prices of the
+non-negativity bounds and tell how far each unused product is from being worth making.
+\end{solution}
 
 \section*{Further reading}
 \addcontentsline{toc}{section}{Further reading}
