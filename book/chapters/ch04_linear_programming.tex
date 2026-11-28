@@ -16,7 +16,8 @@ After working through this chapter you will be able to
 
 \begin{notebook}{notebooks/ch04\_linear\_programming.ipynb}
 Graphical solution, a teaching implementation of the simplex tableau checked against HiGHS, and
-an optimal product-mix problem.
+an optimal product-mix problem. The figures and solutions of the exercises are in
+\texttt{notebooks/ch04\_exercises.ipynb}.
 \end{notebook}
 
 \section{What is optimal?}\label{sec:lp-optimal}
@@ -39,6 +40,26 @@ general form,
   \mathcal F = \{\vect x : \vect h(\vect x) = \vect 0,\; \vect g(\vect x)\le \vect 0\}.
 \end{equation}
 Maximising $f$ is the same as minimising $-f$, so we treat minimisation as the default.
+\Cref{fig:lp-anatomy} shows how the elements fit together.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\scriptsize}]
+  \node[blk,minimum width=2.4cm,minimum height=1.1cm] (dv) at (0,0) {decision variables $\vect x$\\flows, $T$, sizes, $y\in\{0,1\}$};
+  \node[blk,minimum width=2.6cm,minimum height=1.1cm] (md) at (4,0) {model\\balances, design and\\cost equations};
+  \node[blk,fill=orange!10,minimum width=2.8cm] (ob) at (8,0.75) {objective $f(\vect x)$\\cost, profit, yield};
+  \node[blk,fill=ForestGreen!10,minimum width=2.8cm] (cs) at (8,-0.75) {constraints\\$\vect h = \vect 0$, $\vect g\le\vect 0$};
+  \node[blk,fill=gray!10,minimum width=2.2cm] (op) at (4,-2.0) {optimiser\\(LP, MILP, NLP solver)};
+  \draw[arr] (dv) -- (md); \draw[arr] (md) -- (ob.west); \draw[arr] (md) -- (cs.west);
+  \draw[arr] (ob.east) -- ++(0.4,0) |- (op.east);
+  \draw[thick] (cs.east) -- ++(0.4,0);
+  \draw[arr] (op.west) -| node[pos=0.25,below] {new $\vect x$} (dv.south);
+\end{tikzpicture}
+\caption{Elements of an optimisation problem. The optimiser changes the decision variables, the
+model calculates the objective and the constraints, and the loop ends at the best feasible
+decision.}
+\label{fig:lp-anatomy}
+\end{figure}
 
 A point $\vect x^*$ is a \emph{global} optimum if $f(\vect x^*)\le f(\vect x)$ for every
 $\vect x\in\mathcal F$, and a \emph{local} optimum if this holds in a neighbourhood of
@@ -50,9 +71,26 @@ $\vect x^*$. The class of the problem decides which methods apply and what we ca
   \item nonlinear programming (NLP): nonlinear functions, continuous variables (\cref{ch:nlp});
   \item mixed-integer nonlinear programming (MINLP): both difficulties together.
 \end{itemize}
-An LP is convex, so every local optimum is global, and modern solvers handle LPs with millions of
+\Cref{fig:lp-classes} arranges the four classes by the two sources of difficulty. An LP is convex, so every local optimum is global, and modern solvers handle LPs with millions of
 variables. This makes LP the workhorse of planning and scheduling in refineries and chemical
 plants, and the building block of most MILP and many NLP algorithms.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\scriptsize,align=center}]
+  \tikzset{cl/.style={draw,rounded corners=3pt,minimum width=3.0cm,minimum height=1.25cm}}
+  \node[cl,fill=ForestGreen!12] (lp) at (0,0) {\textbf{LP}\\linear, continuous\\convex: local = global};
+  \node[cl,fill=orange!12] (nlp) at (4,0) {\textbf{NLP}\\nonlinear, continuous\\local optima possible};
+  \node[cl,fill=orange!12] (milp) at (0,-1.7) {\textbf{MILP}\\linear, integer\\branch and bound};
+  \node[cl,fill=red!12] (minlp) at (4,-1.7) {\textbf{MINLP}\\nonlinear, integer\\hardest};
+  \draw[arr,gray] (-2.0,0.9) -- node[above] {nonlinearity} (6.0,0.9);
+  \draw[arr,gray] (-2.0,0.9) -- node[left] {integrality} (-2.0,-2.6);
+\end{tikzpicture}
+\caption{Classes of optimisation problems. Difficulty grows to the right (nonlinearity) and
+downwards (integer variables). Process synthesis problems with structural decisions are MILPs or
+MINLPs.}
+\label{fig:lp-classes}
+\end{figure}
 
 \section{LP problems in process systems}\label{sec:lp-process}
 
@@ -121,10 +159,10 @@ are limited:
                  x_1 + 0.5x_2 \le 700, \\
   & x_1 \ge 100, \quad 0\le x_2\le 400 .
 \end{align*}
-\Cref{fig:lp-graph} shows the feasible set. The profit lines are steep in $x_2$, so the optimum is
-pushed to the capacity limit of B. It lies at the vertex where $x_2 = 400$ and the raw-material
-constraint intersect: $\vect x^* = (300, 400)$, profit 3000. The cost and auxiliary-material
-constraints are not active.
+\Cref{fig:lp-graph} shows the feasible set. Product B earns three times as much per metre, so
+the optimum is pushed to the capacity limit of B. It lies at the vertex where $x_2 = 400$ and the
+production-cost constraint intersect: $\vect x^* = (300, 400)$, profit 3000. The raw-material and
+auxiliary-material constraints are not active; their slacks are 400 and 200.
 \end{example}
 
 \begin{figure}[ht]
@@ -208,6 +246,16 @@ and the barrier parameter $\mu$ is driven to zero. The minimisers $\vect x(\mu)$
 conditions. Interior-point methods have polynomial worst-case complexity and are very fast on large
 sparse problems; the simplex method is better at re-solving after small changes, which is exactly
 what branch and bound needs (\cref{ch:milp}). The HiGHS solver behind SciPy contains both.
+\Cref{fig:lp-paths} compares the two paths on \cref{ex:lp-graph}: the simplex method walks along the
+boundary in two pivots, while the central path approaches the optimal vertex from inside.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.55\textwidth]{ch04/simplex_vs_ipm.pdf}
+  \caption{Simplex path (along edges, from the vertex $(100,0)$) and interior-point central path
+  (minimisers of the barrier problem for decreasing $\mu$) for \cref{ex:lp-graph}.}
+  \label{fig:lp-paths}
+\end{figure}
 
 \section{Solving LPs in Python}\label{sec:lp-python}
 
@@ -236,21 +284,127 @@ between adjacent vertices; interior-point methods follow the central path. Both 
 SciPy through HiGHS.
 \end{keypoint}
 
-\section*{Exercises}
-\addcontentsline{toc}{section}{Exercises}
-\begin{enumerate}
-  \item In \cref{ex:lp-graph}, by how much must the profit of product A rise before a different
-        vertex becomes optimal? Check graphically and with \texttt{linprog}.
-  \item Transform \cref{ex:lp-graph} to standard form. How many variables and equations does it
-        have? Which slacks are zero at the optimum?
-  \item Run the simplex implementation of the notebook with Bland's rule and compare the sequence
-        of pivots with \cref{ex:lp-simplex}.
-  \item In \cref{ex:lp-mix}, double the availability of ingredient B. Which product enters the
-        plan, and which ingredient becomes binding?
-  \item Formulate a gasoline blending problem: three components with octane numbers 85, 92 and 100
-        and prices 0.6, 0.7 and 0.9 \euro/l are blended into a product with octane number at
-        least 95. Minimise the cost per litre.
-\end{enumerate}
+\section{Exercises with solutions}\label{sec:lp-exercises}
+
+\begin{exercise}[How robust is the optimal plan?][exr:lp-range]
+In \cref{ex:lp-graph}, by how much must the profit of product A rise before a different vertex
+becomes optimal? Check graphically and with \texttt{linprog}.
+\end{exercise}
+\begin{solution}
+\solstep{Approach} A vertex stays optimal as long as the objective lines lie between the slopes of
+the two active constraints. At $(300,400)$ these are $x_2 = 400$ (slope 0) and the cost
+constraint $20x_1 + 30x_2 = \num{18000}$ (slope $-2/3$). The objective $c_1x_1 + 6x_2$ has slope
+$-c_1/6$.
+\solstep{Calculation} The vertex is optimal for $0\le c_1/6\le 2/3$, i.e.\ $0\le c_1\le4$. For
+$c_1>4$ the next vertex along the cost line, the intersection with the auxiliary-material
+constraint, $(600, 200)$, becomes optimal. \texttt{linprog} confirms it: $c_1 = 3.9$ gives
+$(300,400)$, $c_1 = 4.1$ gives $(600,200)$; above $c_1 = 12$ (slope of the auxiliary constraint
+$-2$) the optimum jumps to $(700, 0)$.
+\solstep{Result} The profit of A can double (from 2 to 4 per metre) before the plan changes.
+\solstep{Interpretation} The optimal plan of an LP is piecewise constant in the cost coefficients:
+it does not move at all over a range, then jumps to the next vertex. A planner can therefore tell
+how far a price may change before the plan must be revised. \Cref{ch:duality} gives these ranges
+directly from the solver output.
+\end{solution}
+
+\begin{exercise}[Standard form][exr:lp-standard]
+Transform \cref{ex:lp-graph} to standard form. How many variables and equations does it have?
+Which slacks are zero at the optimum?
+\end{exercise}
+\begin{solution}
+\solstep{Approach} Shift $x_1' = x_1 - 100\ge0$, add slacks $s_1, s_2, s_3$ to the three resource
+constraints and $s_4$ to $x_2\le400$, and minimise $-2x_1' - 6x_2$ (the constant 200 is dropped).
+\solstep{Calculation}
+\begin{align*}
+  2x_1' + 5x_2 + s_1 &= 2800, & 20x_1' + 30x_2 + s_2 &= \num{16000},\\
+  x_1' + 0.5x_2 + s_3 &= 600, & x_2 + s_4 &= 400, \qquad x_1', x_2, s_i \ge 0.
+\end{align*}
+\solstep{Result} Six variables and four equations, so a vertex has four basic and two non-basic
+variables. At the optimum $x_1' = 200$, $x_2 = 400$, $s_1 = 400$, $s_2 = 0$, $s_3 = 200$, $s_4 = 0$.
+\solstep{Interpretation} The two zero slacks are the two non-basic variables and the two active
+constraints of the graphical solution; the non-zero slacks are unused raw material (400) and
+auxiliary material (200). Standard form turns the geometric statement ``the optimum is a vertex''
+into the algebraic one ``$n - m$ variables are zero''.
+\end{solution}
+
+\begin{exercise}[Pivoting rules][exr:lp-bland]
+Run the simplex implementation of the notebook with Bland's rule (the entering and leaving variables
+are those with the smallest index among the candidates) and compare the sequence of pivots with
+\cref{ex:lp-simplex}.
+\end{exercise}
+\begin{solution}
+\solstep{Approach} Only the choice of the entering variable changes; the ratio test is the same,
+with ties broken by the smallest index.
+\solstep{Calculation} Dantzig's rule: $x_3$ enters ($Z = 150$), $x_5$ ($Z = 210$), $x_1$
+($Z = 230$): three pivots. Bland's rule: $x_1$ enters ($Z = 100$), $x_2$ (125), $x_3$ (175), $x_5$
+(190), then $x_1$ re-enters as $x_2$ leaves ($Z = 230$): five pivots.
+\solstep{Result} Both end at $\vect x^* = (20, 0, 30, 0, 50)$, $Z^* = 230$; Bland's rule needs two
+more pivots.
+\solstep{Interpretation} The steepest reduced cost is a good heuristic for fast progress; Bland's
+rule is slower but guarantees termination on degenerate problems, where Dantzig's rule can cycle.
+Practical solvers combine fast pricing rules (steepest edge) with anti-cycling safeguards.
+\end{solution}
+
+\begin{exercise}[Relieving the bottleneck][exr:lp-mixB]
+In \cref{ex:lp-mix}, double the availability of ingredient B. Which product enters the plan, and
+which ingredient becomes binding? What happens if B is increased further?
+\end{exercise}
+\begin{solution}
+\solstep{Approach} Re-solve the LP for several availabilities of B and record the plan, the binding
+ingredients and the dual value (marginal profit) of B.
+\solstep{Calculation}
+\begin{center}\small
+\begin{tabular}{@{}rrrlr@{}}
+\toprule
+B [kt] & product I [kt] & product IV [kt] & binding & value of B [\euro/t] \\
+\midrule
+1.5 & 1.5 & 0 & B & 350 \\
+3.0 & 3.0 & 0 & B & 350 \\
+7.5 & 7.5 & 0 & B, C & 300 \\
+9.0 & 7.5 & 1.5 & B, C & 300 \\
+12.0 & 2.8 & 9.0 & A, F & 0 \\
+\bottomrule
+\end{tabular}
+\end{center}
+\solstep{Result} With twice as much B (3~kt) no new product enters: product I doubles to 3~kt, the
+profit doubles to 1.05~M\euro, and B remains the only binding ingredient. Product IV enters only
+when ingredient C, needed by product I alone, also becomes binding at 7.5~kt of B.
+\solstep{Interpretation} The plan changes only when the set of binding constraints changes. Each
+tonne of B is worth 350~\euro\ as long as it goes into product I, then 300~\euro\ (product IV's profit
+per tonne of B) once C limits product I, and nothing once A and F limit everything. This staircase
+of marginal values is the subject of \cref{ch:duality}.
+\end{solution}
+
+\begin{exercise}[Gasoline blending][exr:lp-blend]
+Three components with octane numbers 85, 92 and 100 and prices 0.6, 0.7 and 0.9~\euro/l are
+blended into a product with octane number at least 95 (linear blending by volume). Minimise the cost
+per litre.
+\end{exercise}
+\begin{solution}
+\solstep{Approach} Variables: volume fractions $x_1, x_2, x_3\ge0$.
+\begin{equation*}
+  \min\; 0.6x_1 + 0.7x_2 + 0.9x_3 \quad\text{s.t.}\quad x_1+x_2+x_3 = 1,\quad
+  85x_1 + 92x_2 + 100x_3 \ge 95 .
+\end{equation*}
+\solstep{Calculation} With two constraints, a vertex has two non-zero components. Blending 92 and
+100: $x_3 = 3/8$, cost $0.7\cdot5/8 + 0.9\cdot3/8 = 0.775$~\euro/l. Blending 85 and 100: $x_3 =
+2/3$, cost 0.800~\euro/l. \texttt{linprog} returns $\vect x = (0, 0.625, 0.375)$ and a dual value of
+0.025~\euro/l per octane number.
+\solstep{Result} 62.5\,\% of the 92 component and 37.5\,\% of the 100 component, 0.775~\euro/l.
+\solstep{Interpretation} The cheapest component is not used: every litre of it lowers the octane
+number so much that a lot of the expensive 100 component is needed to compensate, which costs more
+than blending 92 with 100. \Cref{fig:lp-blend} shows the minimum cost as a function of the
+specification: piecewise linear and convex, with a kink at 92, where the optimal pair of components
+changes. Its slope, 0.025~\euro/l per octane number at 95, is the price of quality.
+\end{solution}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.55\textwidth]{ch04/blending_cost.pdf}
+  \caption{Minimum blending cost as a function of the required octane number
+  (\cref{exr:lp-blend}).}
+  \label{fig:lp-blend}
+\end{figure}
 
 \section*{Further reading}
 \addcontentsline{toc}{section}{Further reading}
