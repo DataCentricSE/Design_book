@@ -9,7 +9,9 @@ After working through this chapter you will be able to
         cycle matrices;
   \item explain what a superstructure and a decision tree are, and why they are needed for
         optimisation-based synthesis;
-  \item find cycles and a calculation order of a flowsheet with Python.
+  \item partition a flowsheet, choose tear streams and find a calculation order, by hand and
+        with Python;
+  \item estimate the number of alternatives in a superstructure or a decision tree.
 \end{itemize}
 \end{objectives}
 
@@ -22,18 +24,66 @@ Builds the matrices of this chapter and analyses the network of \cref{ch:flowshe
 
 Process synthesis generates alternatives, and alternatives have to be written down before they
 can be calculated or compared. A plant producing ethanol from ethylene and water, with diethyl
-ether as by-product, can be described at increasing levels of detail.
+ether as by-product, can be described at increasing levels of detail
+(\cref{fig:repr-levels}).
 \begin{description}
   \item[Input--output level] One block with the feeds (ethylene, water, impurities) and the
-        products (ethanol, diethyl ether, purge).
+        products (ethanol, diethyl ether, purge). This level is enough for the economic potential
+        $EP_2$ of \cref{ch:intro}.
   \item[Recycle level] Feed preparation, reaction and recovery, with the recycle of unreacted
-        ethylene and water.
-  \item[Flowsheet level] The individual units and streams.
+        ethylene and water. This level fixes the recycle flows and the reactor size.
+  \item[Flowsheet level] The individual units and streams (\cref{fig:intro-ethanol}). This is the
+        level of the simulator.
   \item[Task level] The physical and chemical changes in each unit: pressure, temperature and
-        composition changes, mixing and reaction.
+        composition changes, mixing and reaction. A task can be performed by different units, and
+        one unit can perform several tasks; for example, a reactive distillation column performs
+        reaction and separation together.
 \end{description}
+The levels are not alternatives to each other: each one refines the previous one, and a
+decision made at a coarse level (e.g.\ to recycle the ethylene) constrains every finer level.
 For calculation and optimisation the flowsheet must be represented in a form that a computer
 can manipulate. Graphs and matrices are that form.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\scriptsize}]
+  % (a) input-output
+  \node[font=\small\bfseries] at (-1.6,1.1) {(a)};
+  \node[blk,minimum width=2.2cm,minimum height=1.1cm] (pl) at (1.4,0) {ethanol\\plant};
+  \draw[arr] (-1.4,0.3) node[left,align=right] {ethylene\\(+ methane)} -- (pl.west|-0,0.3);
+  \draw[arr] (-1.4,-0.3) node[left] {water} -- (pl.west|-0,-0.3);
+  \draw[arr] (pl.east|-0,0.35) -- ++(1.2,0) node[right] {purge};
+  \draw[arr] (pl.east|-0,0) -- ++(1.2,0) node[right] {ethanol};
+  \draw[arr] (pl.east|-0,-0.35) -- ++(1.2,0) node[right] {diethyl ether};
+  % (b) recycle level
+  \begin{scope}[yshift=-2.6cm]
+  \node[font=\small\bfseries] at (-1.6,1.1) {(b)};
+  \node[blk,minimum height=0.9cm] (fp) at (0,0) {feed\\preparation};
+  \node[blk,minimum height=0.9cm,right=0.9cm of fp] (rx) {reaction};
+  \node[blk,minimum height=0.9cm,right=0.9cm of rx] (rc) {recovery};
+  \draw[arr] (-1.6,0) node[left,align=right] {feeds} -- (fp);
+  \draw[arr] (fp) -- (rx); \draw[arr] (rx) -- (rc);
+  \draw[arr] (rc.east) -- ++(0.9,0) node[right,align=left] {products\\purge};
+  \draw[arr] (rc.north) -- ++(0,0.5) -| node[pos=0.25,above] {ethylene recycle (gas)} (rx.north);
+  \draw[arr] (rc.south) -- ++(0,-0.5) -| node[pos=0.25,below] {water recycle (liquid)} (fp.south);
+  \end{scope}
+  % (c) task level
+  \begin{scope}[yshift=-5.0cm]
+  \node[font=\small\bfseries] at (-1.6,0.6) {(c)};
+  \foreach \t/\x [count=\i] in {mix/0,{raise\\$p$}/1.35,{raise\\$T$}/2.7,react/4.05,{lower\\$T$}/5.4,{split\\phases}/6.75}
+    \node[draw,rounded corners=1pt,fill=orange!8,align=center,minimum width=1.0cm,minimum height=0.75cm] (t\i) at (\x,0) {\t};
+  \foreach \i [evaluate=\i as \j using int(\i+1)] in {1,...,5} \draw[arr] (t\i) -- (t\j);
+  \draw[decorate,decoration={brace,amplitude=4pt,mirror}] (-0.5,-0.55) -- (3.15,-0.55)
+     node[midway,below=4pt,align=center] {feed preparation:\\mixer, compressor, furnace};
+  \draw[decorate,decoration={brace,amplitude=4pt,mirror}] (3.55,-0.55) -- (7.25,-0.55)
+     node[midway,below=4pt,align=center] {reaction and recovery:\\reactor, cooler, flash drum};
+  \end{scope}
+\end{tikzpicture}
+\caption{Levels of representation of the ethanol process: (a) input--output level, (b) recycle
+level, (c) task level of the reaction section. The flowsheet level is shown in
+\cref{fig:intro-ethanol}.}
+\label{fig:repr-levels}
+\end{figure}
 
 \section{Graphs and matrices}\label{sec:repr-graphs}
 
@@ -45,8 +95,42 @@ for an inlet and negative for an outlet, gives the \emph{signal flow graph} $(U,
 \begin{example}[Mixer--reactor--separator with recycle][ex:repr-mrs]
 A mixer M combines the feeds $s_1$ and $s_2$ with the recycle $s_5$ and sends $s_3$ to the
 reactor R. The reactor outlet $s_4$ is separated in Se into the recycle $s_5$ and the product
-$s_6$.
+$s_6$. \Cref{fig:repr-mrs} shows the flowsheet and its graph.
 \end{example}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\scriptsize}]
+  \node[font=\small\bfseries] at (-1.4,1.3) {(a)};
+  \node[blk,minimum width=0.9cm,minimum height=0.8cm] (m) at (0,0) {M};
+  \node[blk,minimum width=0.9cm,minimum height=0.8cm] (r) at (1.9,0) {R};
+  \node[blk,minimum width=0.9cm,minimum height=0.8cm] (se) at (3.8,0) {Se};
+  \draw[arr] (-1.2,0.2) -- node[above] {$s_1$} (m.west|-0,0.2);
+  \draw[arr] (-1.2,-0.2) -- node[below] {$s_2$} (m.west|-0,-0.2);
+  \draw[arr] (m) -- node[above] {$s_3$} (r);
+  \draw[arr] (r) -- node[above] {$s_4$} (se);
+  \draw[arr] (se.east) -- node[above] {$s_6$} ++(1.0,0);
+  \draw[arr] (se.north) -- ++(0,0.55) -| node[pos=0.25,above] {$s_5$ (recycle)} (m.north);
+  \begin{scope}[xshift=7.0cm]
+  \node[font=\small\bfseries] at (-1.0,1.3) {(b)};
+  \tikzset{nd/.style={circle,draw,fill=blue!8,minimum size=0.75cm,inner sep=0}}
+  \node[nd] (M) at (0,0) {M};
+  \node[nd] (R) at (1.6,0.9) {R};
+  \node[nd] (S) at (3.2,0) {Se};
+  \node[circle,draw,dashed,minimum size=0.75cm,inner sep=0] (E) at (1.6,-1.3) {env};
+  \draw[arr] (M) -- node[above left] {$s_3$} (R);
+  \draw[arr] (R) -- node[above right] {$s_4$} (S);
+  \draw[arr] (S) -- node[above] {$s_5$} (M);
+  \draw[arr,gray] (E) to[bend left=20] node[left] {$s_1$} (M);
+  \draw[arr,gray] (E) to[bend left=55] node[below left] {$s_2$} (M);
+  \draw[arr,gray] (S) to[bend left=30] node[right] {$s_6$} (E);
+  \end{scope}
+\end{tikzpicture}
+\caption{The mixer--reactor--separator process of \cref{ex:repr-mrs}: (a) flowsheet, (b) structural
+graph. The dashed node is the environment, the source of the feeds and the sink of the
+products; the black edges form the only cycle.}
+\label{fig:repr-mrs}
+\end{figure}
 
 \paragraph{Incidence matrix.} $\mat A\in\{-1,0,1\}^{n\times m}$ with $A_{ij} = +1$ if stream $j$
 enters unit $i$, $-1$ if it leaves, and $0$ otherwise. For \cref{ex:repr-mrs}
@@ -106,8 +190,19 @@ steps:
   \item choosing the minimum number of tear streams that open every cycle;
   \item determining the calculation order.
 \end{enumerate}
-For the network of \cref{fig:repr-network} the only cycle is U1--U2--U4--U3. Tearing S04 gives
-the order U1 $\rightarrow$ U2 $\rightarrow$ U4 $\rightarrow$ U3 $\rightarrow$ U5.
+For the network of \cref{fig:repr-network} the only cycle is U1--U2--U4--U3. Partitioning gives
+two blocks, \{U1, U2, U3, U4\} and \{U5\}; any one of S04, S05, S06 or S07 opens the cycle.
+Tearing S04 gives the order U1 $\rightarrow$ U2 $\rightarrow$ U4 $\rightarrow$ U3
+$\rightarrow$ U5. In a larger flowsheet partitioning matters more: the blocks are solved one
+after the other, each to convergence, so the iteration never involves more units than one block
+(\cref{fig:repr-partition}, \cref{exr:repr-partition}).
+
+The choice of tear streams is not unique. A minimum number of tears gives the fewest iteration
+variables; tearing a stream that belongs to several cycles opens all of them at once. In practice
+engineers often tear the recycle streams instead, because good initial guesses are available for
+them (a recycle is often small and its composition is known). The number of tear variables is the
+number of stream variables (component flows, temperature, pressure) times the number of torn
+streams. \Cref{ch:flowsheet} shows how the torn streams are converged.
 
 Many cycle-search algorithms exist. Floyd's ``tortoise and hare'' and Brent's algorithm detect
 cycles in sequences by moving two pointers at different speeds. Graph algorithms such as
@@ -115,25 +210,169 @@ Johnson's enumerate all elementary cycles. Tearing algorithms used in equation-b
 are compared by Waurich and co-workers in the OpenModelica literature. The lecture also presents
 a ``domino'' algorithm: the connections encoded in the incidence matrix are chained like domino
 tiles to map the paths, repetitions reveal cycles, and the cycles are then checked for
-independence.
+independence. The algebraic alternative is the adjacency matrix: the diagonal of $\mat N^k$ is
+non-zero exactly for the units that lie on a closed path of length $k$ (\cref{exr:repr-powers}).
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.72\textwidth]{ch02/partition.pdf}
+  \caption{Partitioning of the flowsheet of \cref{exr:repr-partition}. The colours mark the
+  strongly connected components: \{A, B, C\} and \{D, E, F\} are recycle blocks, G and H are
+  single units. The blocks are calculated in the order shown by the arrows between them.}
+  \label{fig:repr-partition}
+\end{figure}
 
 \section{Superstructures and decision trees}\label{sec:repr-superstructure}
 
 To find the best flowsheet by optimisation, all alternatives must be present in one model. A
 \emph{superstructure} is a flowsheet that contains every candidate unit and every candidate
-connection. Each alternative flowsheet is obtained by switching some units and streams off.
-Examples include the superstructure of a heat exchanger network, in which every hot stream can
-exchange heat with every cold stream in several stages, the superstructure of benzene production
-from toluene, and the distillation sequences for a three-component mixture (\cref{ch:sim}). In
+connection. Each alternative flowsheet is obtained by switching some units and streams off. In
 the optimisation model each candidate unit gets a binary existence variable, and logical
-constraints keep the selected units consistent (\companion{Integer and Mixed-Integer Programming}). The generalised framework of
-\citet{ryu2020} shows how far this idea can be taken.
+constraints keep the selected units consistent (\companion{Integer and Mixed-Integer
+Programming}). The generalised framework of \citet{ryu2020} shows how far this idea can be taken.
 
-A \emph{decision tree} represents the same alternatives sequentially. For example, the effluent
-of a reactor may be cooled and split into phases, the vapour sent to a compressor and recycled or
-purged, and the liquid sent to distillation, extraction or crystallisation. Each branch is a
-decision, and each leaf a complete flowsheet. Decision trees match the hierarchical procedure of
+\paragraph{Distillation sequences.} A three-component mixture ABC (in order of volatility) can be
+separated by two simple columns in two ways: the \emph{direct} sequence removes A first (A/BC,
+then B/C), the \emph{indirect} sequence removes C first (AB/C, then A/B). The superstructure of
+\cref{fig:repr-sts} contains both: a splitter divides the feed between the first columns, and the
+optimiser decides which branch carries flow. For $n$ components the number of simple sequences
+grows as
+\begin{equation}\label{eq:repr-seq}
+  S_n = \frac{[2(n-1)]!}{n!\,(n-1)!},
+\end{equation}
+which gives 1, 2, 5, 14, 42, 132 sequences for $n=2,\dots,7$, built from only
+$T_n = n(n-1)(n+1)/6$ distinct columns (\cref{fig:repr-seqcount}). The superstructure contains
+every distinct column once, so its size grows only cubically while the number of flowsheets
+inside it grows exponentially. \Cref{ch:sim} compares the direct and indirect sequences for the
+benzene--toluene--xylene mixture.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\scriptsize}]
+  \tikzset{col/.style={draw,fill=blue!5,rounded corners=6pt,minimum width=0.9cm,minimum height=1.4cm,align=center}}
+  \node[circle,draw,fill=gray!15,inner sep=1.5pt] (sp) at (0.5,0) {};
+  \draw[arr] (-0.8,0) node[left] {ABC} -- (sp);
+  \node[col] (c1) at (2,1.5) {A/BC};  \node[col] (c3) at (4.5,1.5) {B/C};
+  \node[col] (c2) at (2,-1.5) {AB/C}; \node[col] (c4) at (4.5,-1.5) {A/B};
+  \draw[arr] (sp) |- (c1.west);
+  \draw[arr] (sp) |- (c2.west);
+  % direct sequence
+  \draw[arr] (c1.north) |- (6.3,2.7) node[right] {A};
+  \draw[arr] (c1.south) -- (2,0.45) -- node[above,pos=0.6] {BC} (3.5,0.45) |- (c3.west);
+  \draw[arr] (c3.north) |- (6.3,2.35) node[right] {B};
+  \draw[arr] (c3.south) |- (6.3,0.65) node[right] {C};
+  % indirect sequence
+  \draw[arr] (c2.south) |- (6.3,-2.7) node[right] {C};
+  \draw[arr] (c2.north) -- (2,-0.45) -- node[below,pos=0.6] {AB} (3.5,-0.45) |- (c4.west);
+  \draw[arr] (c4.north) |- (6.3,-0.65) node[right] {A};
+  \draw[arr] (c4.south) |- (6.3,-2.35) node[right] {B};
+  \draw[dashed,gray] (1.2,0.2) rectangle (5.6,3.0);
+  \draw[dashed,gray] (1.2,-0.2) rectangle (5.6,-3.0);
+  \node[gray,anchor=east] at (1.1,2.6) {direct sequence};
+  \node[gray,anchor=east] at (1.1,-2.6) {indirect sequence};
+\end{tikzpicture}
+\caption{Superstructure of the simple distillation sequences of a three-component mixture. The
+splitter decides which sequence is used; in the optimum only one branch carries flow, unless a
+split feed is cheaper. Equal products of the two branches are mixed (not drawn).}
+\label{fig:repr-sts}
+\end{figure}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.55\textwidth]{ch02/sequence_count.pdf}
+  \caption{Number of simple distillation sequences $S_n$ and of distinct columns $T_n$ in their
+  superstructure as a function of the number of components.}
+  \label{fig:repr-seqcount}
+\end{figure}
+
+\paragraph{Heat exchanger networks.} In the stage-wise superstructure of a heat exchanger network
+every hot stream can exchange heat with every cold stream in every stage
+(\cref{fig:repr-hen}). In each stage a hot stream is split into as many branches as there are
+cold streams, and vice versa; each branch pair holds a candidate exchanger. Utility coolers and
+heaters sit at the ends. With $N_H$ hot streams, $N_C$ cold streams and $K$ stages there are
+$N_H N_C K$ candidate process exchangers.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\scriptsize},scale=0.95,transform shape]
+  \tikzset{hx/.style={circle,draw,fill=white,inner sep=0,minimum size=0.42cm,font=\tiny}}
+  \foreach \k/\xs in {1/0,2/4.2} {
+    \draw[dashed,gray] (\xs+0.1,-1.0) rectangle (\xs+4.0,4.5);
+    \node[gray] at (\xs+2.05,4.75) {stage \k};
+    % hot branches
+    \foreach \yb/\ym/\xo/\lab in {4.05/3.8/0.9/11,3.55/3.8/1.7/12,2.85/2.6/2.5/21,2.35/2.6/3.3/22} {
+      \draw[red!70!black,thick] (\xs+0.1,\ym) -- (\xs+0.4,\yb) -- (\xs+3.7,\yb) -- (\xs+4.0,\ym);
+      \node[hx,draw=red!70!black] (h\k\lab) at (\xs+\xo,\yb) {\lab};
+    }
+    % cold branches
+    \foreach \yb/\ym/\xo/\lab in {1.25/1.0/0.9/11,0.75/1.0/2.5/21,0.05/-0.2/1.7/12,-0.45/-0.2/3.3/22} {
+      \draw[blue!70!black,thick] (\xs+0.1,\ym) -- (\xs+0.4,\yb) -- (\xs+3.7,\yb) -- (\xs+4.0,\ym);
+      \node[hx,draw=blue!70!black] (c\k\lab) at (\xs+\xo,\yb) {\lab};
+    }
+    \foreach \lab in {11,12,21,22} \draw[densely dotted] (h\k\lab) -- (c\k\lab);
+  }
+  % main lines and utilities
+  \foreach \y in {3.8,2.6} \draw[red!70!black,thick] (4.0,\y) -- (4.3,\y);
+  \foreach \y in {1.0,-0.2} \draw[blue!70!black,thick] (4.0,\y) -- (4.3,\y);
+  \draw[arr,red!70!black] (-1.0,3.8) node[left] {H1} -- (0.1,3.8);
+  \draw[arr,red!70!black] (-1.0,2.6) node[left] {H2} -- (0.1,2.6);
+  \draw[arr,blue!70!black] (9.4,1.0) -- (8.2,1.0);
+  \draw[arr,blue!70!black] (9.4,-0.2) -- (8.2,-0.2);
+  \node[right] at (9.4,1.0) {C1}; \node[right] at (9.4,-0.2) {C2};
+  \foreach \y in {3.8,2.6} {
+    \draw[red!70!black,thick] (8.2,\y) -- (8.6,\y);
+    \node[hx,fill=cyan!20] at (8.9,\y) {CU};
+    \draw[arr,red!70!black] (9.12,\y) -- (9.6,\y);
+  }
+  \foreach \y in {1.0,-0.2} {
+    \draw[blue!70!black,thick] (0.1,\y) -- (-0.3,\y);
+    \node[hx,fill=orange!25] at (-0.55,\y) {HU};
+    \draw[arr,blue!70!black] (-0.77,\y) -- (-1.3,\y);
+  }
+\end{tikzpicture}
+\caption{Stage-wise superstructure of a heat exchanger network with two hot streams (H1, H2, left
+to right) and two cold streams (C1, C2, right to left) in two stages. Each circle pair $ij$ joined
+by a dotted line is one candidate exchanger between H$i$ and C$j$; CU and HU are the utility
+cooler and heater. The superstructure contains $2\cdot2\cdot2 = 8$ candidate process exchangers.}
+\label{fig:repr-hen}
+\end{figure}
+
+\paragraph{Decision trees.} A \emph{decision tree} represents the same alternatives sequentially.
+For example, the effluent of a reactor may be cooled and split into phases, the vapour recycled
+with a purge, recycled through a membrane, or burnt, and the liquid sent to distillation,
+extraction or crystallisation (\cref{fig:repr-tree}). Each branch is a decision, and each leaf a
+complete flowsheet. A branch that violates a constraint or a heuristic can be cut together with
+all leaves under it, which is the main advantage of the tree: whole families of flowsheets are
+eliminated without being calculated. Decision trees match the hierarchical procedure of
 \cref{ch:intro}. Superstructures match mathematical programming.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\scriptsize,align=center},
+    level 1/.style={sibling distance=7cm,level distance=1.25cm},
+    level 2/.style={sibling distance=3cm,level distance=1.35cm},
+    level 3/.style={sibling distance=1.55cm,level distance=1.35cm},
+    dn/.style={draw,rounded corners=2pt,fill=blue!5,inner sep=3pt},
+    lf/.style={draw,rounded corners=2pt,fill=ForestGreen!10,inner sep=2pt},
+    edge from parent/.style={draw,-{Stealth[length=1.6mm]}}]
+  \node[dn] {reactor effluent}
+    child {node[dn] {cool + phase split}
+      child {node[dn] {vapour:\\recycle + purge}
+        child {node[lf] {liquid:\\distillation}}
+        child {node[lf] {liquid:\\extraction}}
+        child {node[lf] {liquid:\\crystallis.}}}
+      child {node[dn] {vapour:\\membrane}
+        child {node[lf,dashed] {3 liquid\\options}}}
+      child {node[dn] {vapour:\\burn}
+        child {node[lf,dashed] {3 liquid\\options}}}}
+    child {node[dn] {no phase split}
+      child {node[lf] {all to\\distillation}}};
+\end{tikzpicture}
+\caption{Part of a decision tree for processing a reactor effluent. Blue nodes are decisions,
+green nodes complete flowsheets (leaves); the dashed boxes stand for the same three liquid
+options. The full tree has $3\cdot3+1 = 10$ leaves.}
+\label{fig:repr-tree}
+\end{figure}
 
 \begin{keypoint}
 A flowsheet is a directed graph. Its incidence matrix holds the mass balances, its adjacency
@@ -141,15 +380,203 @@ matrix the connectivity, and its cycle matrix the recycles. A superstructure emb
 alternatives in one graph, which turns synthesis into an optimisation problem.
 \end{keypoint}
 
-\section*{Exercises}
-\addcontentsline{toc}{section}{Exercises}
-\begin{enumerate}
-  \item Add a purge splitter P on the recycle of \cref{ex:repr-mrs} and write the new incidence,
-        adjacency and cycle matrices.
-  \item Show that $\mat N^3$ has a non-zero diagonal for \cref{ex:repr-mrs} and interpret it.
-  \item Draw the superstructure of all simple distillation sequences for a four-component
-        mixture. How many sequences does it contain?
-\end{enumerate}
+\section{Exercises with solutions}\label{sec:repr-exercises}
+
+The numerical results below are computed in the second part of the companion notebook.
+
+\begin{exercise}[Purge splitter on the recycle][exr:repr-purge]
+Inert impurities enter with the feed of \cref{ex:repr-mrs} and would accumulate in the recycle.
+Add a purge splitter P on the recycle: Se sends $s_5$ to P, P returns $s_7$ to M and removes the
+purge $s_8$. (a) Write the new incidence, adjacency and cycle matrices. (b) The feeds are
+$F_1 = 100$ and $F_2 = 50$~kg/h, the separator sends 80\,\% of $s_4$ to $s_5$, and the purge takes
+10\,\% of $s_5$. Compute all stream flows from $\mat A\vect F = \vect 0$.
+\end{exercise}
+\begin{solution}
+\solstep{Approach} Units M, R, Se, P; streams $s_1,\dots,s_8$. Write a $+1$ where a stream enters a
+unit and a $-1$ where it leaves; the adjacency matrix has a 1 for each internal stream; the cycle
+is the closed path through the units. For (b) the four mass balances $\mat A\vect F=\vect 0$ are
+completed by four specifications.
+\solstep{Calculation}
+\begin{equation*}
+\mat A = \bordermatrix{ & s_1 & s_2 & s_3 & s_4 & s_5 & s_6 & s_7 & s_8 \cr
+  \mathrm{M}  & 1 & 1 & -1 & 0 & 0 & 0 & 1 & 0 \cr
+  \mathrm{R}  & 0 & 0 & 1 & -1 & 0 & 0 & 0 & 0 \cr
+  \mathrm{Se} & 0 & 0 & 0 & 1 & -1 & -1 & 0 & 0 \cr
+  \mathrm{P}  & 0 & 0 & 0 & 0 & 1 & 0 & -1 & -1 },
+\quad
+\mat N = \bordermatrix{ & \mathrm M & \mathrm R & \mathrm{Se} & \mathrm P \cr
+  \mathrm M & 0 & 1 & 0 & 0 \cr \mathrm R & 0 & 0 & 1 & 0 \cr
+  \mathrm{Se} & 0 & 0 & 0 & 1 \cr \mathrm P & 1 & 0 & 0 & 0 },
+\end{equation*}
+and $\vect c_1 = (0,0,1,1,1,0,1,0)$. For (b), around the loop
+$F_7 = 0.9\cdot0.8\,F_3 = 0.72\,F_3$ and $F_3 = F_1 + F_2 + F_7$, so
+$F_3 = 150/0.28 = 535.7$~kg/h. Then $F_4 = 535.7$, $F_5 = 428.6$, $F_6 = 107.1$, $F_7 = 385.7$ and
+$F_8 = 42.9$~kg/h.
+\solstep{Result} The cycle now has four streams ($s_3, s_4, s_5, s_7$); $s_5$ of the old cycle has
+been split into $s_5$ and $s_7$. The outlets $F_6 + F_8 = 150$~kg/h equal the feeds.
+\solstep{Interpretation} The column sums of $\mat A$ classify the streams: 0 for internal streams,
+$+1$ for feeds, $-1$ for products; this is a quick check of a hand-written matrix. The recycle is
+2.57 times the fresh feed, and the reactor sees 3.6 times the fresh feed: recycles enlarge every
+unit on the loop, which is why the recycle level of \cref{fig:repr-levels} is decided early. The
+purge fraction fixes the inert level in the loop and the loss of valuable material with the purge,
+a classic trade-off optimised at level 3 of Douglas' hierarchy.
+\end{solution}
+
+\begin{exercise}[Powers of the adjacency matrix][exr:repr-powers]
+Compute $\mat N^k$, $k = 1,\dots,6$, for \cref{ex:repr-mrs} and interpret the diagonal. What
+changes with the purge splitter of \cref{exr:repr-purge}?
+\end{exercise}
+\begin{solution}
+\solstep{Approach} $(\mat N^k)_{ij}$ counts the paths of length $k$ from unit $i$ to unit $j$, so a
+non-zero diagonal element means that a unit can be reached from itself in $k$ steps.
+\solstep{Calculation} $\mat N$ is a cyclic permutation matrix, so $\mat N^2$ is the permutation
+M$\to$Se, R$\to$M, Se$\to$R, and $\mat N^3 = \mat I$. The diagonal is zero for $k=1,2,4,5$ and
+$(1,1,1)$ for $k=3$ and $k=6$; the trace is 3 for $k=3$ and 6.
+\solstep{Result} Every unit lies on a cycle of length 3; the repetition at $k=6$ is the same cycle
+traversed twice, not a new cycle. With the purge splitter $\mat N^4 = \mat I$: the cycle has length 4.
+\solstep{Interpretation} The powers of $\mat N$ detect cycles by pure matrix algebra: the smallest
+$k$ with a non-zero diagonal element gives the shortest cycle through that unit, and
+$\operatorname{tr}(\mat N^k)/k$ counts the cycles of length $k$ (here $3/3 = 1$). Units whose
+diagonal stays zero for all $k \le n$ are not on any cycle and can be calculated without
+iteration. For large flowsheets graph algorithms are faster, but the idea is the same.
+\end{solution}
+
+\begin{exercise}[Four-component distillation sequences][exr:repr-sequences]
+List all simple sequences of sharp distillation columns for a mixture ABCD (in order of
+volatility), and the distinct columns of their superstructure. Check the count with
+\cref{eq:repr-seq}.
+\end{exercise}
+\begin{solution}
+\solstep{Approach} The first column splits ABCD at one of three places; each product with more than
+one component is split recursively.
+\solstep{Calculation} First split A/BCD: BCD can be split as B/CD then C/D, or BC/D then B/C
+(2 sequences). First split AB/CD: A/B and C/D (1 sequence). First split ABC/D: 2 sequences, as for
+A/BCD. The five sequences are
+\begin{center}\small
+\begin{tabular}{@{}cl@{}}
+\toprule
+1 & A/BCD, B/CD, C/D \quad (direct)\\
+2 & A/BCD, BC/D, B/C\\
+3 & AB/CD, A/B, C/D\\
+4 & ABC/D, A/BC, B/C\\
+5 & ABC/D, AB/C, A/B \quad (indirect)\\
+\bottomrule
+\end{tabular}
+\end{center}
+They use ten distinct columns: A/BCD, AB/CD, ABC/D, A/BC, AB/C, B/CD, BC/D, A/B, B/C, C/D.
+\solstep{Result} $S_4 = 6!/(4!\,3!) = 5$ sequences and $T_4 = 4\cdot3\cdot5/6 = 10$ columns, as found
+by enumeration.
+\solstep{Interpretation} The superstructure has ten column candidates but only three are built in
+any flowsheet. Each column appears in more than one sequence (A/B in sequences 3 and 5), so its
+cost needs to be calculated only once: this is why a superstructure of tasks is far cheaper to
+evaluate than a list of flowsheets. With seven components there are already 132 sequences
+(\cref{fig:repr-seqcount}), and heuristics or optimisation become necessary.
+\end{solution}
+
+\begin{exercise}[Structure analysis of a hydrodealkylation-type flowsheet][exr:repr-hda]
+In the flowsheet of \cref{fig:repr-hda}, toluene and hydrogen are mixed (M) with the gas and
+toluene recycles, heated in a furnace (H) and reacted (R). The effluent is cooled and flashed (F).
+The vapour is purged (P) and compressed (C) back to the mixer; the liquid goes to a stabiliser (S),
+a benzene column (B) and a toluene column (T), whose distillate is recycled. Find (a) the cycles
+and whether they are independent, (b) the partition, (c) the minimum tear sets and (d) a
+calculation order.
+\end{exercise}
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\scriptsize}]
+  \tikzset{u/.style={blk,minimum width=0.8cm,minimum height=0.65cm}}
+  \node[u] (M) at (0,0) {M}; \node[u] (H) at (1.6,0) {H}; \node[u] (R) at (3.2,0) {R};
+  \node[u] (F) at (4.8,0) {F}; \node[u] (P) at (4.8,1.5) {P}; \node[u] (C) at (1.6,1.5) {C};
+  \node[u] (S) at (4.8,-1.5) {S}; \node[u] (B) at (6.6,-1.5) {B}; \node[u] (T) at (8.4,-1.5) {T};
+  \draw[arr] (-1.2,0.2) node[left] {H$_2$} -- node[above] {$s_1$} (M.west|-0,0.2);
+  \draw[arr] (-1.2,-0.2) node[left] {toluene} -- node[below] {$s_2$} (M.west|-0,-0.2);
+  \draw[arr] (M) -- node[above] {$s_3$} (H);
+  \draw[arr] (H) -- node[above] {$s_4$} (R);
+  \draw[arr] (R) -- node[above] {$s_5$} (F);
+  \draw[arr] (F) -- node[right] {$s_6$} (P);
+  \draw[arr] (P.east) -- node[above] {$s_7$} ++(1.0,0) node[right] {purge};
+  \draw[arr] (P) -- node[above] {$s_8$} (C);
+  \draw[arr] (C.west) -| node[pos=0.3,above] {$s_9$} (M.north);
+  \draw[arr] (F) -- node[right] {$s_{10}$} (S);
+  \draw[arr] (S.west) -- node[above] {$s_{11}$} ++(-1.0,0) node[left] {fuel gas};
+  \draw[arr] (S) -- node[above] {$s_{12}$} (B);
+  \draw[arr] (B.north) -- node[right] {$s_{13}$} ++(0,0.7) node[above] {benzene};
+  \draw[arr] (B) -- node[above] {$s_{14}$} (T);
+  \draw[arr] (T.east) -- ++(0.7,0) node[right] {diphenyl} node[pos=0.5,above] {$s_{16}$};
+  \draw[arr] (T.south) -- ++(0,-0.5) -| node[pos=0.25,below] {$s_{15}$ toluene recycle} (M.south);
+\end{tikzpicture}
+\caption{Block flowsheet of the hydrodealkylation-type process of \cref{exr:repr-hda}.}
+\label{fig:repr-hda}
+\end{figure}
+\begin{solution}
+\solstep{Approach} Build the graph from the stream list (environment omitted), enumerate the
+elementary cycles, compute the strongly connected components, then search the smallest set of
+streams whose removal leaves an acyclic graph, and sort it topologically.
+\solstep{Calculation} Two cycles exist:
+$c_1$: M--H--R--F--P--C--M (streams $s_3,s_4,s_5,s_6,s_8,s_9$, the gas recycle) and
+$c_2$: M--H--R--F--S--B--T--M (streams $s_3,s_4,s_5,s_{10},s_{12},s_{14},s_{15}$, the liquid
+recycle). Both are independent: $c_1$ owns $s_6, s_8, s_9$ and $c_2$ owns
+$s_{10},s_{12},s_{14},s_{15}$. All nine units form one strongly connected component. The minimum
+tear sets have a single stream: $\{s_3\}$, $\{s_4\}$ or $\{s_5\}$, the streams shared by both cycles.
+\solstep{Result} Tearing $s_3$ gives the order H, R, F, P, S, C, B, T, M: guess $s_3$, calculate the
+eight units, calculate M, and compare the new $s_3$ with the guess. Tearing the two recycles
+$s_9$ and $s_{15}$ instead gives M, H, R, F, P, S, C, B, T.
+\solstep{Interpretation} One tear is enough because the two loops share the reactor section. It
+gives the fewest iteration variables, but $s_3$ is a large, hot reactor feed with eight or more
+variables that is hard to guess. Tearing the recycles needs two tear streams, yet their flows and
+compositions are easy to estimate (mostly hydrogen and methane; mostly toluene), and a
+simulator converges them more reliably. This is why commercial simulators let the user override
+the minimum tear set. Partitioning brings nothing here: the whole plant is a single block, which
+is typical of integrated processes with several recycles.
+\end{solution}
+
+\begin{exercise}[Partitioning before tearing][exr:repr-partition]
+A flowsheet has the units A--H and the streams $a_1$ (feed to A), $a_2$ A$\to$B, $a_3$ B$\to$C,
+$a_4$ C$\to$A, $a_5$ C$\to$D, $a_6$ D$\to$E, $a_7$ E$\to$F, $a_8$ F$\to$D, $a_9$ E$\to$D, $a_{10}$
+F$\to$G, $a_{11}$ G$\to$H, $a_{12}$ (product of H) and $a_{13}$ B$\to$G. Partition the flowsheet,
+choose minimum tear streams and give the calculation order.
+\end{exercise}
+\begin{solution}
+\solstep{Approach} Cycles first, then strongly connected components (\cref{fig:repr-partition}),
+then tearing inside each block separately.
+\solstep{Calculation} The cycles are A--B--C, D--E--F and D--E. The strongly connected components
+in topological order are \{A, B, C\}, \{D, E, F\}, \{G\}, \{H\}. Block 1 has one cycle; any of
+$a_2, a_3, a_4$ opens it. Block 2 has two cycles that share $a_6$ (D$\to$E), so tearing $a_6$
+opens both.
+\solstep{Result} With $a_4$ and $a_6$ torn: iterate A, B, C until $a_4$ converges; then iterate
+E, F, D until $a_6$ converges; then calculate G and H once. Two tear streams are the minimum.
+\solstep{Interpretation} Without partitioning a solver would iterate all eight units together.
+With it, each iteration loop contains only three units, and G and H are calculated only once with
+converged inlets. The stream $a_{13}$ from block 1 to G creates no cycle, so it does not merge
+the blocks: partitioning respects the direction of the flow. In block 2, choosing a stream common
+to both cycles halves the number of tear streams, the same idea as in \cref{exr:repr-hda}.
+\end{solution}
+
+\begin{exercise}[How large is a superstructure?][exr:repr-count]
+(a) How many network structures does the superstructure of \cref{fig:repr-hen} contain, without
+and with the four utility exchangers? How does the number grow for 3, 5 and 10 hot and cold
+streams with as many stages? (b) How many complete flowsheets does the decision tree of
+\cref{fig:repr-tree} represent?
+\end{exercise}
+\begin{solution}
+\solstep{Approach} Each candidate exchanger is a binary existence decision, so $k$ candidates give
+at most $2^k$ structures. In a decision tree the leaves are counted by multiplying the options
+along each branch.
+\solstep{Calculation} (a) $2\cdot2\cdot2 = 8$ process exchangers give $2^8 = 256$ structures; with
+two coolers and two heaters, $2^{12} = 4096$. With $N_H = N_C = K = 3$, $k = 27 + 6 = 33$ and
+$2^{33} \approx 8.6\times10^9$; with 5 streams $k = 135$, $2^{135}\approx 4\times10^{40}$; with 10
+streams $k = 1020$, $2^{1020}\approx10^{307}$. (b) After the phase split, 3 vapour options times 3
+liquid options give 9 leaves; the branch without phase split adds 1: 10 flowsheets.
+\solstep{Result} 256 (4096 with utilities) structures for the small network; the count explodes
+with the problem size. The decision tree holds 10 flowsheets.
+\solstep{Interpretation} Not all $2^k$ combinations are feasible (a hot stream cannot be cooled
+below the cold-stream inlet temperature), but even a small fraction of $10^{40}$ is beyond
+enumeration. Superstructures are therefore solved as mixed-integer programs whose branch and
+bound eliminates most combinations without evaluating them (\companion{Integer and Mixed-Integer
+Programming}). The decision tree is small because each level is decided separately; cutting the
+``burn'' branch by a heuristic (the vapour contains valuable hydrogen) removes three leaves at
+once.
+\end{solution}
 
 \section*{Further reading}
 \addcontentsline{toc}{section}{Further reading}
