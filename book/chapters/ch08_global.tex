@@ -1,24 +1,277 @@
 \chapter{Global and Derivative-Free Optimisation}\label{ch:global}
 
-\chapterstatus{Outline only. The text will be written from the source material below.}
-\source{Tervezés\_04\_NLP.pptx (slides 56--70); sbr\_opt (psoRun.py); OPTI/NOMAD}
+\begin{objectives}
+After working through this chapter you will be able to
+\begin{itemize}
+  \item explain why local methods fail on multimodal problems and use multistart;
+  \item describe and implement a genetic algorithm and particle swarm optimisation;
+  \item compare stochastic optimisers fairly, over repeated runs and with equal budgets;
+  \item apply pattern search and mesh adaptive direct search to black-box problems with
+        constraints;
+  \item compute a Pareto front with the weighted-sum and $\varepsilon$-constraint methods;
+  \item optimise a dynamic feeding policy of a fed-batch reactor.
+\end{itemize}
+\end{objectives}
 
 \begin{notebook}{notebooks/ch08\_global.ipynb}
-Planned.
+Multistart on the Rastrigin function, a benchmark of GA, PSO and differential evolution, pattern
+search on the constrained CSTR, a Pareto front, and the feeding policy of a fed-batch reactor. The
+GA, PSO and pattern-search implementations are in \texttt{src/designopt/metaheuristics.py}.
 \end{notebook}
 
-\section{Multistart}
+\section{When local methods are not enough}\label{sec:glob-why}
 
-\section{Genetic algorithms}
+The methods of \cref{ch:nlp} need a smooth objective and find the local optimum nearest to the
+starting point. In design these assumptions often fail:
+\begin{itemize}
+  \item the problem is \emph{multimodal}: non-convex models, such as reactor networks or heat
+        exchanger networks, have many local optima;
+  \item the objective is a \emph{black box}: it is computed by a process simulator, a CFD code or
+        an experiment, without derivatives, sometimes with noise, and sometimes it fails to
+        converge;
+  \item the problem has \emph{several objectives}, such as cost and environmental impact, that
+        cannot be merged into one without a value judgement.
+\end{itemize}
+Deterministic global optimisation (spatial branch and bound with convex relaxations, as in
+BARON or Couenne) can prove global optimality for algebraic models of moderate size. This chapter
+covers the more widely used heuristic and derivative-free approaches, which give no proof but
+work with any model that can be evaluated.
 
-\section{Particle swarm optimisation}
+\section{Multistart}\label{sec:glob-multistart}
 
-\section{Mesh adaptive direct search (NOMAD)}
+The simplest global strategy runs a local optimiser from many starting points and keeps the best
+result. Each start finds the local minimum whose \emph{region of attraction} contains it. The
+method works well when there are few local minima with large regions of attraction, as in the CSTR
+of \cref{sec:nlp-cstr}, where all eight starts found the same optimum.
 
-\section{Multi-objective optimisation and Pareto fronts}
+\begin{example}[Multistart on a rugged function]\label{ex:glob-multistart}
+The Rastrigin function $f(\vect x) = 20 + \sum_{i=1}^2\left[x_i^2 - 10\cos(2\pi x_i)\right]$ on
+$[-5.12, 5.12]^2$ has its global minimum 0 at the origin and a regular grid of $11\times11 = 121$
+local minima. One hundred BFGS runs from random points found 73 different local minima, and none
+of them found the global one: the best value was 0.995, at a neighbour of the origin
+(\cref{fig:glob-multistart}). The region of attraction of the global minimum covers only about
+1\,\% of the domain.
+\end{example}
 
-\section{Case study: fed-batch reactor feeding policy}
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.45\textwidth]{ch08/multistart.pdf}
+  \caption{End points of 100 BFGS runs on the Rastrigin function (white dots). The star marks
+  the global minimum.}
+  \label{fig:glob-multistart}
+\end{figure}
+
+\section{Genetic algorithms}\label{sec:glob-ga}
+
+Evolutionary algorithms imitate natural selection \citep{goldberg1989}. A \emph{population} of
+candidate solutions evolves over \emph{generations}:
+\begin{enumerate}
+  \item \emph{Selection}: parents are chosen preferentially among the better individuals, for
+        example by tournament: pick two at random and keep the better one.
+  \item \emph{Crossover}: two parents are combined into a child. For real variables, blend
+        crossover places the child on or slightly beyond the segment between the parents,
+        $\vect x_c = \vect\alpha\odot\vect x_a + (1-\vect\alpha)\odot\vect x_b$ with
+        $\alpha_i\in[-0.25, 1.25]$.
+  \item \emph{Mutation}: with a small probability, a variable is perturbed randomly. Mutation
+        keeps diversity and lets the search escape local optima.
+  \item \emph{Elitism}: the best individuals are copied unchanged into the next generation, so the
+        best solution is never lost.
+\end{enumerate}
+GAs handle integer and categorical variables naturally (with binary or permutation encodings),
+which makes them popular in structural design. Constraints are usually handled by penalties.
+
+\section{Particle swarm optimisation}\label{sec:glob-pso}
+
+Particle swarm optimisation \citep{kennedy1995} models a flock searching for food. Each particle
+$i$ has a position $\vect x_i$ and a velocity $\vect v_i$, and remembers its own best position
+$\vect p_i$; the swarm knows the best position $\vect g$ found by anyone. The update is
+\begin{align}
+  \vect v_i &\leftarrow w\,\vect v_i + c_1\vect r_1\odot(\vect p_i - \vect x_i)
+               + c_2\vect r_2\odot(\vect g - \vect x_i), \\
+  \vect x_i &\leftarrow \vect x_i + \vect v_i ,
+\end{align}
+with random vectors $\vect r_1,\vect r_2\in[0,1]^n$. The three terms are inertia, the
+\emph{cognitive} pull towards the particle's own best and the \emph{social} pull towards the
+swarm's best. Typical parameters are $w\approx0.7$ and $c_1 = c_2\approx1.5$. A large inertia
+favours exploration; a large social coefficient makes the swarm converge quickly, possibly
+prematurely. The complete implementation in the companion code is about fifteen lines.
+
+\section{Comparing stochastic optimisers}\label{sec:glob-compare}
+
+Stochastic methods give a different result in every run, so a single run proves nothing. A fair
+comparison uses the same budget of function evaluations, repeats each method many times with
+different seeds, and reports the distribution of the results, for example the median best value
+and the fraction of successful runs.
+
+\begin{example}[Benchmark on the Rastrigin function]\label{ex:glob-bench}
+GA, PSO, differential evolution (DE, from SciPy) and pure random search each received 1000
+evaluations, 20 runs per method:
+\begin{center}
+\begin{tabular}{lcc}
+\toprule
+Method & median final $f$ & success rate ($f<0.01$) \\
+\midrule
+Genetic algorithm & 0.0001 & 100\,\% \\
+Particle swarm & 0.0007 & 80\,\% \\
+Differential evolution & $<10^{-4}$ & 80\,\% \\
+Random search & 1.91 & 0\,\% \\
+\bottomrule
+\end{tabular}
+\end{center}
+All three population methods locate the global minimum in most runs, which multistart BFGS failed
+to do with a hundred local searches. \Cref{fig:glob-bench} shows the median convergence. The
+ranking between GA, PSO and DE depends on the problem and on the tuning, and should not be
+generalised from one test function.
+\end{example}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.6\textwidth]{ch08/metaheuristics.pdf}
+  \caption{Median best value over 20 runs on the Rastrigin function.}
+  \label{fig:glob-bench}
+\end{figure}
+
+The price of population methods is the number of evaluations. A thousand evaluations of an
+algebraic function take milliseconds, but a thousand runs of a flowsheet simulation can take
+hours. For expensive objectives, the surrogate-based methods of \cref{ch:bo} are usually more
+efficient.
+
+\section{Pattern search and mesh adaptive direct search}\label{sec:glob-mads}
+
+Direct-search methods are deterministic derivative-free local methods with convergence theory
+\citep{audet2017}. \emph{Generalised pattern search} (GPS) evaluates a \emph{poll} set of points
+around the current iterate on a mesh of size $\Delta$, in the simplest case
+$\vect x\pm\Delta\vect e_i$. If a better point is found, it becomes the new iterate and the mesh
+may be coarsened; otherwise the mesh is refined. An optional \emph{search} step may try any other
+points, for example those suggested by a surrogate model, without affecting convergence.
+
+Constraints are handled by the \emph{extreme barrier}: an infeasible point, or a point at which
+the simulator fails, gets the value $+\infty$ and is simply never accepted. This makes direct
+search well suited to simulators. Its weakness is that a fixed set of poll directions can get
+stuck at a constraint boundary, where all coordinate directions lead to infeasible or worse
+points, although a feasible descent direction exists. \emph{Mesh adaptive direct search} (MADS)
+remedies this by using poll directions that become dense in the space of directions as the mesh is
+refined. MADS is implemented in the NOMAD solver, which is available from MATLAB (through OPTI) and
+from Python (the \texttt{PyNomadBBO} package).
+
+\begin{example}[Pattern search on the constrained CSTR]\label{ex:glob-ps}
+We maximise the CSTR margin subject to $S_C\ge0.95$ (\cref{sec:nlp-cstr}) treating the model as a
+black box with an extreme barrier, starting from the feasible point $\tau = \SI{5}{min}$,
+$T = \SI{325}{K}$, $r = 1.2$. Coordinate polling stops after 153 evaluations at
+$(\SI{5.0}{min}, \SI{333.3}{K}, 1.00)$ with margin 0.180: the iterate is pinned against the
+selectivity constraint and the bound on $r$. Polling along random orthonormal directions, a simple
+imitation of MADS, reaches $(\SI{18.1}{min}, \SI{320.6}{K}, 1.20)$ with margin 0.198 after 263
+evaluations, close to the value 0.2001 found with derivatives in \cref{ch:nlp}.
+\end{example}
+
+\section{Multi-objective optimisation and Pareto fronts}\label{sec:glob-pareto}
+
+Design involves conflicting objectives: profit and safety, cost and emissions, yield and reactor
+size. With objectives $f_1,\dots,f_k$ to be minimised, a design $\vect x$ \emph{dominates}
+$\vect y$ if it is at least as good in every objective and strictly better in one. The
+non-dominated designs form the \emph{Pareto set}, and their objective values the \emph{Pareto
+front}. Every design on the front is a defensible choice; choosing among them requires the
+preferences of the decision maker.
+
+Two classical methods turn the problem into a series of single-objective problems:
+\begin{description}
+  \item[Weighted sum] $\min\sum_j w_jf_j$ with $w_j\ge0$. Simple, but it can only find points on
+        the convex part of the front, and evenly spaced weights may give unevenly spaced points.
+  \item[$\varepsilon$-constraint] $\min f_1$ s.t.\ $f_j\le\varepsilon_j$ for $j\ge2$. Varying
+        $\varepsilon$ traces the whole front, including non-convex parts.
+\end{description}
+Multi-objective evolutionary algorithms, such as NSGA-II \citep{deb2001}, approximate the whole
+front in one run by ranking the population by dominance.
+
+\begin{example}[Yield against reactor size]\label{ex:glob-pareto}
+For the CSTR with $r = 1.2$ we maximise the yield of C and minimise the residence time, which is
+proportional to the reactor volume; the temperature is free. The $\varepsilon$-constraint method
+maximises the yield for $\tau\le\varepsilon$:
+\begin{center}
+\begin{tabular}{cccccccc}
+\toprule
+$\tau$ [min] & 1 & 7.5 & 14 & 20.5 & 27 & 33.5 & 40 \\
+$Y_C$ & 0.221 & 0.348 & 0.388 & 0.413 & 0.431 & 0.445 & 0.456 \\
+$T^*$ [K] & 370 & 347.4 & 339.4 & 334.7 & 331.3 & 328.7 & 326.6 \\
+\bottomrule
+\end{tabular}
+\end{center}
+\Cref{fig:glob-pareto} shows the front. Small reactors must run hot to convert A quickly; larger
+reactors run colder, which favours C over D and gives a higher yield. The front is concave in the
+maximisation sense, so the weighted-sum points also lie on it. The flattening of the front shows
+diminishing returns: beyond about \SI{20}{min}, doubling the reactor volume adds only four
+percentage points of yield.
+\end{example}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.6\textwidth]{ch08/pareto.pdf}
+  \caption{Pareto front of yield against residence time for the CSTR. Grey: random designs.}
+  \label{fig:glob-pareto}
+\end{figure}
+
+\section{Case study: fed-batch reactor feeding policy}\label{sec:glob-fedbatch}
+
+Dynamic optimisation seeks a time-varying control, for example a feed-rate profile. The simplest
+approach is \emph{control vector parametrisation}: the control is piecewise constant on $N$
+intervals, and the $N$ levels become the decision variables of an NLP whose objective requires a
+simulation of the dynamic model.
+
+\begin{example}[Feeding policy]\label{ex:glob-fedbatch}
+In a fed-batch reactor the reactions $A + B\to C$ ($k_1 = 0.5$~L/(mol\,h)) and
+$C + B\to D$ ($k_2 = 0.3$~L/(mol\,h)) take place. The reactor initially holds \SI{1}{m^3} of A at
+\SI{2}{mol/L}, and \SI{1}{m^3} of B solution at \SI{4}{mol/L} is fed over \SI{10}{h} in five
+intervals of two hours. The decision variables are the fractions of B fed in each interval, and the
+objective is the amount of C at the end. Results:
+\begin{itemize}
+  \item feeding all B at once gives \SI{0.51}{kmol} of C: the high concentration of B destroys C;
+  \item uniform feeding gives \SI{0.80}{kmol}; C passes through a maximum at about \SI{7}{h} and
+        then decreases (\cref{fig:glob-fedbatch});
+  \item PSO with 450 simulations and SLSQP with 30 simulations both reach \SI{0.93}{kmol}, a
+        16\,\% improvement over uniform feeding.
+\end{itemize}
+The optimal policy feeds little B at the beginning and most of it in the last four hours, so that
+C is formed late and has little time to react with B. PSO and SLSQP find different fractions for
+the middle intervals with the same objective value: the optimum is flat in some directions, a
+common feature of dynamic optimisation problems.
+\end{example}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\textwidth]{ch08/fedbatch.pdf}
+  \caption{Feed-rate profiles (left) and amount of C (right) for uniform and optimised feeding.}
+  \label{fig:glob-fedbatch}
+\end{figure}
+
+The example also shows when a gradient-based method is preferable. The simulation is smooth and
+cheap to differentiate by finite differences, and SLSQP needed fifteen times fewer simulations
+than PSO. Metaheuristics pay off on rugged, multimodal or non-smooth problems, not on smooth ones.
+
+\begin{keypoint}
+Multistart, population-based metaheuristics and direct search extend optimisation to multimodal
+and black-box problems, at the price of many function evaluations and without a proof of
+optimality. Compare stochastic methods over repeated runs with equal budgets. Use the extreme
+barrier for simulator failures and constraints, and poll directions that become dense (MADS) to
+avoid getting stuck. Conflicting objectives lead to a Pareto front rather than a single optimum.
+\end{keypoint}
 
 \section*{Exercises}
+\addcontentsline{toc}{section}{Exercises}
+\begin{enumerate}
+  \item Repeat the benchmark of \cref{ex:glob-bench} on the Rosenbrock function. Which method wins
+        now, and why?
+  \item Study the influence of the PSO parameters $w$, $c_1$ and $c_2$ on the success rate.
+  \item Start the pattern search of \cref{ex:glob-ps} from an infeasible point. What happens, and
+        how could the method be modified?
+  \item Compute a Pareto front of margin against selectivity for the CSTR with the
+        $\varepsilon$-constraint method.
+  \item Use ten feeding intervals in \cref{ex:glob-fedbatch}. Does the shape of the optimal policy
+        change?
+\end{enumerate}
 
 \section*{Further reading}
+\addcontentsline{toc}{section}{Further reading}
+\citet{audet2017} cover direct search and MADS with their convergence theory.
+\citet{goldberg1989} and \citet{kennedy1995} introduced the genetic algorithm and particle swarm
+optimisation as used today; \citet{deb2001} is a standard text on multi-objective evolutionary
+optimisation. \citet{floudas1995} treats deterministic global optimisation.

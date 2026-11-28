@@ -1,30 +1,306 @@
 \chapter{Nonlinear Programming}\label{ch:nlp}
 
-\chapterstatus{Outline only. The text will be written from the source material below.}
-\source{Tervezés\_04\_NLP.pptx (slides 1--55); cstr\_optimization}
+\begin{objectives}
+After working through this chapter you will be able to
+\begin{itemize}
+  \item distinguish local and global minima and recognise convex problems;
+  \item write the Lagrangian and the Karush--Kuhn--Tucker (KKT) conditions of a constrained
+        problem and interpret the multipliers;
+  \item classify stationary points with the Hessian;
+  \item apply one-dimensional search, Nelder--Mead, steepest descent, Newton and quasi-Newton
+        methods, and explain their convergence behaviour;
+  \item explain the idea of active-set and sequential quadratic programming (SQP) methods;
+  \item optimise the operation of a reactor and fit a nonlinear model with SciPy.
+\end{itemize}
+\end{objectives}
 
 \begin{notebook}{notebooks/ch07\_nlp.ipynb}
-Planned.
+A KKT example, the Hessian test, golden-section search, four local methods on the Rosenbrock
+function, the optimal operation of the CSTR with SQP, and a nonlinear least-squares fit.
 \end{notebook}
 
-\section{Problem statement, local and global minima}
+\section{Problem statement, local and global minima}\label{sec:nlp-problem}
 
-\section{Lagrange multipliers and KKT conditions}
+A nonlinear programme (NLP) is
+\begin{equation}\label{eq:nlp}
+  \min_{\vect x\in\mathbb R^n} f(\vect x)\quad\text{s.t.}\quad
+  \vect h(\vect x) = \vect 0,\quad \vect g(\vect x)\le\vect 0,
+\end{equation}
+where at least one of $f$, $\vect h$, $\vect g$ is nonlinear. Almost every model of a process
+unit is nonlinear: reaction rates follow the Arrhenius law, equilibria are exponential in
+temperature, and costs scale with a power of capacity. Unlike an LP, an NLP may have several local
+minima, and the optimum need not lie at a vertex: it may lie in the interior, on a curved boundary
+or at an intersection of constraints.
 
-\section{Second-order conditions: the Hessian}
+Local methods, the subject of this chapter, find a point that is optimal in its neighbourhood. They
+use derivatives and converge fast, but which local optimum they find depends on the starting
+point. Global and derivative-free methods are the subject of \cref{ch:global}.
 
-\section{Convexity}
+\section{Lagrange multipliers and KKT conditions}\label{sec:nlp-kkt}
 
-\section{One-dimensional search: bisection and golden section}
+For an unconstrained problem, a minimum must be a \emph{stationary point},
+$\nabla f(\vect x^*) = \vect 0$. With constraints, the gradient need not vanish; instead it must
+be balanced by the gradients of the active constraints. The \emph{Lagrangian} combines objective
+and constraints,
+\begin{equation}\label{eq:nlp-lagrangian}
+  L(\vect x, \vect\lambda, \vect\mu) = f(\vect x) + \vect\lambda\T\vect h(\vect x)
+  + \vect\mu\T\vect g(\vect x),
+\end{equation}
+and the first-order necessary conditions of optimality, the \emph{KKT conditions}, read
+\begin{align}
+  \nabla_{\vect x} L = \nabla f(\vect x^*) + \sum_i\lambda_i\nabla h_i(\vect x^*)
+     + \sum_j\mu_j\nabla g_j(\vect x^*) &= \vect 0 && \text{(stationarity)} \label{eq:kkt-stat}\\
+  \vect h(\vect x^*) = \vect 0,\quad \vect g(\vect x^*) &\le\vect 0 && \text{(feasibility)}\\
+  \vect\mu &\ge\vect 0 && \text{(dual feasibility)}\\
+  \mu_j\,g_j(\vect x^*) &= 0 && \text{(complementarity)} \label{eq:kkt-compl}
+\end{align}
+They hold at a local minimum provided a constraint qualification is satisfied, for example that
+the gradients of the active constraints are linearly independent.
 
-\section{Nelder--Mead simplex}
+Geometrically, \cref{eq:kkt-stat} says that $-\nabla f$, the direction of steepest descent, lies
+in the cone spanned by the outward normals of the active constraints: every direction that would
+decrease $f$ leads out of the feasible set. Complementarity is the same as in LP
+(\cref{ch:duality}): an inactive constraint has zero multiplier. The multipliers are again
+sensitivities. If the right-hand side of constraint $j$ is relaxed by $\varepsilon$, the optimal
+objective changes by approximately $-\mu_j\varepsilon$. In fact the dual variables of an LP are
+exactly the KKT multipliers of the LP viewed as an NLP.
 
-\section{Newton--Raphson, steepest descent, trust regions}
+\begin{example}[KKT conditions]\label{ex:nlp-kkt}
+Minimise $f = (x_1-2)^2 + (x_2-1)^2$ subject to $g_1 = x_1^2 - x_2\le0$ and
+$g_2 = x_1 + x_2 - 2\le0$. The unconstrained minimum $(2,1)$ is infeasible. SLSQP finds
+$\vect x^* = (1,1)$ with $f^* = 1$, where both constraints are active. Stationarity gives
+\begin{equation*}
+  \begin{pmatrix}-2\\0\end{pmatrix} + \mu_1\begin{pmatrix}2\\-1\end{pmatrix}
+  + \mu_2\begin{pmatrix}1\\1\end{pmatrix} = \vect 0
+  \quad\Rightarrow\quad \mu_1 = \mu_2 = \tfrac23 > 0,
+\end{equation*}
+so all KKT conditions hold. \Cref{fig:nlp-kkt} shows the geometry: the steepest-descent direction
+(red) lies between the two constraint normals.
+\end{example}
 
-\section{Active sets and sequential quadratic programming}
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.5\textwidth]{ch07/kkt.pdf}
+  \caption{\Cref{ex:nlp-kkt}. Shaded: feasible set; grey: contours of $f$; arrows at the
+  optimum: constraint normals $\nabla g_1$, $\nabla g_2$ and the steepest-descent direction
+  $-\nabla f$.}
+  \label{fig:nlp-kkt}
+\end{figure}
 
-\section{Case study: optimal operation of a CSTR}
+\section{Second-order conditions: the Hessian}\label{sec:nlp-hessian}
+
+A stationary point may be a minimum, a maximum or a saddle point. The second-order Taylor
+expansion around a stationary point $\vect x^*$,
+\begin{equation}
+  f(\vect x^* + \vect d)\approx f(\vect x^*) + \tfrac12\vect d\T\mat H(\vect x^*)\vect d,
+  \qquad H_{ij} = \frac{\partial^2 f}{\partial x_i\partial x_j},
+\end{equation}
+shows that the Hessian $\mat H$ decides. If $\mat H$ is positive definite (all eigenvalues
+positive), $\vect x^*$ is a strict local minimum; if negative definite, a maximum; if it has
+eigenvalues of both signs, a saddle point. For example, $f = x_1^3 - 3x_1 + x_2^2$ has stationary
+points $(\pm1, 0)$. The Hessian $\operatorname{diag}(6x_1, 2)$ has eigenvalues $(6, 2)$ at
+$(1,0)$, a minimum, and $(-6, 2)$ at $(-1,0)$, a saddle point. For constrained problems the
+Hessian of the Lagrangian must be positive definite on the tangent space of the active
+constraints.
+
+\section{Convexity}\label{sec:nlp-convex}
+
+A set is convex if the segment between any two of its points lies in it. A function is convex if
+its graph lies below every chord: $f(\alpha\vect x + (1-\alpha)\vect y)\le\alpha f(\vect x) +
+(1-\alpha)f(\vect y)$. A twice differentiable function is convex if and only if its Hessian is
+positive semidefinite everywhere. An NLP is convex if $f$ and all $g_j$ are convex and all $h_i$
+are linear.
+
+\begin{keypoint}
+For a convex problem every local minimum is a global minimum, and the KKT conditions are
+sufficient as well as necessary. Linear programmes, least-squares problems with linear models and
+many cost-minimisation problems are convex. Most process models with nonlinear equality
+constraints, such as balances with reaction terms, are not.
+\end{keypoint}
+
+\section{One-dimensional search}\label{sec:nlp-1d}
+
+Many multivariable methods reduce the problem to a sequence of one-dimensional searches along a
+direction, so line search is a basic building block. If $\varphi(t)$ is \emph{unimodal} on
+$[a,b]$, that is it has a single minimum there, the interval can be shrunk without derivatives.
+\emph{Golden-section search} evaluates two interior points
+\begin{equation}
+  c = b - \rho(b-a),\qquad d = a + \rho(b-a),\qquad \rho = \frac{\sqrt5-1}2\approx0.618,
+\end{equation}
+and discards $[d,b]$ if $\varphi(c)<\varphi(d)$, or $[a,c]$ otherwise. Because of the golden ratio,
+one of the old points is reused, so each iteration costs one new evaluation and shrinks the
+interval by the factor 0.618. \emph{Bisection} on the derivative halves the interval in each step
+but needs $\varphi'$. Brent's method combines golden section with parabolic interpolation and is
+faster on smooth functions.
+
+\begin{example}[Optimal residence time]\label{ex:nlp-golden}
+The yield of C in the CSTR of \cref{ch:doe} at $T = \SI{340}{K}$ and $r = 1.2$ has a maximum in
+$\tau$: too short a residence time leaves A unconverted, too long a time lets C react on to D.
+Golden-section search on $[1, 100]$~min with tolerance $10^{-3}$ needs 26 evaluations and finds
+$\tau^* = \SI{21.86}{min}$ with $Y_C = 0.401$. The interval widths are 99, 61.2, 37.8, 23.4,
+14.4, \dots, shrinking by 0.618 each time. SciPy's Brent method finds the same point with 14
+evaluations.
+\end{example}
+
+\section{Nelder--Mead simplex}\label{sec:nlp-nm}
+
+The Nelder--Mead method \citep{nelder1965}, not to be confused with the simplex method of LP, uses
+only function values. It maintains a simplex of $n+1$ points and replaces the worst point by
+reflecting it through the centroid of the others. If the reflection is very good, the simplex
+expands; if it is bad, it contracts; if nothing helps, it shrinks towards the best point. The
+simplex thus adapts its shape to the landscape and crawls downhill. Nelder--Mead is robust and
+easy to use, which makes it popular for small problems with noisy or non-smooth objectives, for
+example when the objective comes from a simulator. It scales poorly beyond about ten variables
+and has no convergence guarantee in general.
+
+\section{Gradient-based methods}\label{sec:nlp-gradient}
+
+Gradient-based methods iterate $\vect x_{k+1} = \vect x_k + \alpha_k\vect d_k$ with a search
+direction $\vect d_k$ and a step length $\alpha_k$ found by a line search, for example by
+backtracking until the Armijo condition
+$f(\vect x_k+\alpha\vect d_k)\le f(\vect x_k) + c\,\alpha\nabla f_k\T\vect d_k$ holds.
+\begin{description}
+  \item[Steepest descent] $\vect d_k = -\nabla f(\vect x_k)$. Simple and globally convergent, but
+        slow (linear convergence) on ill-conditioned problems, where it zig-zags across narrow
+        valleys.
+  \item[Newton's method] $\vect d_k = -\mat H_k^{-1}\nabla f(\vect x_k)$: it minimises the local
+        quadratic model. Near a minimum it converges quadratically, the number of correct digits
+        doubling at each iteration. It needs second derivatives, and far from the minimum the
+        Hessian may not be positive definite, so the step must be safeguarded.
+  \item[Quasi-Newton methods] build an approximation of $\mat H_k$ (or its inverse) from the
+        changes of the gradient between iterations. The BFGS update is the most successful;
+        convergence is superlinear, and only first derivatives are needed.
+  \item[Trust-region methods] minimise the quadratic model within a region of radius $\Delta_k$
+        and adjust $\Delta_k$ according to how well the model predicted the actual decrease. They
+        handle indefinite Hessians naturally.
+\end{description}
+
+\begin{example}[The Rosenbrock function]\label{ex:nlp-rosenbrock}
+The function $f = 100(x_2-x_1^2)^2 + (1-x_1)^2$ has its minimum at $(1,1)$ at the bottom of a
+narrow curved valley; it is a standard test of local methods. From $(-1.2, 1)$ (\cref{fig:nlp-rb}):
+\begin{itemize}
+  \item steepest descent with backtracking does not converge in 5000 iterations; it stops at
+        $(0.999, 0.998)$ after zig-zagging along the valley floor;
+  \item damped Newton needs 21 iterations;
+  \item Nelder--Mead needs 101 iterations and 189 function evaluations;
+  \item BFGS needs 32 iterations and 39 evaluations of $f$ and $\nabla f$.
+\end{itemize}
+The example shows why curvature information matters: Newton and BFGS take long steps along the
+valley, while steepest descent only sees the steep walls.
+\end{example}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\textwidth]{ch07/rosenbrock_paths.pdf}
+  \caption{Iterates of four local methods on the Rosenbrock function from $(-1.2, 1)$.}
+  \label{fig:nlp-rb}
+\end{figure}
+
+When analytic derivatives are not available, they are approximated by finite differences,
+$\partial f/\partial x_i\approx[f(\vect x + h\vect e_i) - f(\vect x)]/h$, at the cost of $n$
+extra evaluations per gradient. The step $h$ must balance truncation error against round-off; for
+simulators that converge their internal loops only to a tolerance, finite-difference gradients
+can be very noisy, a theme we return to in \cref{ch:sim}.
+
+\section{Active sets and sequential quadratic programming}\label{sec:nlp-sqp}
+
+Constrained NLPs are solved by extending Newton's idea to the KKT conditions. \emph{Sequential
+quadratic programming} (SQP) solves at each iterate the quadratic programme
+\begin{equation}
+  \min_{\vect d}\;\nabla f_k\T\vect d + \tfrac12\vect d\T\mat B_k\vect d\quad\text{s.t.}\quad
+  \vect h_k + \nabla\vect h_k\T\vect d = \vect 0,\quad
+  \vect g_k + \nabla\vect g_k\T\vect d\le\vect 0,
+\end{equation}
+where $\mat B_k$ is a quasi-Newton approximation of the Hessian of the Lagrangian. The QP is
+solved by an \emph{active-set} method, which guesses which inequalities are active, solves the
+resulting equality-constrained problem, and adds or drops constraints according to the signs of
+the multipliers and the feasibility of the step. The QP multipliers estimate the KKT multipliers.
+A merit function or filter decides whether to accept a step. SQP is the method of choice for small
+and medium NLPs with expensive functions and is implemented in SciPy as \texttt{SLSQP}.
+Interior-point methods, such as IPOPT or SciPy's \texttt{trust-constr}, handle inequalities with a
+barrier as in \cref{sec:lp-ipm} and are preferred for large sparse problems.
+
+\section{Case study: optimal operation of a CSTR}\label{sec:nlp-cstr}
+
+We return to the CSTR of \cref{ch:doe} and maximise its margin $\Phi(\tau, T, r)$,
+\cref{eq:doe-margin}, over $1\le\tau\le\SI{60}{min}$, $320\le T\le\SI{370}{K}$ and $1\le r\le3$.
+Here we use the model itself instead of noisy experiments.
+
+\paragraph{Scaling.} The variables differ by orders of magnitude ($r\approx1$, $T\approx340$), so
+the optimiser works on scaled variables $u_i = (x_i - l_i)/(u_i^{\max} - l_i)\in[0,1]$. Poor
+scaling is the most frequent reason why gradient-based optimisers stop early: the finite-difference
+steps and the termination tests then mean different things in different directions.
+
+\paragraph{Unconstrained operation.} From eight random starting points SLSQP always converges to
+$\tau^* = \SI{13.1}{min}$, $T^* = \SI{340.2}{K}$, $r^* = 1.23$ with $\Phi^* = 0.2781$, in 37--59
+function evaluations. The problem is benign but not trivial: \cref{fig:nlp-ridge} shows that the
+best margin as a function of $T$ forms a flat ridge, because a lower temperature can be compensated
+by a longer residence time. Along the ridge the optimal residence time falls from about 30 to
+2~min as the temperature rises from 320 to \SI{370}{K}. Between 330 and \SI{350}{K} the margin
+stays within 5\,\% of its maximum, while the optimal residence time changes from 21 to 8~min. This is valuable
+information for the designer: the plant can be operated over a wide range of temperatures at
+nearly the same profit.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.6\textwidth]{ch07/cstr_ridge.pdf}
+  \caption{Best margin (solid) and optimal residence time (dashed) of the CSTR as functions of
+  the temperature.}
+  \label{fig:nlp-ridge}
+\end{figure}
+
+\paragraph{A selectivity constraint.} At the optimum the selectivity of C is only 0.79, so a
+fifth of the converted A ends up as by-product D. If downstream separation requires
+$S_C\ge0.95$, the constraint becomes active. The interior-point solver moves to
+$\tau = \SI{14.2}{min}$, $T = \SI{322.9}{K}$, $r = 1.11$ with $\Phi = 0.2001$: the low
+temperature favours the first reaction, whose activation energy is smaller. The multiplier of the
+constraint is 1.56, so tightening the specification to 0.96 should cost about $0.0156$ in margin.
+Re-solving gives $0.0169$; the difference is due to the curvature of the problem. Such a number
+supports a discussion with the separation engineers: is the selectivity specification worth what
+it costs in the reactor?
+
+\section{Nonlinear least squares}\label{sec:nlp-lsq}
+
+Fitting a model $y = m(t;\vect p)$ to data is an NLP with a special structure,
+\begin{equation}
+  \min_{\vect p}\;\tfrac12\sum_i r_i(\vect p)^2,\qquad r_i = m(t_i;\vect p) - y_i .
+\end{equation}
+The Gauss--Newton method approximates the Hessian by $\mat J\T\mat J$, where $\mat J$ is the
+Jacobian of the residuals, so only first derivatives are needed. The Levenberg--Marquardt method
+adds a damping term, $(\mat J\T\mat J + \lambda\mat I)\vect d = -\mat J\T\vect r$, which blends
+Gauss--Newton with steepest descent. At the solution, $s^2(\mat J\T\mat J)^{-1}$ estimates the
+covariance matrix of the parameters, the same matrix that appears as the inverse Fisher
+information in \cref{ch:mbdoe}.
+
+\begin{example}[Logistic growth]\label{ex:nlp-logistic}
+The population of the United States from 1790 to 2000 is fitted with the logistic model
+$P(t) = K/(1 + e^{-r(t-t_0)})$ using \texttt{scipy.optimize.least\_squares}. The estimates are
+$K = 444\pm36$ million, $r = 0.0216\pm0.0010$~1/year and $t_0 = 1977\pm8$. The fit is good within
+the data range, but the prediction for 2020, 317 million, falls short of the census value of 331
+million. Extrapolating an empirical model beyond the data is risky, and the standard errors of
+the parameters do not capture model error.
+\end{example}
+
+The same machinery estimates kinetic parameters from batch experiments in \cref{ch:reactor}.
 
 \section*{Exercises}
+\addcontentsline{toc}{section}{Exercises}
+\begin{enumerate}
+  \item Solve \cref{ex:nlp-kkt} without $g_2$. Which point is optimal, and what is $\mu_1$?
+        Verify graphically.
+  \item Use the multiplier of \cref{ex:nlp-kkt} to predict the change of $f^*$ when $g_2$ is
+        relaxed to $x_1 + x_2\le2.1$. Check by re-solving.
+  \item How many evaluations does golden-section search need to reduce an interval of length
+        $L_0$ to $\varepsilon$? Check your formula on \cref{ex:nlp-golden} with
+        $\varepsilon = 10^{-6}$.
+  \item Repeat the CSTR optimisation without scaling. Does SLSQP still find the optimum from all
+        starting points?
+  \item Fit the population data from 1790 to 1950 only and predict 2000. Compare the prediction
+        error with the standard errors.
+\end{enumerate}
 
 \section*{Further reading}
+\addcontentsline{toc}{section}{Further reading}
+\citet{nocedal2006} is the standard reference on local optimisation methods. \citet{edgar2001}
+and \citet{biegler1997} discuss NLP in chemical engineering, including the optimisation of
+flowsheets with SQP.
