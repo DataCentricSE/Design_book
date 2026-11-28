@@ -14,7 +14,8 @@ After working through this chapter you will be able to
 
 \begin{notebook}{notebooks/ch06\_milp.ipynb}
 Branch and bound by hand and with \texttt{scipy.optimize.milp}, a knapsack problem with logical
-conditions, reactor selection with existence variables, and a process network synthesis problem.
+conditions, reactor selection with existence variables, and a process network synthesis problem. The worked solutions of the end-of-chapter exercises are in
+\texttt{notebooks/ch06\_exercises.ipynb}.
 \end{notebook}
 
 \section{Integer variables and logical conditions}\label{sec:milp-logic}
@@ -84,8 +85,45 @@ The notebook prints the whole tree:
 \end{itemize}
 The optimum is $\vect x^* = (0,5)$ with value 40, which \texttt{scipy.optimize.milp} confirms.
 Note that rounding the root solution $(2.25, 3.75)$ gives $(2, 4)$, which is infeasible, and that
-the optimum is far from the LP solution.
+the optimum is far from the LP solution. \Cref{fig:milp-tree,fig:milp-lattice} show the tree and
+the geometry.
 \end{example}
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[font=\scriptsize, x=1cm, y=1.25cm,
+  nd/.style={draw, rounded corners=2pt, align=center, fill=blue!6, minimum width=1.9cm},
+  inc/.style={nd, fill=green!15}, cut/.style={nd, fill=gray!15}, opt/.style={nd, fill=green!35, very thick},
+  el/.style={midway, fill=white, inner sep=1pt, font=\tiny}]
+  \node[nd]  (r)   at (0,0)    {root\\$(2.25,3.75)$, 41.25};
+  \node[nd]  (a)   at (-2.6,-1) {$(2,3.89)$, 41.11};
+  \node[cut] (b)   at (2.6,-1)  {$(3,3)$, 39\\pruned by bound};
+  \node[inc] (aa)  at (-4.6,-2) {$(2,3)$, 34\\incumbent};
+  \node[nd]  (ab)  at (-0.8,-2) {$(1.8,4)$, 41.0};
+  \node[nd]  (aba) at (-2.6,-3) {$(1,4.44)$, 40.56};
+  \node[cut] (abb) at (1.2,-3)  {infeasible};
+  \node[inc] (abaa) at (-4.4,-4) {$(1,4)$, 37\\incumbent};
+  \node[opt] (abab) at (-0.8,-4) {$(0,5)$, 40\\optimum};
+  \draw (r) -- node[el]{$x_1\le2$} (a);   \draw (r) -- node[el]{$x_1\ge3$} (b);
+  \draw (a) -- node[el]{$x_2\le3$} (aa);  \draw (a) -- node[el]{$x_2\ge4$} (ab);
+  \draw (ab) -- node[el]{$x_1\le1$} (aba); \draw (ab) -- node[el]{$x_1\ge2$} (abb);
+  \draw (aba) -- node[el]{$x_2\le4$} (abaa); \draw (aba) -- node[el]{$x_2\ge5$} (abab);
+\end{tikzpicture}
+\caption{Branch-and-bound tree of \cref{ex:milp-bb}, branching on $x_1$ first. Each node shows
+the LP solution and its bound. The node $x_1\ge3$ is pruned because its bound, 39, is below the
+incumbent 40 found earlier in the depth-first search.}
+\label{fig:milp-tree}
+\end{figure}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.85\textwidth]{ch06/bb_lattice.pdf}
+  \caption{Feasible set of \cref{ex:milp-bb}. The LP relaxation (square) lies on the boundary of
+  the polygon, between integer points. Rounding it gives an infeasible point (cross). The first
+  branching removes the shaded strip $2<x_1<3$, which contains no integer point. The optimum
+  (star) lies at the far end of the feasible set.}
+  \label{fig:milp-lattice}
+\end{figure}
+
 
 The efficiency of branch and bound depends on the strength of the relaxation: the closer the LP
 bound is to the integer optimum, the more nodes are pruned. This is why the same problem can be
@@ -135,7 +173,16 @@ both features linearly,
 where $a_k$ is the fixed cost incurred when the unit exists and $b_k$ the cost per unit throughput.
 Together with \cref{eq:milp-bigm}, \cref{eq:milp-cost} is exactly right at $u_k=0$ and
 approximately right in the operating range. If more accuracy is needed, the concave curve can be
-approximated by several linear segments, each with its own binary.
+approximated by several linear segments, each with its own binary (\cref{fig:milp-cost}).
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.95\textwidth]{ch06/cost_linearisation.pdf}
+  \caption{Power-law investment costs of the two reactors of \cref{ex:milp-reactor} (black), their
+  fixed-plus-variable approximation (blue, with a jump at $u=0$), and a three-segment
+  piecewise-linear approximation (orange, \cref{exr:milp-pw}).}
+  \label{fig:milp-cost}
+\end{figure}
+
 
 \section{Reactor network selection}\label{sec:milp-reactor}
 
@@ -179,7 +226,8 @@ process $i$, the profit is
 where the coefficients are yield times product value. The constraints are the feed balance
 $\sum_i F_{oi} = 100$, the big-M constraints $F_{oi}\le100\,e_{3+i}$, and the logic of the
 splitters: $e_2 = 1$ if and only if both U4 and U5 exist, and similarly for $e_3$ and $e_1$. The
-product of U5 is needed elsewhere, so $F_{o2}\ge\SI{10}{t}$.
+product of U5 is needed elsewhere, so $F_{o2}\ge\SI{10}{t}$. \Cref{fig:milp-pns} shows the
+superstructure.
 
 Without the last constraint, sending everything to U7 would earn 1020 - 210 = 810~\euro. The
 requirement on U5 forces U5 into the structure. The cheapest way to satisfy it is to send all
@@ -187,6 +235,32 @@ feed to U5 alone, which earns 760 - 150 = 610~\euro. Combining U5 with U7, which
 U1, earns only 584~\euro, because the extra fixed costs eat the higher value of U7's product. The
 MILP finds the single-unit structure with profit 610~\euro.
 \end{example}
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[font=\small, node distance=0.4cm and 1.3cm,
+  sp/.style={draw, circle, fill=orange!15, minimum size=0.8cm, inner sep=0pt},
+  un/.style={blk, minimum width=1.2cm, minimum height=0.6cm}]
+  \node (F) {feed 100 t};
+  \node[sp, right=1.0cm of F] (U1) {U1};
+  \node[sp, above right=0.6cm and 1.3cm of U1] (U2) {U2};
+  \node[sp, below right=0.6cm and 1.3cm of U1] (U3) {U3};
+  \node[un, above right=0.05cm and 1.3cm of U2] (U4) {U4};
+  \node[un, below right=0.05cm and 1.3cm of U2] (U5) {U5};
+  \node[un, above right=0.05cm and 1.3cm of U3] (U6) {U6};
+  \node[un, below right=0.05cm and 1.3cm of U3] (U7) {U7};
+  \draw[arr] (F) -- (U1); \draw[arr] (U1) -- (U2); \draw[arr] (U1) -- (U3);
+  \draw[arr] (U2) -- node[lbl, above]{$F_{o1}$} (U4); \draw[arr] (U2) -- node[lbl, below]{$F_{o2}$} (U5);
+  \draw[arr] (U3) -- node[lbl, above]{$F_{o3}$} (U6); \draw[arr] (U3) -- node[lbl, below]{$F_{o4}$} (U7);
+  \foreach \u/\t in {U4/{90\,\%, 10 \euro/t, 200 \euro}, U5/{95\,\%, 8 \euro/t, 150 \euro},
+                     U6/{92\,\%, 9 \euro/t, 190 \euro}, U7/{85\,\%, 12 \euro/t, 210 \euro}}
+    \node[right=0.2cm of \u, font=\scriptsize] {\t};
+\end{tikzpicture}
+\caption{Superstructure of \cref{ex:milp-pns}. Splitters (circles, 50~\euro\ each) are needed
+only when both of their downstream branches are used. The labels give yield, product value and
+fixed cost of each process.}
+\label{fig:milp-pns}
+\end{figure}
+
 
 \section{Comparing alternatives with fixed and variable costs}\label{sec:milp-compare}
 
@@ -211,19 +285,140 @@ values keep the tree small. In process synthesis, the MILP selects the structure
 variable costs encode the trade-off between few large units and several specialised ones.
 \end{keypoint}
 
-\section*{Exercises}
-\addcontentsline{toc}{section}{Exercises}
-\begin{enumerate}
-  \item Solve \cref{ex:milp-bb} branching on $x_2$ first. How many nodes are needed?
-  \item In \cref{ex:milp-knapsack}, maximise the total value instead of the number of items,
-        with values of your choice. Which logical constraints become active?
-  \item In \cref{ex:milp-reactor}, at what production rate of B does building both reactors
-        become optimal, if ever? Explain with the cost structure.
-  \item Replace the linearised costs of \cref{ex:milp-reactor} with a piecewise-linear
-        approximation using three segments per reactor and compare the result.
-  \item Remove the constraint $F_{o2}\ge10$ in \cref{ex:milp-pns}, then double the feed to
-        \SI{200}{t}. How does the optimal structure change in each case?
-\end{enumerate}
+\section{Exercises with solutions}\label{sec:milp-exercises}
+
+\begin{exercise}[Branching order][exr:milp-order]
+Solve \cref{ex:milp-bb} branching on $x_2$ first. How many nodes are needed? Why does the order
+matter?
+\end{exercise}
+\begin{solution}
+\solstep{Approach} Run the same depth-first branch and bound, but choose $x_2$ whenever both
+variables are fractional, and count the LP relaxations solved.
+\solstep{Calculation} The root is again $(2.25, 3.75)$ with bound 41.25. The branch $x_2\le3$
+gives the integer point $(3,3)$ with value 39 at once. The branch $x_2\ge4$ gives $(1.8,4)$,
+bound 41.0; branching on $x_1$ leads to $(1,4.44)$, bound 40.56, and then to $(1,4)$ with value 37,
+which is pruned against the incumbent 39, and to $(0,5)$ with value 40. The node $x_1\ge2$ is
+infeasible.
+\solstep{Result} The optimum is the same, $(0,5)$ with value 40, but only 7 nodes are solved
+instead of 9 (\cref{fig:milp-tree}).
+\solstep{Interpretation} Branching on $x_2$ first finds a good incumbent (39) immediately, and a
+good incumbent prunes more nodes. With $x_1$ first, the first incumbent was 34, which pruned
+nothing. On large problems the branching rule and the order in which nodes are explored decide
+whether a problem solves in seconds or in hours. That is why commercial solvers spend much effort on
+both.
+\end{solution}
+
+\begin{exercise}[Knapsack with values][exr:milp-knapvalue]
+In \cref{ex:milp-knapsack}, maximise the total usefulness instead of the number of items, with
+the scores 8, 3, 2, 9, 2, 6, 3, 2, 1, 5, 10, 1, 4 for items 1--13. Solve with and without the
+logical conditions. Which of them become active?
+\end{exercise}
+\begin{solution}
+\solstep{Approach} Replace the objective by $\sum_i v_iy_i$ and keep the capacity constraint.
+Solve once without and once with the three logical conditions and compare.
+\solstep{Calculation} Without the conditions the optimum packs $\{1,3,4,7,10,11,13\}$, weight
+19~kg, value 41. It contains neither the fishing rod nor the net and boots, and neither the food
+nor the coffee and flask. With the conditions the optimum is $\{1,2,3,7,9,10,11,13\}$, weight
+19~kg, value 36: item 4 (4~kg) is replaced by the food (2.5~kg) and the rod (1.5~kg).
+\solstep{Result} The first two conditions are active and cost 5 points of value. The camera
+condition is inactive, because the camera is packed anyway.
+\solstep{Interpretation} Each active ``or'' condition is met by its lightest alternative: the rod
+(1.5~kg) instead of net and boots (3.5~kg), the food (2.5~kg) instead of coffee and flask (5.5~kg).
+The MILP makes this choice automatically through the auxiliary binaries $z_a, z_b$, which stay at
+zero. The loss of 5 points is the price of the requirements, the integer counterpart of a shadow
+price.
+\end{solution}
+
+\begin{exercise}[When are both reactors built?][exr:milp-scale]
+In \cref{ex:milp-reactor}, at what production rate of B does building both reactors become
+optimal, if ever? Explain with the cost structure. Treat the big-M value of 20~kmol/h as the
+capacity of each reactor.
+\end{exercise}
+\begin{solution}
+\solstep{Approach} Solve the MILP for production rates $P$ from 0.5 to 29.4~kmol/h, the most
+the two reactors can make together, and record the structure.
+\solstep{Calculation} With R1 alone the cost is $7.5 + 6.4\cdot P/0.8 = 7.5 + 8P$; with R2 alone
+it is $5.5 + 6.0\cdot P/0.67 = 5.5 + 8.96P$. The two are equal at $P = 2.09$~kmol/h. R1 reaches its
+capacity of 20~kmol/h of A at $P = 16$~kmol/h. \Cref{fig:milp-scale} shows the MILP results.
+\solstep{Result} R2 alone is optimal below about 2.1~kmol/h; R1 alone between 2.1 and
+16~kmol/h; both reactors above 16~kmol/h.
+\solstep{Interpretation} R2 has the lower fixed cost and wins at a very small scale. R1 has the
+lower cost per kmol of B and wins as soon as the variable term dominates. Both are built only when
+R1 alone cannot make enough: the second reactor is a capacity decision, not an economic one,
+because building it adds a second fixed cost of 5.5~\euro/h, visible as the jump at
+$P=16$~kmol/h.
+\end{solution}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.6\textwidth]{ch06/reactor_scale.pdf}
+  \caption{Total cost of the optimal reactor structure against the required production of B. The
+  structure switches from R2 to R1 at 2.1~kmol/h, and both reactors are needed beyond the
+  capacity of R1 at 16~kmol/h.}
+  \label{fig:milp-scale}
+\end{figure}
+
+\begin{exercise}[Piecewise-linear costs][exr:milp-pw]
+Replace the fixed-plus-variable costs of \cref{ex:milp-reactor} by a piecewise-linear
+approximation with three segments per reactor, with breakpoints at 0, 2, 8 and 20~kmol/h, and
+compare the results.
+\end{exercise}
+\begin{solution}
+\solstep{Approach} Give each segment $s$ of reactor $i$ a binary $z_{is}$ and a flow $w_{is}$ with
+$l_sz_{is}\le w_{is}\le u_sz_{is}$, require $\sum_s z_{is}\le1$, and charge the chord of the power
+law on the active segment. Then $u_i=\sum_s w_{is}$.
+\solstep{Calculation} The largest error falls from 6.26 to 1.55~\euro/h for R1 and from 4.60 to
+1.13~\euro/h for R2 (\cref{fig:milp-cost}). For $P=10$~kmol/h, both models build R1 alone with
+$u_1=12.5$. The piecewise model predicts 86.92~\euro/h, the fixed-plus-variable model 87.50, and
+the exact cost is 87.53~\euro/h. At $P=15$ the predictions are 125.48 and 127.50 against an exact
+125.68~\euro/h.
+\solstep{Result} The structure does not change. The piecewise model is more accurate over the
+whole range, at the price of three binaries per reactor instead of one.
+\solstep{Interpretation} A coarse linearisation is often enough to choose the structure, because
+the decision depends on large cost differences. The accurate cost matters when the structures
+are close, or when the cost itself is reported. A common strategy is to select the structure with
+the simple model, then refine the sizes with the exact nonlinear model (\cref{ch:nlp}).
+\end{solution}
+
+\begin{exercise}[Structure versus scale][exr:milp-pnsscale]
+Remove the constraint $F_{o2}\ge10$ in \cref{ex:milp-pns}, then double the feed to \SI{200}{t}.
+How does the optimal structure change in each case? At which feed does it switch?
+\end{exercise}
+\begin{solution}
+\solstep{Approach} Solve the MILP for the four combinations of feed and requirement, and then
+scan the feed with the requirement in place.
+\solstep{Calculation}
+\begin{center}
+\begin{tabular}{lll r}
+\toprule
+feed & $F_{o2}\ge10$ & structure & profit [\euro] \\
+\midrule
+100~t & yes & U5 & 610 \\
+100~t & no  & U7 & 810 \\
+200~t & yes & U1, U5, U7 (10~t to U5) & 1604 \\
+200~t & no  & U7 & 1830 \\
+\bottomrule
+\end{tabular}
+\end{center}
+With the requirement, U5 alone earns $7.6F - 150$, and U5 plus U7 earns
+$76 + 10.2(F - 10) - 410$. They are equal at $F = 110$~t (\cref{fig:milp-pnsscale}).
+\solstep{Result} Without the requirement, U7 alone is optimal at any feed. With the requirement,
+U5 alone is optimal up to 110~t, and the structure with splitter U1, U5 and U7 is optimal above.
+\solstep{Interpretation} Without capacity limits a linear model sends everything to the most
+valuable process, and the scale has no effect. A constraint that forces a second process into the
+plant creates a trade-off between fixed costs and the higher value of U7's product. The value
+difference grows with the feed, so the richer structure pays off above a threshold. The switching
+point, 110~t, is exactly the kind of number a design team needs before committing to a structure.
+\end{solution}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.6\textwidth]{ch06/pns_scale.pdf}
+  \caption{Profit of the two candidate structures of \cref{ex:milp-pns} against the feed, with
+  $F_{o2}\ge10$~t. The MILP optimum (dotted) follows the upper envelope and switches structure
+  at 110~t.}
+  \label{fig:milp-pnsscale}
+\end{figure}
 
 \section*{Further reading}
 \addcontentsline{toc}{section}{Further reading}
