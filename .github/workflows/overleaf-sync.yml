@@ -1,0 +1,56 @@
+# Push the book to Overleaf whenever main changes.
+#
+# Setup (once): add a repository secret named OVERLEAF_TOKEN
+# (Overleaf > Account settings > Git integration > Generate token).
+#
+# The job fetches the Overleaf project first and merges it, so edits made
+# directly in Overleaf are kept. If the two sides conflict, the job fails
+# and nothing is pushed; resolve it locally and push to main again.
+name: Sync to Overleaf
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: overleaf-sync
+  cancel-in-progress: false
+
+env:
+  OVERLEAF_PROJECT: 6b0b076f023d81acbfb5a31e
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Merge Overleaf changes and push
+        env:
+          OVERLEAF_TOKEN: ${{ secrets.OVERLEAF_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${OVERLEAF_TOKEN}" ]; then
+            echo "::error::Repository secret OVERLEAF_TOKEN is not set."
+            exit 1
+          fi
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add overleaf "https://git:${OVERLEAF_TOKEN}@git.overleaf.com/${OVERLEAF_PROJECT}"
+          git fetch overleaf main
+          git checkout -B sync "${GITHUB_SHA}"
+          if git merge-base --is-ancestor overleaf/main HEAD; then
+            echo "Overleaf has no extra commits; fast-forward push."
+          else
+            echo "Overleaf has its own commits; merging them in."
+            git merge --no-edit --allow-unrelated-histories overleaf/main \
+              -m "Merge Overleaf edits before sync" || {
+                echo "::error::Conflict between GitHub main and Overleaf. Resolve locally (git pull from Overleaf), then push to main again."
+                git merge --abort
+                exit 1
+              }
+          fi
+          git push overleaf HEAD:main
