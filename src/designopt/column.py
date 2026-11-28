@@ -154,6 +154,8 @@ def rigorous(alpha, z, F, N, NF, n_light, purity=0.998, R_max=60.0):
     spec = lambda R: column_profile(alpha, z, F, N, NF, R, D)[0, :n_light].sum() - purity
     if not (2 <= NF <= N - 1) or spec(R_max) < 0:
         return np.inf, None
+    if spec(0.05) >= 0:                       # specification met even at very low reflux
+        return 0.05, column_profile(alpha, z, F, N, NF, 0.05, D)
     R = brentq(spec, 0.05, R_max, xtol=1e-6)
     return R, column_profile(alpha, z, F, N, NF, R, D)
 

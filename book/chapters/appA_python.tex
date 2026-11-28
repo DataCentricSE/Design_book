@@ -126,17 +126,98 @@ the minimisation of the negative objective. Inequality constraints of \texttt{mi
 written as $c(\vect x)\ge0$, the opposite sign of the convention $g(\vect x)\le0$ used in the
 text.
 
-\section*{Exercises}
-\addcontentsline{toc}{section}{Exercises}
-\begin{enumerate}
-  \item Compute the dew-point temperature of benzene--toluene as a function of the vapour
-        composition with \texttt{brentq}.
-  \item Integrate the batch reactor with \texttt{method="LSODA"} and compare the number of
-        right-hand-side evaluations (\texttt{sol.nfev}) with the default method.
-  \item Find the residence time that maximises the outlet concentration of B in a CSTR for the
-        same reactions, and compare it with the batch time.
-  \item Translate one of your own MATLAB scripts into Python.
-\end{enumerate}
+\section{Exercises with solutions}\label{sec:py-exercises}
+
+The solutions are in the last part of the companion notebook.
+
+\begin{exercise}[Dew point][exr:py-dew]
+Compute the dew-point temperature of benzene--toluene at \SI{760}{mmHg} as a function of the vapour
+composition with \texttt{brentq}.
+\end{exercise}
+\begin{solution}
+\solstep{Approach} At the dew point the vapour is saturated and the first drop of liquid forms:
+$\sum_i y_iP/p_i^\circ(T) = 1$, i.e.\ the liquid mole fractions $x_i = y_iP/p_i^\circ$ sum to one.
+This is one equation in $T$, bracketed by the boiling points of the pure components.
+\solstep{Calculation}
+\begin{lstlisting}
+def T_dew(yB):
+    f = lambda T: yB*P/psat("benzene", T) + (1-yB)*P/psat("toluene", T) - 1
+    return brentq(f, 60, 130)
+\end{lstlisting}
+\solstep{Result} For $y_B = 0, 0.25, 0.5, 0.75, 1$ the dew points are 110.6, 105.2, 98.8, 90.8 and
+\SI{80.1}{\celsius}; the bubble points of liquids of the same compositions are 110.6, 100.2, 92.1,
+85.6 and \SI{80.1}{\celsius}.
+\solstep{Interpretation} The dew curve lies above the bubble curve except at the pure components;
+the gap is the two-phase region of \cref{fig:py-txy}. \texttt{brentq} cannot fail here because the
+function changes sign between the two boiling points: bracketing is the robust choice for any
+single equation with a known interval.
+\end{solution}
+
+\begin{exercise}[Choice of the ODE solver][exr:py-lsoda]
+Integrate the batch reactor A $\to$ B $\to$ C with \texttt{method="LSODA"} and compare the number of
+right-hand-side evaluations (\texttt{sol.nfev}) with the default method. Repeat with $k_2 =
+\SI{1000}{h^{-1}}$.
+\end{exercise}
+\begin{solution}
+\solstep{Approach} Run \texttt{solve\_ivp} with the same tolerances (\texttt{rtol=1e-8},
+\texttt{atol=1e-10}) and different methods, and compare \texttt{nfev}.
+\solstep{Calculation} RK45 needs 506 evaluations, LSODA 189, BDF 380 and Radau 1744; all give the
+same final concentrations to six digits. With $k_2 = \SI{1000}{h^{-1}}$ RK45 needs 42\,434
+evaluations and LSODA 519.
+\solstep{Result} LSODA is 2.7 times cheaper on the original problem and 80 times cheaper on the
+stiff one.
+\solstep{Interpretation} With $k_2 = 1000$ the system has time constants of \SI{2}{h} and
+\SI{3.6}{s}: it is stiff. An explicit method such as RK45 must keep its step below the fast time
+constant for stability long after the fast transient has died out. LSODA detects stiffness and
+switches to an implicit method. Inside an optimiser or an estimator, where the model is solved
+thousands of times, the right solver can save more time than any other measure.
+\end{solution}
+
+\begin{exercise}[Optimal CSTR residence time][exr:py-cstr]
+Find the residence time that maximises the outlet concentration of B in a CSTR for the reactions
+A $\to$ B $\to$ C ($k_1 = 0.5$, $k_2 = \SI{0.2}{h^{-1}}$, $c_{A0} = \SI{1}{mol/L}$), and compare it
+with the batch time.
+\end{exercise}
+\begin{solution}
+\solstep{Approach} The steady-state balances give $c_B = k_1\tau c_{A0}/[(1+k_1\tau)(1+k_2\tau)]$;
+maximise it with \texttt{minimize} applied to $-c_B$, and check against $\tau^* = 1/\sqrt{k_1k_2}$.
+\solstep{Calculation} \texttt{minimize} returns $\tau^* = \SI{3.162}{h}$ (analytic 3.162) and
+$c_{B,\max} = \SI{0.375}{mol/L}$. The batch reactor reaches $c_{B,\max} = \SI{0.543}{mol/L}$ at
+$t^* = \SI{3.054}{h}$.
+\solstep{Result} Similar times, but the CSTR gives 31\,\% less B.
+\solstep{Interpretation} This is the mechanism discussed in the reactor-design chapter of Vol.~1: the batch reactor
+(and the PFR) keeps A and B apart in time, the CSTR mixes them. The exercise also shows the
+convention that SciPy only minimises, so a maximum is found as the minimum of the negative.
+\end{solution}
+
+\begin{exercise}[From MATLAB to Python][exr:py-matlab]
+Translate the following MATLAB flash calculation into Python:
+\begin{lstlisting}[language=Matlab]
+z = [0.5 0.5]; T = 95; P = 760;
+K = psat(T) / P;
+rr = @(v) sum(z .* (K - 1) ./ (1 + v * (K - 1)));
+v = fzero(rr, [0 1]);
+x = z ./ (1 + v * (K - 1));  y = K .* x;
+\end{lstlisting}
+\end{exercise}
+\begin{solution}
+\solstep{Approach} Element-wise operators \texttt{.*} and \texttt{./} become \texttt{*} and
+\texttt{/} on NumPy arrays; anonymous functions become \texttt{lambda}; \texttt{fzero} with a
+bracket becomes \texttt{brentq}.
+\solstep{Calculation}
+\begin{lstlisting}
+z = np.array([0.5, 0.5]); T = 95.0; P = 760.0
+K = np.array([psat("benzene", T), psat("toluene", T)]) / P
+rr = lambda v: np.sum(z * (K - 1) / (1 + v * (K - 1)))
+v = brentq(rr, 0, 1)
+x = z / (1 + v * (K - 1)); y = K * x
+\end{lstlisting}
+\solstep{Result} $V/F = 0.431$, $\vect x = (0.405, 0.596)$, $\vect y = (0.626, 0.374)$, as in
+\cref{sec:py-solve}.
+\solstep{Interpretation} The translation is almost line by line. The pitfalls are elsewhere:
+indexing starts at 0, \texttt{*} on NumPy arrays is element-wise (matrix product is \texttt{@}),
+and a slice such as \texttt{x[0:2]} excludes its end point.
+\end{solution}
 
 \section*{Further reading}
 \addcontentsline{toc}{section}{Further reading}

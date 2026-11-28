@@ -39,7 +39,7 @@ the tables below.
 | 2 | Representing Process Alternatives | `ch02_representation` | `ch02_representation.ipynb` |
 | 3 | Flowsheeting and Tearing | `ch03_flowsheeting` | `ch03_flowsheeting.ipynb` |
 | 4 | Reactor Design and Kinetic Parameter Estimation | `ch10_reactor_design` | `ch10_reactor_design.ipynb` |
-| 5 | Simulator-Based Optimisation: Distillation Superstructures | `ch09_simulator_optimization` | `ch09_simulator_optimization.ipynb` |
+| 5 | Simulator-Based Optimisation: Distillation Superstructures | `ch09_simulator_optimization` | `ch09_simulator_optimization.ipynb`, `ch09_exercises.ipynb` |
 | A | Python for Process Engineers | `appA_python` | `appA_python.ipynb` |
 | B | Connecting Python to Aspen Plus | `appB_aspen` | `src/designopt/aspen.py` |
 

@@ -25,15 +25,19 @@ variables. The solution is to drive the simulator from an external program: the 
 calculates, Python decides which design to calculate next (\cref{fig:aspen-loop}).
 
 \begin{figure}[ht]
-  \centering
-  \fbox{\parbox{0.8\textwidth}{\centering\small
-  Python (optimiser) \quad $\xrightarrow{\text{parameters (N, feed stage, \dots)}}$ \quad
-  Aspen Plus (simulator)\\[4pt]
-  Python (optimiser) \quad $\xleftarrow{\text{objective and constraints (duty, purity, \dots)}}$
-  \quad Aspen Plus (simulator)}}
-  \caption{Simulation-based optimisation: the optimiser proposes designs and the simulator
-  evaluates them.}
-  \label{fig:aspen-loop}
+\centering
+\begin{tikzpicture}[every node/.style={font=\scriptsize}]
+  \node[blk,minimum width=3.2cm,minimum height=1.6cm] (py) at (0,0)
+    {\textbf{Python}\\optimiser (enumeration,\\pattern search, Optuna)\\cache, log, restart};
+  \node[blk,fill=orange!10,minimum width=3.2cm,minimum height=1.6cm] (as) at (8.6,0)
+    {\textbf{Aspen Plus}\\RadFrac, DSTWU, \dots\\property methods\\design specifications};
+  \draw[arr] (py.north east) ++(0,-0.3) -- node[above,align=center] {write inputs (\texttt{NSTAGE}, \texttt{FEED\_STAGE}, \dots)\\\texttt{Engine.Run2()}} ($(as.north west)+(0,-0.3)$);
+  \draw[arr] (as.south west) ++(0,0.3) -- node[below,align=center] {read outputs (duties, $R$, purities)\\or ``failed'' $\Rightarrow$ $+\infty$} ($(py.south east)+(0,0.3)$);
+  \node[lbl] at (4.3,0) {COM\\(pywin32)};
+\end{tikzpicture}
+\caption{Simulation-based optimisation: the optimiser proposes designs and the simulator
+evaluates them through the COM interface.}
+\label{fig:aspen-loop}
 \end{figure}
 
 Before scripting, set up the simulation in the graphical interface: components, property method,
@@ -87,7 +91,44 @@ Typical RadFrac nodes are \texttt{Input\textbackslash NSTAGE} (number of stages)
 \texttt{Output\textbackslash REB\_DUTY} and \texttt{Output\textbackslash COND\_DUTY} (duties) and
 \texttt{Output\textbackslash MOLE\_RR} (reflux ratio). Node names can differ between versions;
 always check them in the Variable Explorer. Never request a node that does not exist: depending on
-the version, Aspen may crash.
+the version, Aspen may crash. \Cref{fig:aspen-tree} shows the part of the tree used for a column.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\scriptsize\ttfamily,anchor=west,inner sep=1.5pt}]
+  \node (n0) at (0.0,-0.0) {Root};
+  \node (n1) at (0.5,-0.42) {Data};
+  \draw[gray] ($(n0.south west)+(0.15,0)$) |- (n1.west);
+  \node (n2) at (1.0,-0.84) {Streams};
+  \draw[gray] ($(n1.south west)+(0.15,0)$) |- (n2.west);
+  \node (n3) at (1.5,-1.26) {FEED};
+  \draw[gray] ($(n2.south west)+(0.15,0)$) |- (n3.west);
+  \node (n4) at (2.0,-1.68) {Input};
+  \draw[gray] ($(n3.south west)+(0.15,0)$) |- (n4.west);
+  \node (n5) at (2.5,-2.1) {TEMP, PRES, FLOW};
+  \draw[gray] ($(n4.south west)+(0.15,0)$) |- (n5.west);
+  \node (n6) at (1.0,-2.52) {Blocks};
+  \draw[gray] ($(n1.south west)+(0.15,0)$) |- (n6.west);
+  \node (n7) at (1.5,-2.94) {B1 (RadFrac)};
+  \draw[gray] ($(n6.south west)+(0.15,0)$) |- (n7.west);
+  \node (n8) at (2.0,-3.36) {Input};
+  \draw[gray] ($(n7.south west)+(0.15,0)$) |- (n8.west);
+  \node (n9) at (2.5,-3.78) {NSTAGE};
+  \draw[gray] ($(n8.south west)+(0.15,0)$) |- (n9.west);
+  \node (n10) at (2.5,-4.2) {FEED\_STAGE\textbackslash FEED};
+  \draw[gray] ($(n8.south west)+(0.15,0)$) |- (n10.west);
+  \node (n11) at (2.0,-4.62) {Output};
+  \draw[gray] ($(n7.south west)+(0.15,0)$) |- (n11.west);
+  \node (n12) at (2.5,-5.04) {REB\_DUTY, COND\_DUTY};
+  \draw[gray] ($(n11.south west)+(0.15,0)$) |- (n12.west);
+  \node (n13) at (2.5,-5.46) {MOLE\_RR};
+  \draw[gray] ($(n11.south west)+(0.15,0)$) |- (n13.west);
+\end{tikzpicture}
+\caption{Part of the variable tree of a RadFrac column. The path
+\texttt{\textbackslash Data\textbackslash Blocks\textbackslash B1\textbackslash Input\textbackslash NSTAGE}
+is passed to \texttt{Tree.FindNode}.}
+\label{fig:aspen-tree}
+\end{figure}
 
 \section{Running simulations and reading results}\label{sec:aspen-run}
 
@@ -174,18 +215,119 @@ For several objectives, pass \texttt{directions=["minimize", "minimize"]}, retur
 \texttt{study.best\_trials} to obtain the Pareto set (\companion{Global and Derivative-Free Optimisation}). In MATLAB the NOMAD
 solver of the OPTI toolbox plays the same role.
 
-\section*{Exercises}
-\addcontentsline{toc}{section}{Exercises}
-\begin{enumerate}
-  \item Write a script that opens a RadFrac simulation, changes the number of stages from 20 to
-        60 in steps of 5, and stores the reboiler duty and the reflux ratio in a pandas
-        DataFrame. Plot the results.
-  \item Extend the script with a nested loop over the feed stage and find the optimal design by
-        enumeration. Record the run time per simulation.
-  \item Replace the enumeration by an Optuna study with 50 trials and compare the number of
-        simulations needed.
-  \item Add a cache and a restart of Aspen every 200 runs to your script.
-\end{enumerate}
+\section{Exercises with solutions}\label{sec:aspen-exercises}
+
+These exercises need Windows and Aspen Plus. The solutions give the code and the behaviour to
+expect; the Python column model of \cref{ch:sim} produces the same kind of results without Aspen
+and can be used to test the scripts first.
+
+\begin{exercise}[Scanning the number of stages][exr:aspen-scan]
+Write a script that opens a RadFrac simulation, changes the number of stages from 20 to 60 in
+steps of 5, and stores the reboiler duty and the reflux ratio in a pandas DataFrame. Plot the
+results.
+\end{exercise}
+\begin{solution}
+\solstep{Approach} Open the file once, loop over $N$, write \texttt{NSTAGE}, move the feed stage
+with it (keep it at about the middle, otherwise it may lie below the reboiler), run, wait, read,
+and store one row per run.
+\solstep{Calculation}
+\begin{lstlisting}
+rows = []
+for N in range(20, 61, 5):
+    node(r"\Data\Blocks\B1\Input\NSTAGE").Value = N
+    node(r"\Data\Blocks\B1\Input\FEED_STAGE\FEED").Value = N // 2
+    aspen.Engine.Run2(True)
+    while aspen.Engine.IsRunning:
+        time.sleep(0.2)
+    ok = converged()                     # e.g. read the block status
+    rows.append({"N": N,
+                 "Q_reb": node(r"\Data\Blocks\B1\Output\REB_DUTY").Value if ok else np.nan,
+                 "R": node(r"\Data\Blocks\B1\Output\MOLE_RR").Value if ok else np.nan})
+df = pd.DataFrame(rows)
+df.plot(x="N", y=["Q_reb", "R"], subplots=True, marker="o")
+\end{lstlisting}
+\solstep{Result} With a design specification on the distillate purity, the reflux ratio and the
+duty fall steeply between 20 and about 35 stages and then flatten towards the minimum reflux, as in
+\cref{fig:sim-stages}; with too few stages the design specification fails and the row is
+\texttt{NaN}.
+\solstep{Interpretation} A failed run must be recorded as missing, not as the last converged
+value: reading outputs after a failure returns stale numbers and silently corrupts the table. This
+is the most common error in simulator scripts.
+\end{solution}
+
+\begin{exercise}[Enumeration of the feed stage][exr:aspen-enum]
+Extend the script with a nested loop over the feed stage and find the optimal design by
+enumeration. Record the run time per simulation.
+\end{exercise}
+\begin{solution}
+\solstep{Approach} An inner loop over $N_F$ from about $0.3N$ to $0.7N$; compute the TAC from the
+duties with the cost function of \texttt{designopt.column}; time each run with
+\texttt{time.perf\_counter()}.
+\solstep{Calculation}
+\begin{lstlisting}
+for N in range(20, 61, 5):
+    for NF in range(int(0.3 * N), int(0.7 * N) + 1, 2):
+        t0 = time.perf_counter()
+        r = col.evaluate(N, NF)          # AspenColumn: write, run, wait, read
+        rows.append({"N": N, "NF": NF, "TAC": r["TAC"], "t": time.perf_counter() - t0})
+best = pd.DataFrame(rows).nsmallest(1, "TAC")
+\end{lstlisting}
+\solstep{Result} About 100 runs. A RadFrac run of a BTX column takes typically 0.5--3~s, so the
+enumeration takes a few minutes; with the Python model of \cref{ch:sim} the optimum is $N=37$,
+$N_F = 21$ (\cref{fig:sim-landscape}).
+\solstep{Interpretation} Enumeration is affordable for two integer variables and gives the whole
+landscape, which helps to understand the problem. Runs starting from a very different previous
+design take longer and fail more often; looping over $N_F$ in the inner loop keeps consecutive
+designs similar.
+\end{solution}
+
+\begin{exercise}[Optuna instead of enumeration][exr:aspen-optuna]
+Replace the enumeration by an Optuna study with 50 trials and compare the number of simulations
+needed.
+\end{exercise}
+\begin{solution}
+\solstep{Approach} Use the objective of \cref{sec:aspen-optuna} with \texttt{AspenColumn.evaluate}
+and the TPE sampler; count the simulations and compare the best TAC with the enumeration.
+\solstep{Calculation} \texttt{study.optimize(objective, n\_trials=50)}; then
+\texttt{study.trials\_dataframe()} lists every trial.
+\solstep{Result} With the Python model TPE reaches the enumeration optimum in about 70
+simulations against 178 for the grid (\cref{ch:sim}); with 50 trials it typically ends within 1\,\%
+of the optimum.
+\solstep{Interpretation} The saving grows with the number of variables, because the grid grows
+exponentially and the sampler does not. Infeasible trials (returned as $+\infty$) still cost a
+simulation; restricting $N_F < N$ in the search space instead of penalising it avoids wasting
+trials.
+\end{solution}
+
+\begin{exercise}[Cache and restart][exr:aspen-cache]
+Add a cache and a restart of Aspen every 200 runs to your script.
+\end{exercise}
+\begin{solution}
+\solstep{Approach} Keep a dictionary keyed by the design; count real simulations; close and
+reopen the session every 200 of them; write the cache to disk so that a crashed study can resume.
+\solstep{Calculation}
+\begin{lstlisting}
+cache, n_runs = {}, 0
+def evaluate(N, NF):
+    global session, col, n_runs
+    if (N, NF) in cache:
+        return cache[(N, NF)]
+    if n_runs and n_runs % 200 == 0:
+        session.close()                               # release Aspen's memory
+        session = AspenSession("btx_direct.bkp", visible=False)
+        col = AspenColumn(session, block="B1", feed_stream="F", cost=column_cost)
+    r = col.evaluate(N, NF); n_runs += 1
+    cache[(N, NF)] = r
+    pd.DataFrame([{"N": k[0], "NF": k[1], **v} for k, v in cache.items()]).to_csv("cache.csv")
+    return r
+\end{lstlisting}
+\solstep{Result} Repeated designs cost nothing; memory use stays bounded; an interrupted run
+restarts from \texttt{cache.csv}.
+\solstep{Interpretation} Integer optimisers revisit designs often (Optuna's TPE proposes the same
+integer pair repeatedly near the optimum), so a cache can save 20--40\,\% of the simulations.
+The restart interval is a trade-off between memory growth and the start-up time of Aspen, which is
+several seconds.
+\end{solution}
 
 \section*{Further reading}
 \addcontentsline{toc}{section}{Further reading}
