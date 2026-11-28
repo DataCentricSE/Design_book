@@ -15,7 +15,8 @@ After working through this chapter you will be able to
 \end{objectives}
 
 \begin{notebook}{notebooks/ch12\_model\_based\_doe.ipynb}
-All numbers and figures of this chapter are produced by the companion notebook.
+All numbers and figures of this chapter are produced by the companion notebook. The worked
+solutions of the end-of-chapter exercises are in \texttt{notebooks/ch12\_exercises.ipynb}.
 \end{notebook}
 
 \section{From empirical to model-based design}\label{sec:mbdoe-intro}
@@ -62,7 +63,7 @@ The logarithms and the scaling by $10^4$ put all parameters on a similar numeric
 which helps both the estimation and the design. Writing the Arrhenius law around
 $T_{\mathrm{ref}}$ instead of in the classical form $k = k_0\exp(-E_a/RT)$ is not a cosmetic
 choice: it removes most of the correlation between the pre-exponential factor and the
-activation energy (Exercise~2).
+activation energy (\cref{exr:mbdoe-tref}).
 
 One experiment is a batch run at a chosen constant temperature
 $T\in[\SI{320}{K},\SI{360}{K}]$, in which $c_A$ and $c_C$ are measured at chosen times within
@@ -236,7 +237,7 @@ the optimum puts the measurements where the information is largest, and with a p
 model it would even repeat the same sampling time. In practice one adds constraints, such as a
 minimum spacing between samples or a few samples spread over the whole run, both to respect
 the analytical capacity of the laboratory and to keep the ability to detect model errors.
-Exercise~1 explores how the A and E criteria change the design.
+\Cref{exr:mbdoe-ae} explores how the A and E criteria change the design.
 
 \section{Checking the design by Monte Carlo}\label{sec:mbdoe-mc}
 
@@ -282,6 +283,25 @@ wrong parameter values may be far from optimal. Three remedies are used in pract
   \item \textbf{Prior knowledge.} Use literature values or analogous systems for the first
         design.
 \end{enumerate}
+\Cref{fig:mbdoe-loop} shows the sequential cycle.
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[font=\small, node distance=0.6cm and 1.4cm]
+  \node[blk] (prior) {prior knowledge\\ first experiment};
+  \node[blk, right=of prior] (est) {estimate $\hat{\vect\theta}$\\ (least squares)};
+  \node[blk, right=of est] (des) {design next run:\\ $\max\log\det(\mat F_{\text{old}} + \mat F_{\text{new}})$};
+  \node[blk, below=of des] (exp) {run the\\ experiment};
+  \node[blk, below=of est, fill=green!10] (stop) {precision\\ sufficient?};
+  \draw[arr] (prior) -- (est); \draw[arr] (est) -- (des); \draw[arr] (des) -- (exp);
+  \draw[arr] (exp) -- node[lbl, above]{new data} (stop);
+  \draw[arr] (stop) -- node[lbl, right]{no} (est);
+  \draw[arr] (stop.west) -- ++(-1.0,0) node[left]{yes: use the model};
+\end{tikzpicture}
+\caption{The sequential cycle of model-based design. Each design uses the current estimate of
+the parameters and the information of all experiments made so far.}
+\label{fig:mbdoe-loop}
+\end{figure}
+
 
 \begin{example}[One sequential cycle][ex:mbdoe-seq]
 A first run is made at \SI{340}{K} with the conventional sampling. From one temperature the
@@ -324,23 +344,180 @@ temperature (\cref{fig:mbdoe-sens}) is the simplest example. A near-singular $\m
 a very large condition number, signals practical non-identifiability, and the E or modified E
 criteria are then more useful than D.
 
-\section*{Exercises}
-\addcontentsline{toc}{section}{Exercises}
-\begin{enumerate}
-  \item Compute A- and E-optimal designs. How do the temperatures and sampling times change,
-        and what is the D-efficiency of each?
-  \item Rewrite the model with the classical Arrhenius form $k=k_0\exp(-E_a/RT)$, or
-        equivalently set $T_{\mathrm{ref}} = \SI{300}{K}$, and recompute the correlation matrix of
-        the conventional design. Explain the result.
-  \item Suppose only $c_C$ can be measured. Redo the D-optimal design. Which parameter
-        suffers most, and why?
-  \item Add the constraint that the samples of a run must be at least \SI{8}{min} apart. How
-        much D-efficiency is lost?
-  \item Continue the sequential procedure of \cref{ex:mbdoe-seq}: estimate all four parameters
-        from the three runs and design a fourth run.
-  \item A rival model has the side reaction $\mathrm{C}+\mathrm{B}\rightarrow\mathrm{D}$. Design
-        one run that maximises the difference between the predictions of the two models.
-\end{enumerate}
+\section{Exercises with solutions}\label{sec:mbdoe-exercises}
+
+\begin{exercise}[A- and E-optimal designs][exr:mbdoe-ae]
+Compute A- and E-optimal designs. How do the temperatures and sampling times change, and what is
+the D-efficiency of each?
+\end{exercise}
+\begin{solution}
+\solstep{Approach} Use the same greedy-plus-exchange search over all combinations of three
+temperatures, but maximise $-\operatorname{tr}\mat F^{-1}$ or $\lambda_{\min}(\mat F)$ instead of
+$\log\det\mat F$. Then compare all three designs with each criterion.
+\solstep{Calculation}
+\begin{center}
+\begin{tabular}{lccc}
+\toprule
+ & D-optimal & A-optimal & E-optimal \\
+\midrule
+temperatures [K] & 320, 330, 360 & 320, 325, 360 & 320, 325, 360 \\
+$\log\det\mat F$ & 25.45 & 25.13 & 24.84 \\
+$\operatorname{tr}\mat F^{-1}$ & 0.0237 & 0.0214 & 0.0235 \\
+$\lambda_{\min}(\mat F)$ & 61.7 & 78.8 & 83.0 \\
+SE of $E_{a,1}/10^4$, $E_{a,2}/10^4$ & 0.085, 0.126 & 0.092, 0.110 & 0.106, 0.107 \\
+D-efficiency & 1 & 0.92 & 0.86 \\
+\bottomrule
+\end{tabular}
+\end{center}
+The A- and E-optimal designs move the middle run from 330 to \SI{325}{K} and take three of the
+eight samples of the \SI{320}{K} run at the end (116--\SI{120}{min}) instead of all of them at
+20--\SI{34}{min}.
+\solstep{Result} Each design is best in its own criterion. The A- and E-optimal designs keep 92
+and 86\,\% of the D-efficiency.
+\solstep{Interpretation} The worst-determined parameter of the D-optimal design is $E_{a,2}$, and
+late samples at low temperature carry information about the slow second reaction. The A and E
+criteria therefore spend samples on it, which equalises the standard errors of the two activation
+energies at the expense of $E_{a,1}$ (\cref{fig:mbdoe-criteria}). The three designs share the same
+structure: extreme temperatures, a fast early window at high temperature and late samples at low
+temperature. The choice of criterion fine-tunes a design; it rarely changes it fundamentally.
+\end{solution}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\textwidth]{ch12/criteria_ellipses.pdf}
+  \caption{Linearised 95\,\% confidence ellipses of the conventional, D-, A- and E-optimal
+  designs. The A and E designs shorten the longest axis in the $(\ln k_{2,\mathrm{ref}},
+  E_{a,2})$ plane, at the price of a slightly larger ellipse for $E_{a,1}$.}
+  \label{fig:mbdoe-criteria}
+\end{figure}
+
+\begin{exercise}[The reference temperature][exr:mbdoe-tref]
+Rewrite the model with the classical Arrhenius form $k=k_0\exp(-E_a/RT)$, or equivalently set
+$T_{\mathrm{ref}} = \SI{300}{K}$, and recompute the correlation matrix of the conventional
+design. Explain the result.
+\end{exercise}
+\begin{solution}
+\solstep{Approach} With $T_{\mathrm{ref}} = \SI{300}{K}$ the parameters
+$\ln k_{i,\mathrm{ref}}$ change so that $k_i(T)$ is the same as before:
+$\ln k_i(300) = \ln k_i(340) - E_{a,i}/R\,(1/300 - 1/340)$. Compute the FIM of the conventional
+design in both parametrisations.
+\solstep{Calculation} With $T_{\mathrm{ref}} = \SI{340}{K}$ the largest correlation is $0.54$,
+between $\ln k_{1,\mathrm{ref}}$ and $E_{a,1}$. With $T_{\mathrm{ref}} = \SI{300}{K}$ the
+correlations become $-0.985$ ($\ln k_1$, $E_{a,1}$) and $-0.987$ ($\ln k_2$, $E_{a,2}$). The
+standard errors of $\ln k_{1,\mathrm{ref}}$ and $\ln k_{2,\mathrm{ref}}$ rise from 0.030 and 0.018 to
+0.143 and 0.110. Those of the activation energies do not change.
+\solstep{Result} Placing the reference temperature outside the experimental range makes the
+pre-exponential factor and the activation energy almost perfectly correlated.
+\solstep{Interpretation} The experiments determine $k$ well in the middle of their temperature
+range. A rate constant extrapolated to \SI{300}{K} depends strongly on the slope $E_a$, so any
+error in $E_a$ moves it, and the two estimates become coupled. The information content is the
+same, since the model and the data are the same, but the parametrisation turns it into a long,
+thin, tilted ellipse. Such correlation slows down estimation algorithms and makes the reported
+standard errors misleading. Centring the temperature in the experimental range, as in
+\eqref{eq:mbdoe-arrhenius}, is cheap and should always be done. The classical form with
+$T_{\mathrm{ref}}\to\infty$ is the extreme case.
+\end{solution}
+
+\begin{exercise}[Measuring only C][exr:mbdoe-conly]
+Suppose only $c_C$ can be measured. Redo the D-optimal design. Which parameter suffers most, and
+why?
+\end{exercise}
+\begin{solution}
+\solstep{Approach} Build the information matrices from the sensitivities of $c_C$ alone and repeat
+the D-optimal search.
+\solstep{Calculation} The design keeps its structure: 320, 330 and \SI{360}{K}, with almost the same
+sampling windows. $\log\det\mat F$ falls from 25.45 to 23.10. The standard errors of
+$\ln k_{1,\mathrm{ref}}$ and $E_{a,1}$ double (ratio 2.06 and 2.00), while those of
+$\ln k_{2,\mathrm{ref}}$ and $E_{a,2}$ do not change.
+\solstep{Result} The parameters of the first reaction suffer, both by a factor of two. With the
+conventional design and $c_C$ only, the standard error of $E_{a,1}/10^4$ would be 0.74, that is
+\SI{7.4}{kJ/mol}.
+\solstep{Interpretation} $c_A$ depends only on $k_1$, so it is a direct and clean measurement of
+the first reaction. $c_C$ depends on both reactions, and the information about $k_1$ has to be
+extracted from the rising part of its curve, mixed with the effect of $k_2$. The second reaction
+is seen only through $c_C$ in either case, so nothing is lost there. The analysis tells the
+laboratory which measurement is worth adding: an analysis of A doubles the precision of the main
+reaction's kinetics.
+\end{solution}
+
+\begin{exercise}[Spacing the samples][exr:mbdoe-gap]
+Add the constraint that the samples of a run must be at least \SI{8}{min} apart. How much
+D-efficiency is lost?
+\end{exercise}
+\begin{solution}
+\solstep{Approach} In the greedy and exchange steps allow only candidate times that are at least
+\SI{8}{min} away from the other samples of the same run.
+\solstep{Calculation} The constrained design uses 320, 330 and \SI{355}{K}. The samples of the
+\SI{355}{K} run are spread from 4 to \SI{60}{min}, and the low-temperature runs split their
+samples between an early and a late group. $\log\det\mat F = 23.59$ against 25.45, so the
+D-efficiency is $\exp[(23.59 - 25.45)/4] = 0.63$. The standard error of $E_{a,1}/10^4$ rises from
+0.085 to 0.130.
+\solstep{Result} The spacing constraint costs 37\,\% of the D-efficiency, but the design is still
+twice as efficient as the conventional one (0.30).
+\solstep{Interpretation} The unconstrained optimum packs all samples into the few minutes where
+the sensitivities peak. That is efficient only if the model is right. Spread samples are less
+informative under the model, but they show the whole concentration curve, so a systematic misfit
+would be visible. They also match what a laboratory can analyse. A sensible compromise is to
+accept part of the loss for robustness, and to report the efficiency, so that the price is
+explicit.
+\end{solution}
+
+\begin{exercise}[A second sequential cycle][exr:mbdoe-seq2]
+Continue the sequential procedure of \cref{ex:mbdoe-seq}: estimate all four parameters from the
+three runs and design a fourth run.
+\end{exercise}
+\begin{solution}
+\solstep{Approach} Simulate noisy data for the three runs, estimate all four parameters by
+nonlinear least squares, and choose the temperature and eight sampling times of a fourth run that
+maximise $\log\det(\mat F_3 + \mat F_4)$, both evaluated at the new estimate.
+\solstep{Calculation} The estimate is $(-2.281, -3.890, 4.82, 8.91)$, against the true
+$(-2.303, -3.912, 5.0, 9.0)$: the wrong prior of the activation energies has been corrected. The
+fourth run is at \SI{360}{K} with samples at 2--\SI{16}{min}. Evaluated with the true parameters,
+$\log\det\mat F$ increases from 24.56 to 25.83, and the standard error of $E_{a,1}/10^4$ falls
+from 0.098 to 0.083.
+\solstep{Result} After the fourth run the precision exceeds that of the three-run D-optimal design
+computed with the true parameters (25.45).
+\solstep{Interpretation} The second cycle no longer depends on the prior guess: the data of the
+three runs have already pulled the estimates to within one or two standard errors of the truth.
+The fourth run repeats the most informative experiment, the early high-temperature window, which
+determines $k_1$ at high temperature and hence $E_{a,1}$. Sequential design converges quickly,
+and its stopping rule is simple: stop when the predicted standard errors are small enough for the
+design decision that the model will support.
+\end{solution}
+
+\begin{exercise}[Discriminating rival mechanisms][exr:mbdoe-discr]
+A rival model has the side reaction $\mathrm{C}+\mathrm{B}\rightarrow\mathrm{D}$. Design one run
+that maximises the difference between the predictions of the two models.
+\end{exercise}
+\begin{solution}
+\solstep{Approach} Fit the rival model to the predictions of the true model at the conventional
+design, so that both models agree as well as possible on what has been seen. Then, for each
+candidate temperature, choose the eight sampling times with the largest squared difference
+$\lVert\vect y^{(1)} - \vect y^{(2)}\rVert^2/\sigma^2$ (Hunter--Reiner criterion).
+\solstep{Calculation} Even the best-fitting rival misses the conventional data by 7.6~$\sigma$ on
+average. The most discriminating run is at \SI{350}{K}, sampled at 106--\SI{120}{min}, with a sum
+of squared differences of $2617\,\sigma^2$. At \SI{340}{K} the best eight samples give 1875, and at
+\SI{320}{K} only 19.
+\solstep{Result} Run at a high temperature and sample at the end. There the rival predicts that C
+stops reacting once B is used up, while the true model predicts that C keeps decaying
+(\cref{fig:mbdoe-discr}).
+\solstep{Interpretation} The two mechanisms differ in what happens when B runs out. With
+$\mathrm{C}+\mathrm{B}\rightarrow\mathrm{D}$ the destruction of C stops; with
+$\mathrm{C}\rightarrow\mathrm{D}$ it continues. The discriminating experiment is therefore a long
+run in which B is exhausted early, at a high temperature. At \SI{320}{K} the reactions are too slow
+to reach that regime. In this case the conventional design would already reject the rival, but in
+general a run designed in this way should be made \emph{before} the precision design, because a
+precise estimate of the parameters of a wrong model is of little use.
+\end{solution}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\textwidth]{ch12/discrimination.pdf}
+  \caption{Predictions of the true model (solid) and of the best-fitting rival with
+  $\mathrm{C}+\mathrm{B}\rightarrow\mathrm{D}$ (dashed) at \SI{340}{K} and at the most
+  discriminating temperature, \SI{350}{K}, with its sampling times (grey lines).}
+  \label{fig:mbdoe-discr}
+\end{figure}
 
 \section*{Further reading}
 \addcontentsline{toc}{section}{Further reading}
