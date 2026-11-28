@@ -8,3 +8,4 @@ scikit-learn>=1.4
 networkx>=3.0
 jupyter
 nbformat
+optuna>=3.0

@@ -1,22 +1,194 @@
 \chapter{Connecting Python to Aspen Plus}\label{app:aspen}
 
-\chapterstatus{Outline only. The text will be written from the source material below.}
-\source{Kolonna\_optimalizálás.pptx; Python\_Aspen\_alap\_parancsok.py; AspenPlus\_Matlab\_Link\_start.m}
+\begin{objectives}
+After working through this appendix you will be able to
+\begin{itemize}
+  \item open and run an Aspen Plus simulation from Python through the COM interface;
+  \item find any input or output variable in the variable tree and read or write it;
+  \item add and remove blocks and streams from a script;
+  \item write robust optimisation loops that survive simulator failures and do not exhaust the
+        memory;
+  \item connect an Aspen Plus model to an optimiser such as Optuna or the methods of
+        \cref{ch:global}.
+\end{itemize}
+\end{objectives}
 
-\begin{notebook}{notebooks/appB\_aspen.ipynb}
-Planned.
+\begin{notebook}{src/designopt/aspen.py}
+The wrapper classes \texttt{AspenSession} and \texttt{AspenColumn} used in \cref{ch:sim}. They need
+Windows, Aspen Plus and the \texttt{pywin32} package, and are not run when the book is built.
 \end{notebook}
 
-\section{COM automation with pywin32}
+Flowsheet simulators are excellent at calculating a given design, but their built-in tools for
+optimisation are limited. A \emph{Sensitivity} block can scan one or two variables, but a full
+scan of many variables takes far too long, and the built-in optimiser handles only continuous
+variables. The solution is to drive the simulator from an external program: the simulator
+calculates, Python decides which design to calculate next (\cref{fig:aspen-loop}).
 
-\section{Navigating the variable tree}
+\begin{figure}[ht]
+  \centering
+  \fbox{\parbox{0.8\textwidth}{\centering\small
+  Python (optimiser) \quad $\xrightarrow{\text{parameters (N, feed stage, \dots)}}$ \quad
+  Aspen Plus (simulator)\\[4pt]
+  Python (optimiser) \quad $\xleftarrow{\text{objective and constraints (duty, purity, \dots)}}$
+  \quad Aspen Plus (simulator)}}
+  \caption{Simulation-based optimisation: the optimiser proposes designs and the simulator
+  evaluates them.}
+  \label{fig:aspen-loop}
+\end{figure}
 
-\section{Running simulations and reading results}
+Before scripting, set up the simulation in the graphical interface: components, property method,
+feed streams, blocks and design specifications. Run it once by hand and make sure it converges.
+Scripts change parameters of a working model; they should not be used to build a model from
+scratch.
 
-\section{Adding and removing blocks and streams}
+\section{COM automation with pywin32}\label{sec:aspen-com}
 
-\section{Memory management and robustness}
+Aspen Plus exposes its object model through Microsoft COM. In Python the \texttt{pywin32} package
+(\texttt{pip install pywin32}) provides the client:
+\begin{lstlisting}
+import os
+import win32com.client as win32
+
+os.chdir(r"D:\design\btx")                       # folder of the simulation file
+aspen = win32.gencache.EnsureDispatch("Apwn.Document")
+aspen.InitFromArchive2(os.path.abspath("btx_direct.bkp"))
+aspen.Visible = True                             # show the GUI (False: run in background)
+aspen.SuppressDialogs = True                     # no pop-up windows that block the script
+\end{lstlisting}
+\texttt{EnsureDispatch} starts the most recent registered version. A specific version is
+selected with its program identifier, for example \texttt{"Apwn.Document.37.0"} for V11 (33.0 is
+V8.8, 35.0 is V9, 36.0 is V10). The same interface is used from MATLAB with
+\texttt{actxserver('Apwn.Document.37.0')}, so the scripts of earlier courses translate line by line.
+
+\section{Navigating the variable tree}\label{sec:aspen-tree}
+
+Every input and result is a node of a tree. The tree is explored in the GUI under
+\emph{Customize $\to$ Variable Explorer}: \emph{Root $\to$ Data $\to$ Streams} or \emph{Blocks}
+$\to$ the stream or block $\to$ \emph{Input} (values you write) or \emph{Output} (values you read)
+$\to$ the variable, down to the last level of the branch. The path shown there can be used
+directly:
+\begin{lstlisting}
+node = aspen.Tree.FindNode(r"\Data\Streams\BENZENE\Output\MASSFRAC\MIXED\BENZENE")
+print(node.Value)
+\end{lstlisting}
+Equivalently, the tree can be walked with \texttt{Elements}; two helper functions save typing:
+\begin{lstlisting}
+def blocks():
+    return aspen.Tree.Elements("Data").Elements("Blocks")
+
+def streams():
+    return aspen.Tree.Elements("Data").Elements("Streams")
+
+p = streams().Elements("S1").Elements("Input").Elements("PRES").Elements("MIXED")
+p.Value = 10                                      # write the pressure of stream S1
+\end{lstlisting}
+Typical RadFrac nodes are \texttt{Input\textbackslash NSTAGE} (number of stages),
+\texttt{Input\textbackslash FEED\_STAGE\textbackslash<stream>} (feed stage),
+\texttt{Output\textbackslash REB\_DUTY} and \texttt{Output\textbackslash COND\_DUTY} (duties) and
+\texttt{Output\textbackslash MOLE\_RR} (reflux ratio). Node names can differ between versions;
+always check them in the Variable Explorer. Never request a node that does not exist: depending on
+the version, Aspen may crash.
+
+\section{Running simulations and reading results}\label{sec:aspen-run}
+
+\texttt{Engine.Run2()} starts the calculation. The script must wait until the engine has
+finished before it reads results, otherwise it reads stale values or crashes:
+\begin{lstlisting}
+import time
+aspen.Engine.Run2(True)                          # asynchronous run
+while aspen.Engine.IsRunning:
+    time.sleep(0.5)
+duty = aspen.Tree.FindNode(r"\Data\Blocks\B1\Output\REB_DUTY").Value
+\end{lstlisting}
+After every run, check whether the simulation converged, for example by reading the run status or
+the errors of the block, and treat a failed run as an infeasible design. In an optimisation this is
+the extreme barrier of \cref{sec:glob-mads}: return $+\infty$ (or a large penalty) and let the
+optimiser move on. Results can be saved with \texttt{aspen.Save()}, so that a converged state is
+available when the file is opened again.
+
+\section{Adding and removing blocks and streams}\label{sec:aspen-blocks}
+
+Structural changes, needed when a superstructure is explored by script, use \texttt{Elements.Add}
+with the syntax \texttt{"name!TYPE"}:
+\begin{lstlisting}
+streams().Elements.Add("S2!MATERIAL")            # stream types: MATERIAL, HEAT, WORK
+blocks().Elements.Add("B1!DSTWU")                # e.g. RCSTR, RPlug, DSTWU, RadFrac,
+                                                 # Flash2, Mixer, Heater, Splitter, RYield
+ports = blocks().Elements("B1").Elements("Ports")
+ports.Elements("F(IN)").Elements.Add("S1")       # connect S1 to the feed port of B1
+ports.Elements("F(IN)").Elements.Remove("S1")    # disconnect
+streams().Elements.Remove("S2")                  # first call disconnects, second deletes
+\end{lstlisting}
+In practice it is usually more robust to build the complete superstructure in the GUI and switch
+alternatives on and off, for example by setting split fractions to zero or by deactivating blocks,
+than to add and remove units during an optimisation.
+
+\section{Memory management and robustness}\label{sec:aspen-memory}
+
+Long optimisation runs expose weaknesses of the COM link:
+\begin{itemize}
+  \item Aspen Plus can accumulate memory during thousands of runs. Watch the Task Manager. Close
+        and restart the simulator every few hundred evaluations, and store all results on disk so
+        that the optimisation can be resumed:
+\begin{lstlisting}
+aspen.Close()
+aspen.Quit()
+del aspen
+\end{lstlisting}
+  \item A run that does not converge can leave the model in a bad state, so that the next run
+        fails too, even with a good design. Reinitialise (\texttt{aspen.Reinit()}) after a
+        failure, or restore a converged base case.
+  \item Convergence depends on the starting point. Changing the number of stages by a large step
+        may fail where a sequence of small steps succeeds. Ordering the evaluations, or
+        initialising from the nearest converged design, makes the objective smoother.
+  \item Simulator results are noisy at the level of the convergence tolerances. Finite-difference
+        gradients amplify this noise; derivative-free or surrogate-based methods
+        (\cref{ch:global,ch:bo}) are therefore often the better choice.
+  \item Cache results: an optimiser may request the same integer design twice, and a dictionary
+        keyed by the design avoids a second simulation.
+\end{itemize}
+
+\section{Optimisation with Optuna}\label{sec:aspen-optuna}
+
+Optuna (\texttt{pip install optuna}) is a convenient optimisation framework for simulators. It
+handles integer, continuous and categorical variables, keeps a record of all trials, and offers
+several samplers, among them the tree-structured Parzen estimator (TPE), CMA-ES and NSGA-II for
+multi-objective problems. An objective function receives a \texttt{trial}, asks it for parameter
+values, runs the simulation and returns the objective:
+\begin{lstlisting}
+import optuna
+
+def objective(trial):
+    N = trial.suggest_int("N", 15, 80)
+    NF = trial.suggest_int("NF", 2, 70)
+    if NF >= N:
+        return float("inf")                       # infeasible combination
+    return column.evaluate(N, NF)["TAC"]          # one Aspen run
+
+sampler = optuna.samplers.TPESampler(seed=0)      # or NSGAIISampler(population_size=20)
+study = optuna.create_study(direction="minimize", sampler=sampler)
+study.optimize(objective, n_trials=100, n_jobs=1) # one Aspen instance: n_jobs=1
+print(study.best_params, study.best_value)
+\end{lstlisting}
+For several objectives, pass \texttt{directions=["minimize", "minimize"]}, return a tuple, and use
+\texttt{study.best\_trials} to obtain the Pareto set (\cref{sec:glob-pareto}). In MATLAB the NOMAD
+solver of the OPTI toolbox plays the same role.
 
 \section*{Exercises}
+\addcontentsline{toc}{section}{Exercises}
+\begin{enumerate}
+  \item Write a script that opens a RadFrac simulation, changes the number of stages from 20 to
+        60 in steps of 5, and stores the reboiler duty and the reflux ratio in a pandas
+        DataFrame. Plot the results.
+  \item Extend the script with a nested loop over the feed stage and find the optimal design by
+        enumeration. Record the run time per simulation.
+  \item Replace the enumeration by an Optuna study with 50 trials and compare the number of
+        simulations needed.
+  \item Add a cache and a restart of Aspen every 200 runs to your script.
+\end{enumerate}
 
 \section*{Further reading}
+\addcontentsline{toc}{section}{Further reading}
+The Aspen Plus documentation on the automation interface describes the object model in full.
+\citet{audet2017} discuss the theory of black-box optimisation behind the methods used with
+simulators.

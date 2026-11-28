@@ -1,22 +1,144 @@
 \chapter{Python for Process Engineers}\label{app:python}
 
-\chapterstatus{Outline only. The text will be written from the source material below.}
-\source{Python\_gyakorlás\_v01.ppt; MATLAB\_gyakorló\_feladatok\_v01.docx}
+\begin{objectives}
+After working through this appendix you will be able to
+\begin{itemize}
+  \item set up a Python environment for the companion notebooks;
+  \item use NumPy arrays and pandas tables for engineering calculations;
+  \item plot results with Matplotlib;
+  \item solve algebraic equations, ODEs and optimisation problems with SciPy;
+  \item choose the right library for the optimisation problems of this book.
+\end{itemize}
+\end{objectives}
 
 \begin{notebook}{notebooks/appA\_python.ipynb}
-Planned.
+Vapour pressures, bubble points and a flash calculation for benzene--toluene, a batch reactor
+with \texttt{solve\_ivp}, and the optimisation of its batch time.
 \end{notebook}
 
-\section{Environment set-up}
+This appendix is a compact reference for readers who know programming, for example from MATLAB,
+but are new to the scientific Python stack. It is not a Python course; good tutorials are listed at
+the end.
 
-\section{NumPy and SciPy essentials}
+\section{Environment set-up}\label{sec:py-setup}
 
-\section{Plotting with Matplotlib}
+The notebooks need Python 3.10 or newer and the packages listed in \texttt{requirements.txt} of the
+companion repository. A virtual environment keeps them separate from other projects:
+\begin{lstlisting}[language=bash]
+git clone https://github.com/DataCentricSE/Design_book.git
+cd Design_book
+python -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+jupyter lab
+\end{lstlisting}
+The Anaconda distribution or VS Code with the Jupyter extension work equally well. Every notebook
+starts with the same set-up cell: it imports NumPy, pandas and Matplotlib, adds the folder
+\texttt{src} to the search path so that the shared models in \texttt{designopt} can be imported,
+and defines the folder where figures are saved. The notebooks are self-contained apart from these
+models and can also be opened in Google Colab after uploading \texttt{src}.
 
-\section{Solving ODEs and algebraic equations}
+\section{NumPy and SciPy essentials}\label{sec:py-numpy}
 
-\section{Optimisation libraries used in this book}
+NumPy arrays are the equivalent of MATLAB matrices, with three differences that cause most
+beginner errors: indexing starts at 0, slices exclude the end (\texttt{x[0:3]} has three
+elements), and \texttt{*} is element-wise; matrix multiplication is \texttt{@}. Operations on
+whole arrays replace loops:
+\begin{lstlisting}
+antoine = {"benzene": (6.90565, 1211.033, 220.790),
+           "toluene": (6.95464, 1344.800, 219.482)}
+psat = lambda c, T: 10 ** (antoine[c][0] - antoine[c][1] / (antoine[c][2] + T))
+T = np.linspace(80, 111, 7)        # seven temperatures at once
+p_B = psat("benzene", T)           # seven vapour pressures, no loop
+\end{lstlisting}
+pandas adds labelled tables (\texttt{DataFrame}), convenient for experimental plans, results of
+parameter scans and reading Excel or CSV files (\texttt{pd.read\_excel}, \texttt{pd.read\_csv}).
+SciPy provides the numerical algorithms: \texttt{scipy.optimize} (roots, minimisation, linear and
+mixed-integer programming, least squares), \texttt{scipy.integrate} (ODEs, quadrature),
+\texttt{scipy.linalg}, \texttt{scipy.stats} and \texttt{scipy.interpolate}.
+
+\section{Plotting with Matplotlib}\label{sec:py-plot}
+
+The object-oriented interface gives full control and is used throughout the book:
+\begin{lstlisting}
+fig, ax = plt.subplots(figsize=(5, 3.5))
+ax.plot(x, T_bubble, label="bubble point")
+ax.plot(y, T_bubble, label="dew point")
+ax.set_xlabel("mole fraction of benzene"); ax.set_ylabel("T [C]")
+ax.legend(); fig.tight_layout()
+fig.savefig("txy.pdf")             # vector graphics for LaTeX
+\end{lstlisting}
+Save figures for documents as PDF, which stays sharp at any scale. \Cref{fig:py-txy} was produced by
+the notebook in this way.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.8\textwidth]{appA/txy.pdf}
+  \caption{$T$--$x$--$y$ and $x$--$y$ diagrams of benzene--toluene at \SI{760}{mmHg} (ideal
+  mixture, Antoine vapour pressures).}
+  \label{fig:py-txy}
+\end{figure}
+
+\section{Solving ODEs and algebraic equations}\label{sec:py-solve}
+
+\paragraph{Single equations.} \texttt{brentq(f, a, b)} finds a root in a bracketing interval and
+never fails if $f(a)$ and $f(b)$ have opposite signs. The bubble point of an equimolar
+benzene--toluene mixture, $\sum_i x_ip_i^\circ(T) = P$, is \SI{92.1}{\celsius}.
+
+\paragraph{Systems of equations.} \texttt{fsolve(F, x0)} solves $\vect F(\vect x) = \vect 0$ from an
+initial guess (the equivalent of MATLAB's \texttt{fsolve}); \texttt{scipy.optimize.root} offers
+more methods. The Rachford--Rice equation of an isothermal flash at \SI{95}{\celsius} gives a
+vapour fraction of 0.431 for the equimolar mixture.
+
+\paragraph{ODEs.} \texttt{solve\_ivp(rhs, (t0, tf), y0)} integrates $\dot{\vect y} =
+\vect f(t, \vect y)$; the right-hand side has the signature \texttt{rhs(t, y)}, with time first,
+as in MATLAB's \texttt{ode45}. Use \texttt{method="LSODA"} or \texttt{"BDF"} for stiff systems,
+tight tolerances (\texttt{rtol=1e-8}) when the solution is differentiated or used inside an
+optimiser, and \texttt{dense\_output=True} to evaluate the solution at any time. For the
+reactions A $\to$ B $\to$ C with $k_1 = 0.5$ and $k_2 = \SI{0.2}{h^{-1}}$, the concentration of B
+is maximal after \SI{3.05}{h}, in agreement with the analytic value $\ln(k_1/k_2)/(k_1-k_2)$.
+
+\section{Optimisation libraries used in this book}\label{sec:py-opt}
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{lXl}
+\toprule
+Problem & Function or package & Chapter \\
+\midrule
+LP & \texttt{scipy.optimize.linprog} (HiGHS) & \ref{ch:lp}, \ref{ch:duality} \\
+MILP & \texttt{scipy.optimize.milp} (HiGHS); Pyomo or PuLP for larger models & \ref{ch:milp} \\
+NLP, local & \texttt{minimize} (\texttt{SLSQP}, \texttt{trust-constr}, \texttt{BFGS},
+             \texttt{Nelder-Mead}), \texttt{minimize\_scalar} & \ref{ch:nlp} \\
+Least squares & \texttt{least\_squares}, \texttt{curve\_fit} & \ref{ch:nlp}, \ref{ch:reactor} \\
+Global, derivative-free & \texttt{differential\_evolution}, \texttt{designopt.metaheuristics},
+             Optuna, NOMAD (\texttt{PyNomadBBO}) & \ref{ch:global}, \ref{ch:sim} \\
+Design of experiments & \texttt{pyDOE3}, \texttt{scipy.stats.qmc}, \texttt{statsmodels} &
+             \ref{ch:doe}, \ref{ch:mbdoe} \\
+Surrogates, BO & \texttt{scikit-learn} Gaussian processes, \texttt{designopt.bayesopt} &
+             \ref{ch:bo} \\
+Graphs & \texttt{networkx} & \ref{ch:repr} \\
+\bottomrule
+\end{tabularx}
+\end{center}
+Two conventions of SciPy deserve attention. All solvers minimise, so a maximisation is written as
+the minimisation of the negative objective. Inequality constraints of \texttt{minimize} are
+written as $c(\vect x)\ge0$, the opposite sign of the convention $g(\vect x)\le0$ used in the
+text.
 
 \section*{Exercises}
+\addcontentsline{toc}{section}{Exercises}
+\begin{enumerate}
+  \item Compute the dew-point temperature of benzene--toluene as a function of the vapour
+        composition with \texttt{brentq}.
+  \item Integrate the batch reactor with \texttt{method="LSODA"} and compare the number of
+        right-hand-side evaluations (\texttt{sol.nfev}) with the default method.
+  \item Find the residence time that maximises the outlet concentration of B in a CSTR for the
+        same reactions, and compare it with the batch time.
+  \item Translate one of your own MATLAB scripts into Python.
+\end{enumerate}
 
 \section*{Further reading}
+\addcontentsline{toc}{section}{Further reading}
+The official tutorials of NumPy, SciPy, pandas and Matplotlib are excellent starting points. The
+SciPy documentation describes every solver used in this book with its options and references.
