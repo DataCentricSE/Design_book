@@ -16,7 +16,8 @@ After working through this chapter you will be able to
 
 \begin{notebook}{notebooks/ch07\_nlp.ipynb}
 A KKT example, the Hessian test, golden-section search, four local methods on the Rosenbrock
-function, the optimal operation of the CSTR with SQP, and a nonlinear least-squares fit.
+function, the optimal operation of the CSTR with SQP, and a nonlinear least-squares fit. The worked solutions of the end-of-chapter exercises are in
+\texttt{notebooks/ch07\_exercises.ipynb}.
 \end{notebook}
 
 \section{Problem statement, local and global minima}\label{sec:nlp-problem}
@@ -99,9 +100,18 @@ shows that the Hessian $\mat H$ decides. If $\mat H$ is positive definite (all e
 positive), $\vect x^*$ is a strict local minimum; if negative definite, a maximum; if it has
 eigenvalues of both signs, a saddle point. For example, $f = x_1^3 - 3x_1 + x_2^2$ has stationary
 points $(\pm1, 0)$. The Hessian $\operatorname{diag}(6x_1, 2)$ has eigenvalues $(6, 2)$ at
-$(1,0)$, a minimum, and $(-6, 2)$ at $(-1,0)$, a saddle point. For constrained problems the
+$(1,0)$, a minimum, and $(-6, 2)$ at $(-1,0)$, a saddle point (\cref{fig:nlp-stationary}). For constrained problems the
 Hessian of the Lagrangian must be positive definite on the tangent space of the active
 constraints.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.95\textwidth]{ch07/stationary.pdf}
+  \caption{Left: contours of $f = x_1^3 - 3x_1 + x_2^2$ with a minimum and a saddle point. Right:
+  two cuts through the saddle point. Along $x_1$ it is a maximum (negative eigenvalue), along $x_2$
+  a minimum (positive eigenvalue). The gradient vanishes, but the point is not a minimum.}
+  \label{fig:nlp-stationary}
+\end{figure}
 
 \section{Convexity}\label{sec:nlp-convex}
 
@@ -139,8 +149,17 @@ $\tau$: too short a residence time leaves A unconverted, too long a time lets C 
 Golden-section search on $[1, 100]$~min with tolerance $10^{-3}$ needs 26 evaluations and finds
 $\tau^* = \SI{21.86}{min}$ with $Y_C = 0.401$. The interval widths are 99, 61.2, 37.8, 23.4,
 14.4, \dots, shrinking by 0.618 each time. SciPy's Brent method finds the same point with 14
-evaluations.
+evaluations. \Cref{fig:nlp-golden} shows how the bracket closes in on the optimum.
 \end{example}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.65\textwidth]{ch07/golden.pdf}
+  \caption{Golden-section search on the yield of C (\cref{ex:nlp-golden}). Bottom: the bracket
+  $[a,b]$ (bars) and the two interior points (ticks) of the first eight iterations. One interior
+  point is reused in each iteration.}
+  \label{fig:nlp-golden}
+\end{figure}
 
 \section{Nelder--Mead simplex}\label{sec:nlp-nm}
 
@@ -174,6 +193,25 @@ $f(\vect x_k+\alpha\vect d_k)\le f(\vect x_k) + c\,\alpha\nabla f_k\T\vect d_k$ 
         and adjust $\Delta_k$ according to how well the model predicted the actual decrease. They
         handle indefinite Hessians naturally.
 \end{description}
+\Cref{fig:nlp-methods} orders the methods by the information they use.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[font=\small, node distance=0.35cm,
+  m/.style={blk, minimum width=2.6cm, minimum height=1.25cm, text width=2.5cm}]
+  \node[m] (nm) {\textbf{Nelder--Mead}\\ $f$ only\\ no guarantee};
+  \node[m, right=of nm] (sd) {\textbf{Steepest descent}\\ $f$, $\nabla f$\\ linear};
+  \node[m, right=of sd] (qn) {\textbf{Quasi-Newton}\\ $f$, $\nabla f$, $\mat B_k\approx\mat H$\\ superlinear};
+  \node[m, right=of qn] (nt) {\textbf{Newton}\\ $f$, $\nabla f$, $\mat H$\\ quadratic};
+  \draw[arr, very thick, gray] ([yshift=-0.35cm]nm.south west) -- node[below, font=\footnotesize]{more
+    information per iteration, fewer iterations, more cost per iteration} ([yshift=-0.35cm]nt.south east);
+\end{tikzpicture}
+\caption{Local methods ordered by the information they use and their convergence rate near a
+minimum. Rosenbrock function from $(-1.2,1)$: Nelder--Mead 101, BFGS 32 and Newton 21 iterations;
+steepest descent did not converge in 5000.}
+\label{fig:nlp-methods}
+\end{figure}
+
 
 \begin{example}[The Rosenbrock function][ex:nlp-rosenbrock]
 The function $f = 100(x_2-x_1^2)^2 + (1-x_1)^2$ has its minimum at $(1,1)$ at the bottom of a
@@ -278,26 +316,136 @@ $P(t) = K/(1 + e^{-r(t-t_0)})$ using \texttt{scipy.optimize.least\_squares}. The
 $K = 444\pm36$ million, $r = 0.0216\pm0.0010$~1/year and $t_0 = 1977\pm8$. The fit is good within
 the data range, but the prediction for 2020, 317 million, falls short of the census value of 331
 million. Extrapolating an empirical model beyond the data is risky, and the standard errors of
-the parameters do not capture model error.
+the parameters do not capture model error (\cref{fig:nlp-logistic}).
 \end{example}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.55\textwidth]{ch07/logistic_fit.pdf}
+  \caption{Logistic model fitted to the US census population, 1790--2000 (\cref{ex:nlp-logistic}).}
+  \label{fig:nlp-logistic}
+\end{figure}
 
 The same machinery estimates kinetic parameters from batch experiments in \companion{Reactor Design and Kinetic Parameter Estimation}.
 
-\section*{Exercises}
-\addcontentsline{toc}{section}{Exercises}
-\begin{enumerate}
-  \item Solve \cref{ex:nlp-kkt} without $g_2$. Which point is optimal, and what is $\mu_1$?
-        Verify graphically.
-  \item Use the multiplier of \cref{ex:nlp-kkt} to predict the change of $f^*$ when $g_2$ is
-        relaxed to $x_1 + x_2\le2.1$. Check by re-solving.
-  \item How many evaluations does golden-section search need to reduce an interval of length
-        $L_0$ to $\varepsilon$? Check your formula on \cref{ex:nlp-golden} with
-        $\varepsilon = 10^{-6}$.
-  \item Repeat the CSTR optimisation without scaling. Does SLSQP still find the optimum from all
-        starting points?
-  \item Fit the population data from 1790 to 1950 only and predict 2000. Compare the prediction
-        error with the standard errors.
-\end{enumerate}
+\section{Exercises with solutions}\label{sec:nlp-exercises}
+
+\begin{exercise}[One active constraint][exr:nlp-oneactive]
+Solve \cref{ex:nlp-kkt} without $g_2$. Which point is optimal, and what is $\mu_1$? Verify
+graphically.
+\end{exercise}
+\begin{solution}
+\solstep{Approach} The unconstrained minimum $(2,1)$ violates $g_1$, so $g_1$ must be active:
+$x_2 = x_1^2$. Stationarity then gives two equations for $x_1$ and $\mu_1$.
+\solstep{Calculation} $2(x_1-2) + 2\mu_1x_1 = 0$ and $2(x_2-1) - \mu_1 = 0$. With $x_2 = x_1^2$
+the second gives $\mu_1 = 2(x_1^2-1)$; substituting into the first gives $2x_1^3 - x_1 - 2 = 0$,
+whose real root is $x_1 = 1.1654$. Hence $\vect x^* = (1.1654, 1.3581)$, $f^* = 0.8248$ and
+$\mu_1 = 0.716 > 0$. SLSQP returns the same point.
+\solstep{Result} The optimum moves along the parabola from $(1,1)$ to $(1.165, 1.358)$, and the
+objective falls from 1 to 0.825. In \cref{fig:nlp-kkt} this is the point where a contour circle
+around $(2,1)$ touches the parabola.
+\solstep{Interpretation} The new point has $x_1 + x_2 = 2.52$: it is exactly the region that
+$g_2$ cut off. With one active constraint, $-\nabla f$ must be parallel to $\nabla g_1$, so the
+contour is tangent to the constraint curve. The positive multiplier confirms that $g_1$ really
+holds the solution back.
+\end{solution}
+
+\begin{exercise}[Multipliers as sensitivities][exr:nlp-sens]
+Use the multiplier of \cref{ex:nlp-kkt} to predict the change of $f^*$ when $g_2$ is relaxed to
+$x_1 + x_2\le2.1$. Check by re-solving. What happens for $x_1+x_2\le2.5$?
+\end{exercise}
+\begin{solution}
+\solstep{Approach} Relaxing $g_2\le0$ to $g_2\le\varepsilon$ changes the optimum by about
+$-\mu_2\varepsilon$, with $\mu_2 = 2/3$.
+\solstep{Calculation}
+\begin{center}
+\begin{tabular}{lrrr}
+\toprule
+right-hand side & predicted $\Delta f^*$ & re-solved $\Delta f^*$ & new $\vect x^*$ \\
+\midrule
+2.01 & $-0.0067$ & $-0.0066$ & (1.003, 1.007) \\
+2.1 & $-0.0667$ & $-0.0604$ & (1.033, 1.067) \\
+2.5 & $-0.3333$ & $-0.1748$ & (1.158, 1.342) \\
+\bottomrule
+\end{tabular}
+\end{center}
+\solstep{Result} For 2.1 the prediction is $-0.067$, and re-solving gives $-0.060$. For small
+changes the agreement is excellent; for 2.5 the prediction is wrong by a factor of two.
+\solstep{Interpretation} The multiplier is a derivative. It is exact only in the limit, and the
+error grows with the curvature of $f^*(\varepsilon)$. Beyond $x_1+x_2 = 2.52$, the constraint becomes
+inactive (\cref{exr:nlp-oneactive}) and relaxing it further gains nothing. As in LP
+(\cref{ch:duality}), a multiplier should always be quoted together with the range in which it is
+meaningful.
+\end{solution}
+
+\begin{exercise}[Cost of golden-section search][exr:nlp-golden]
+How many evaluations does golden-section search need to reduce an interval of length $L_0$ to
+$\varepsilon$? Check your formula on \cref{ex:nlp-golden} with $\varepsilon = 10^{-6}$.
+\end{exercise}
+\begin{solution}
+\solstep{Approach} The first iteration costs two evaluations, every further one costs one and
+shrinks the interval by $\rho = 0.618$.
+\solstep{Calculation} After $k$ reductions the length is $\rho^kL_0\le\varepsilon$, so
+$k = \lceil\ln(\varepsilon/L_0)/\ln\rho\rceil$ and $n = 2 + k$. With $L_0 = 99$: for
+$\varepsilon = 10^{-3}$, $k = 24$ and $n = 26$; for $\varepsilon = 10^{-6}$, $k = 39$ and $n = 41$.
+The implementation in the notebook needs exactly 26 and 41 evaluations.
+\solstep{Result} $n = 2 + \lceil\ln(\varepsilon/L_0)/\ln0.618\rceil$, which is 41 for
+$\varepsilon = 10^{-6}$.
+\solstep{Interpretation} Every additional decimal digit of accuracy costs
+$\ln10/\ln(1/0.618)\approx4.8$ evaluations, whatever the function. That is linear convergence. Brent's
+method uses the smoothness of the function and converges superlinearly near the optimum, which
+is why it needed only 14 evaluations in \cref{ex:nlp-golden}. For a yield, three or four digits
+of $\tau$ are more than the model accuracy justifies.
+\end{solution}
+
+\begin{exercise}[The effect of scaling][exr:nlp-scaling]
+Repeat the CSTR optimisation of \cref{sec:nlp-cstr} without scaling, using SLSQP with default
+tolerances and the same eight starting points. Does SLSQP still find the optimum from all
+starting points?
+\end{exercise}
+\begin{solution}
+\solstep{Approach} Optimise directly over $(\tau, T, r)$ with bounds, and compare the result and
+the number of function evaluations with the scaled runs.
+\solstep{Calculation} The scaled runs reach $\Phi = 0.2781$ from all eight starts with 29--43
+evaluations. The unscaled runs need 60--132 evaluations. Seven reach the optimum, but one stops at
+$\tau = 16.3$~min, $T = 336.7$~K, $r = 1.27$ with $\Phi = 0.2763$.
+\solstep{Result} Without scaling, SLSQP is two to three times slower, and one run in eight stops
+early, 0.7\,\% below the optimum.
+\solstep{Interpretation} The early stop lies on the ridge of \cref{fig:nlp-ridge}, where the
+margin is very flat. In unscaled variables, a step of 1~K and a step of 1 in $r$ are treated as
+equally large, although one is 2\,\% of the range of $T$ and the other 50\,\% of the range of $r$.
+The quasi-Newton Hessian is badly conditioned, the steps along the ridge are tiny, and the
+termination test on the change in $f$ is met before the optimum is reached. Scaling all variables
+to $[0,1]$ costs one line of code and removes the problem.
+\end{solution}
+
+\begin{exercise}[Extrapolating a fitted model][exr:nlp-extrap]
+Fit the population data from 1790 to 1950 only and predict 2000. Compare the prediction error
+with the standard errors.
+\end{exercise}
+\begin{solution}
+\solstep{Approach} Repeat the least-squares fit on the first 17 points, propagate the parameter
+covariance to the prediction, $\sigma_P^2 = \nabla_pP\T\mat C\,\nabla_pP$, and compare with the
+census.
+\solstep{Calculation} The fit gives $K = 200\pm6$ million, $r = 0.0308\pm0.0008$~1/year and
+$t_0 = 1916\pm2$. The prediction for 2000 is $186\pm4$ million; the census gave 281.4 million.
+\solstep{Result} The prediction is 95 million too low, about 25 standard errors
+(\cref{fig:nlp-extrap}).
+\solstep{Interpretation} The 1950 data were well described by a logistic curve that was
+levelling off at 200 million, so the fit is precise. But the curve was wrong: after 1950 the
+population grew faster again. The standard errors measure only how well the data determine the
+parameters of the assumed model. They say nothing about whether the model is right. Within
+the data range the fit is reliable; outside it, a mechanistic understanding of the process is
+needed. The same holds for kinetic models extrapolated to new temperatures.
+\end{solution}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.6\textwidth]{ch07/logistic_extrap.pdf}
+  \caption{Logistic fits to the population data up to 2000 (solid) and up to 1950 (dashed). The
+  1950 fit is precise but predicts saturation at 200 million, far below the later census.}
+  \label{fig:nlp-extrap}
+\end{figure}
 
 \section*{Further reading}
 \addcontentsline{toc}{section}{Further reading}
