@@ -1,26 +1,273 @@
 \chapter{Reactor Design and Kinetic Parameter Estimation}\label{ch:reactor}
+\chaptermark{Reactor Design and Kinetics}
 
-\chapterstatus{Outline only. The text will be written from the source material below.}
-\source{Tervezés\_05\_reaktor.pptx; kinetika\_ident; reakció\_adatok.xlsx}
+\begin{objectives}
+After working through this chapter you will be able to
+\begin{itemize}
+  \item classify reactors and explain the steps of scale-up from laboratory to production;
+  \item determine reaction orders by the integral and differential methods;
+  \item estimate kinetic parameters of a reaction network by nonlinear least squares and judge
+        their precision and correlation;
+  \item choose between a CSTR and a PFR on the basis of yield and volume;
+  \item find the optimal size of a reactor or a reactor cascade;
+  \item analyse the steady states of an adiabatic CSTR and their stability.
+\end{itemize}
+\end{objectives}
 
 \begin{notebook}{notebooks/ch10\_reactor\_design.ipynb}
-Planned.
+Order tests, an Arrhenius plot, the simultaneous estimation of the A + B $\to$ C $\to$ D kinetics,
+CSTR versus PFR, the optimal CSTR cascade, and multiple steady states of an adiabatic CSTR.
 \end{notebook}
 
-\section{Classification of reactors}
+\section{Classification of reactors}\label{sec:reac-class}
 
-\section{Scale-up: laboratory, pilot plant, production}
+The reactor is the heart of a chemical process: its performance determines the load of the
+separation system, the raw-material consumption and the amount of waste. Reactors are classified
+by
+\begin{itemize}
+  \item \emph{operation}: batch, semi-batch (fed-batch) or continuous;
+  \item \emph{mixing}: ideally mixed (CSTR, batch) or plug flow (PFR), with real reactors in
+        between and characterised by their residence-time distribution;
+  \item \emph{phases}: homogeneous (gas or liquid) or heterogeneous (gas--liquid,
+        gas--solid catalytic, three-phase slurry or trickle bed);
+  \item \emph{heat management}: isothermal, adiabatic, or with heat exchange through a jacket,
+        coils or an external loop.
+\end{itemize}
+Batch reactors are flexible and suit small volumes and multi-product plants, for example in
+pharmaceuticals. Continuous reactors suit large volumes and give a constant product quality.
+Fed-batch operation controls the concentration of one reactant, as in \cref{ex:glob-fedbatch}.
 
-\section{Identification of reaction mechanisms and kinetics}
+\section{Scale-up: laboratory, pilot plant, production}\label{sec:reac-scaleup}
 
-\section{Parameter estimation by nonlinear least squares}
+A reactor is developed in stages. In the \emph{laboratory} the chemistry is explored: the reaction
+network, the catalyst and the kinetics, under well-defined conditions that exclude transport
+limitations. In the \emph{pilot plant} the technology is tested at an intermediate scale: heat
+removal, mixing, mass transfer, catalyst life and the effect of recycles and impurities. The
+\emph{production} reactor is then designed with models validated at both scales.
 
-\section{Reactor selection: selectivity and yield in CSTR and PFR}
+Scale-up is difficult because the chemistry does not depend on size, but transport does. Volume
+grows with the cube of the linear dimension and heat-transfer area only with its square, so heat
+removal that is trivial in a flask can limit a \SI{10}{m^3} reactor. Mixing times grow, and
+concentration and temperature gradients appear that did not exist in the laboratory. Similarity
+rules (constant power per volume, constant tip speed, constant heat-transfer area per volume)
+cannot all be satisfied at once. The safest route is a model that separates the intrinsic kinetics,
+measured in the laboratory, from the transport phenomena, described by engineering correlations or
+CFD. Estimating the kinetics well is therefore the first task.
 
-\section{Reactor sizing and optimal size}
+\section{Identification of reaction mechanisms and kinetics}\label{sec:reac-ident}
 
-\section{Operating regions, equilibrium and stability}
+A kinetic model consists of a reaction network and rate laws. For a single reaction with
+power-law kinetics $-r_A = k c_A^n$, the order $n$ and the rate constant $k$ are found from batch
+data by two classical methods.
+\begin{description}
+  \item[Integral method] Assume an order, integrate the balance and linearise. For a batch
+        reactor, zero order gives $c_A = c_{A0} - kt$, first order $\ln c_A = \ln c_{A0} - kt$,
+        and second order $1/c_A = 1/c_{A0} + kt$. The order whose plot is linear is accepted.
+  \item[Differential method] Estimate the rate $-\mathrm dc_A/\mathrm dt$ by numerical
+        differentiation and regress $\ln(-\mathrm dc_A/\mathrm dt) = \ln k + n\ln c_A$. This
+        gives $n$ directly, but differentiating noisy data amplifies the noise.
+\end{description}
+
+\begin{example}[Reaction order]\label{ex:reac-order}
+Thirteen measurements of $c_A$ in a batch reactor over two hours, with 3\,\% noise, are tested
+(\cref{fig:reac-order}). The linearised plots give $R^2 = 0.701$ (zero order), 0.916 (first
+order) and 0.992 (second order), and the second-order plot gives
+$k = 0.0494$~L/(mol\,min). The differential method gives $n = 1.99$ and $k = 0.0491$. The data
+were generated with $n = 2$ and $k = 0.05$.
+\end{example}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\textwidth]{ch10/order_test.pdf}
+  \caption{Integral method: zero-, first- and second-order plots of the same batch data.}
+  \label{fig:reac-order}
+\end{figure}
+
+The temperature dependence follows the Arrhenius law $k = k_0e^{-E_a/(RT)}$. Plotting
+$\ln k$ against $1/T$ gives $E_a$ from the slope. In the notebook, rate constants at five
+temperatures between 310 and \SI{350}{K} give $E_a = 61.1\pm0.7$~kJ/mol (true value 60). The
+estimates of $\ln k_0$ and $E_a$ are, however, correlated with a coefficient of $-0.9991$: the
+intercept lies at $1/T = 0$, far outside the data, so any change of the slope must be compensated
+by the intercept. Writing the law around a reference temperature in the middle of the data,
+\begin{equation}\label{eq:reac-arrhenius-ref}
+  k(T) = k_{\mathrm{ref}}\exp\left[-\frac{E_a}{R}\left(\frac1T - \frac1{T_{\mathrm{ref}}}\right)\right],
+\end{equation}
+reduces the correlation to $-0.04$. This is why all models in this book use
+\cref{eq:reac-arrhenius-ref}.
+
+\section{Parameter estimation by nonlinear least squares}\label{sec:reac-estimation}
+
+For a reaction network, linearisation is not possible. All parameters are estimated together by
+minimising the weighted sum of squared residuals between measured and simulated concentrations,
+\begin{equation}\label{eq:reac-wls}
+  \min_{\vect\theta}\;\sum_{\text{runs}}\sum_{i}\sum_{j}
+  \left(\frac{y_{ij} - \hat y_j(t_i;\vect\theta, T)}{\sigma_j}\right)^2,
+\end{equation}
+where $\hat y_j$ is obtained by integrating the balances. This is the least-squares problem of
+\cref{sec:nlp-lsq}; each residual evaluation requires an ODE solution. With the Jacobian
+$\mat J$ of the scaled residuals at the optimum,
+$\operatorname{Cov}(\hat{\vect\theta})\approx s^2(\mat J^\T\mat J)^{-1}$, the inverse of the
+Fisher information matrix of \cref{ch:mbdoe}. Its diagonal gives standard errors and confidence
+intervals, and its normalised off-diagonal elements the correlations of the estimates. The ratio
+$\chi^2/\text{dof}$ of the weighted residual sum of squares to the degrees of freedom should be
+close to one if the model is adequate and the noise level is known.
+
+\begin{example}[Kinetics of A + B $\to$ C $\to$ D]\label{ex:reac-fit}
+Batch runs at 320, 340 and \SI{360}{K} with $c_{A0} = 1$ and $c_{B0} = \SI{1.2}{mol/L}$ are
+sampled every \SI{10}{min} for two hours; $c_A$ and $c_C$ are measured with
+$\sigma = \SI{0.02}{mol/L}$. The four parameters
+$\vect\theta = [\ln k_{1,\mathrm{ref}}, \ln k_{2,\mathrm{ref}}, E_{a1}/10^4, E_{a2}/10^4]$ are
+estimated with \texttt{scipy.optimize.least\_squares} from a starting guess far from the truth
+(both $k_{\mathrm{ref}}$ equal to 0.05, activation energies 30 and 60~kJ/mol):
+\begin{center}
+\begin{tabular}{lrrrr}
+\toprule
+Parameter & true & estimate & std.\ error & 95\,\% confidence interval \\
+\midrule
+$\ln k_{1,\mathrm{ref}}$ & $-2.303$ & $-2.300$ & 0.028 & $[-2.355, -2.244]$ \\
+$\ln k_{2,\mathrm{ref}}$ & $-3.912$ & $-3.904$ & 0.020 & $[-3.943, -3.865]$ \\
+$E_{a1}/10^4$ & 5.000 & 4.978 & 0.149 & $[4.686, 5.270]$ \\
+$E_{a2}/10^4$ & 9.000 & 9.064 & 0.204 & $[8.665, 9.463]$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+All intervals contain the true values, and $\chi^2/\text{dof} = 1.12$. The largest correlation,
+0.75, is between $\ln k_{1,\mathrm{ref}}$ and $E_{a1}$; with the uncentred Arrhenius form both
+pairs would be correlated at 0.999. \Cref{fig:reac-fit} shows the fit.
+\end{example}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\textwidth]{ch10/kinetic_fit.pdf}
+  \caption{Measured (symbols) and fitted (lines) concentrations of A and C at three temperatures.}
+  \label{fig:reac-fit}
+\end{figure}
+
+Whether the experiments of \cref{ex:reac-fit} are the best possible is a question of experimental
+design, answered in \cref{ch:mbdoe}. If several mechanisms are plausible, each is fitted and they
+are compared by the residuals, by information criteria such as AIC, and by experiments designed to
+discriminate between them.
+
+\section{Reactor selection: selectivity and yield in CSTR and PFR}\label{sec:reac-selection}
+
+The two ideal continuous reactors differ in their concentration profile. In a CSTR the whole
+volume operates at the outlet concentration, which is low in reactant. In a PFR the concentration
+falls gradually from the inlet to the outlet. Two consequences follow.
+\begin{itemize}
+  \item For a reaction with positive order, the rate is higher at higher concentration, so a PFR
+        needs a smaller volume for the same conversion. The \emph{Levenspiel plot} of
+        $c_{A0}/(-r_A)$ against conversion shows this: the PFR residence time is the area under
+        the curve, the CSTR residence time is the rectangle up to the outlet conversion.
+  \item For networks, the choice determines the selectivity. In series reactions
+        A $\to$ C $\to$ D the intermediate C is best made in a PFR, where little C is present
+        while most of A reacts. For parallel reactions, the reactor should keep the concentration
+        of a reactant low if the undesired reaction has the higher order in it, which favours a
+        CSTR or a fed-batch reactor.
+\end{itemize}
+
+\begin{example}[CSTR or PFR]\label{ex:reac-cstr-pfr}
+With the kinetics of \cref{ex:reac-fit} at \SI{340}{K} and $r = 1.2$, the maximum yield of C is
+0.401 in a CSTR at $\tau = \SI{22}{min}$, and 0.571 in a PFR at $\tau = \SI{20}{min}$
+(\cref{fig:reac-cstr-pfr}, left). The PFR gives 42\,\% more product from the same feed. For the
+single reaction A + B $\to$ C with $k = 0.1$~L/(mol\,min), 80\,\% conversion requires
+\SI{100}{min} in a CSTR but only \SI{25}{min} in a PFR (right).
+\end{example}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\textwidth]{ch10/cstr_vs_pfr.pdf}
+  \caption{Left: yield of the intermediate C in a CSTR and a PFR. Right: Levenspiel plot for
+  A + B $\to$ C; the residence time is the shaded area (PFR) or the hatched rectangle (CSTR).}
+  \label{fig:reac-cstr-pfr}
+\end{figure}
+
+\section{Reactor sizing and optimal size}\label{sec:reac-size}
+
+The reactor size is an economic optimum. A larger reactor converts more raw material but costs
+more; in networks, too long a residence time destroys the product. The CSTR margin of
+\cref{sec:nlp-cstr} is such a trade-off: its optimal residence time of \SI{13}{min} is shorter than
+the \SI{22}{min} that maximises the yield, because reactor volume has a price.
+
+A cascade of $N$ equal CSTRs approaches a PFR as $N$ grows. For a first-order reaction with
+conversion $X$, each tank has the volume
+\begin{equation}
+  V_N = \frac Qk\left[(1-X)^{-1/N} - 1\right].
+\end{equation}
+The number of tanks is an integer design variable that trades volume against the fixed cost per
+vessel.
+
+\begin{example}[Optimal cascade]\label{ex:reac-cascade}
+For $k = \SI{0.1}{min^{-1}}$, $Q = \SI{1}{m^3/min}$ and $X = 0.95$, one CSTR needs
+\SI{190}{m^3}, two tanks need \SI{69}{m^3} in total, ten tanks \SI{35}{m^3}, and a PFR
+\SI{30}{m^3}. With a cost of $40 + 10V^{0.6}$~k\euro\ per tank, the totals are 273, 248, 285 and
+330~k\euro\ for one to four tanks: two tanks are optimal. Most of the volume saving comes from
+the second tank, while every further tank adds a fixed cost.
+\end{example}
+
+\section{Operating regions, equilibrium and stability}\label{sec:reac-stability}
+
+\paragraph{Equilibrium.} For a reversible reaction the conversion is limited by equilibrium. For an
+exothermic reaction the equilibrium conversion falls with temperature while the rate rises, so
+there is an optimal temperature at every conversion. The optimal temperature profile starts high
+and decreases along the reactor; in practice it is approximated by adiabatic beds with
+intercooling, as in ammonia and sulphuric acid plants.
+
+\paragraph{Multiple steady states.} An exothermic CSTR can have several steady states. In an
+adiabatic CSTR the energy balance at steady state reads
+\begin{equation}
+  \underbrace{\Delta T_{\mathrm{ad}}\,X(T)}_{G(T)} = \underbrace{T - T_0}_{R(T)},
+  \qquad X(T) = \frac{k(T)\tau}{1 + k(T)\tau},
+\end{equation}
+where $\Delta T_{\mathrm{ad}}$ is the adiabatic temperature rise. The heat-generation curve $G$ is
+S-shaped, and the heat-removal line $R$ can cut it up to three times. A steady state is stable if
+the removal line is steeper than the generation curve, $\mathrm dG/\mathrm dT < 1$: a small
+temperature rise then removes more heat than it generates.
+
+\begin{example}[Adiabatic CSTR]\label{ex:reac-mss}
+For $k = \exp(25 - 10^4/T)$~min$^{-1}$, $\tau = \SI{10}{min}$, $T_0 = \SI{300}{K}$ and
+$\Delta T_{\mathrm{ad}} = \SI{200}{K}$ there are three steady states (\cref{fig:reac-mss}): at
+\SI{300.5}{K} with $X = 0.003$ (stable, practically no reaction), at \SI{353.1}{K} with $X = 0.27$
+(unstable, $\mathrm dG/\mathrm dT = 3.1$), and at \SI{499.9}{K} with $X = 0.999$ (stable,
+ignited). Three steady states exist for feed temperatures between 218 and \SI{320}{K}. Above
+\SI{320}{K} the reactor ignites; once ignited it stays on the upper branch until the feed is cooled
+below \SI{218}{K}. This hysteresis must be taken into account in start-up, control and safety
+design.
+\end{example}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.6\textwidth]{ch10/multiple_steady_states.pdf}
+  \caption{Heat generation and heat removal in an adiabatic CSTR. Dots: steady states at
+  $T_0 = \SI{300}{K}$; dotted lines: removal lines for feed temperatures of 280 and \SI{320}{K}.}
+  \label{fig:reac-mss}
+\end{figure}
+
+\begin{keypoint}
+Kinetic models are identified from laboratory data, first by linearised order tests and then by
+simultaneous nonlinear least squares, which also gives the precision and correlation of the
+parameters. Centring the Arrhenius law decorrelates the estimates. The reactor type determines
+volume and selectivity: a PFR favours intermediates of series reactions and needs less volume for
+positive-order kinetics. Exothermic reactors can have multiple steady states, and their stability
+must be checked.
+\end{keypoint}
 
 \section*{Exercises}
+\addcontentsline{toc}{section}{Exercises}
+\begin{enumerate}
+  \item Repeat \cref{ex:reac-order} with 10\,\% noise. Can you still discriminate between first
+        and second order? Which method is more robust?
+  \item Estimate the kinetics of \cref{ex:reac-fit} from the run at \SI{340}{K} only. Which
+        parameters become unidentifiable, and why?
+  \item Derive the yield of C in a CSTR for first-order kinetics A $\to$ C $\to$ D and find the
+        optimal residence time analytically. Compare with the PFR.
+  \item In \cref{ex:reac-cascade}, for which fixed cost per tank does a single tank become
+        optimal?
+  \item In \cref{ex:reac-mss}, reduce the residence time until only one steady state remains.
+        Which one is it?
+\end{enumerate}
 
 \section*{Further reading}
+\addcontentsline{toc}{section}{Further reading}
+\citet{fogler2016} covers reactor design, rate data analysis and multiple steady states in
+detail. \citet{bard1974} is a classic text on nonlinear parameter estimation; \citet{dimian2008}
+discuss reactor selection in the context of process synthesis.

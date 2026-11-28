@@ -28,6 +28,7 @@ example is solved in Python in a Jupyter notebook.
 | 6 Integer and Mixed-Integer Programming | first draft | `ch06_milp.ipynb` |
 | 7 Nonlinear Programming | first draft | `ch07_nlp.ipynb` |
 | 8 Global and Derivative-Free Optimisation | first draft | `ch08_global.ipynb` |
+| 10 Reactor Design and Kinetic Parameter Estimation | first draft | `ch10_reactor_design.ipynb` |
 | 11 Design of Experiments and Response Surfaces | first draft | `ch11_design_of_experiments.ipynb` |
 | 12 Model-Based Design of Experiments | first draft | `ch12_model_based_doe.ipynb` |
 | 13 Surrogate Models and Bayesian Optimisation | first draft | `ch13_bayesian_optimization.ipynb` |
