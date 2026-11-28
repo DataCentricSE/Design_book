@@ -25,7 +25,7 @@ algorithm itself is in \texttt{src/designopt/bayesopt.py}, about 80 lines of Pyt
 
 Many design problems share three features. The objective can only be \emph{evaluated}, not
 written down: it is the result of a laboratory experiment, a pilot-plant run or a rigorous
-flowsheet simulation such as the Aspen Plus column models of \cref{ch:sim}. Each evaluation is
+flowsheet simulation such as the Aspen Plus column models of \companion{Simulator-Based Optimisation}. Each evaluation is
 \emph{expensive}, so the budget is tens, not thousands, of evaluations. And the result is often
 \emph{noisy}, with no derivative information. The gradient-based methods of \cref{ch:nlp} need
 derivatives and many evaluations. The genetic algorithm and particle swarm of
@@ -241,7 +241,7 @@ are typical trade-offs. The goal is then a Pareto front, as in \cref{ch:global}.
 BO uses one GP per objective and acquisition functions such as the expected hypervolume
 improvement, which measures how much a new point would enlarge the area dominated by the current
 front. Libraries such as BoTorch and Optuna provide these methods ready to use. The Aspen Plus
-column optimisation scripts of \cref{ch:sim}, which use Optuna's NSGA-II sampler, can be switched
+column optimisation scripts of \companion{Simulator-Based Optimisation}, which use Optuna's NSGA-II sampler, can be switched
 to a BO sampler by changing a single line.
 
 \paragraph{Parallel experiments.} Laboratories often run several reactors at once, and
@@ -268,7 +268,7 @@ variables, a costly black box, and a budget of tens of evaluations.
         Use Optuna or BoTorch.
   \item Compare the 30-experiment BO result with the 20-run response-surface study of
         \cref{ex:doe-ccd}. When would you choose each approach?
-  \item Apply BO to the tray number and feed stage of the BTX column of \cref{ch:sim}, using
+  \item Apply BO to the tray number and feed stage of the BTX column of \companion{Simulator-Based Optimisation}, using
         the offline data table if Aspen Plus is not available. How do you handle the integer
         variables?
 \end{enumerate}

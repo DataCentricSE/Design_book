@@ -1,0 +1,39 @@
+% Volume 2: Optimisation and Design of Experiments
+% On Overleaf: Menu > Main document > optimisation_doe.tex to compile this volume.
+\documentclass[11pt,a4paper,openany]{book}
+\input{book/preamble}
+\newcommand{\othervol}{1}
+
+\title{\textbf{Optimisation and Design of Experiments}\\[0.4em]
+\large for Process Engineers -- Theory and Practice with Python}
+\author{Alex Kummer\\[0.3em]\small Department of Process Engineering, University of Pannonia}
+\date{Draft, \today}
+
+\begin{document}
+\frontmatter
+\maketitle
+\tableofcontents
+\input{book/chapters/preface_optimisation}
+
+\mainmatter
+\part{Mathematical Programming}
+\input{book/chapters/ch04_linear_programming}
+\input{book/chapters/ch05_duality}
+\input{book/chapters/ch06_milp}
+
+\part{Nonlinear, Global and Derivative-Free Optimisation}
+\input{book/chapters/ch07_nlp}
+\input{book/chapters/ch08_global}
+
+\part{Experiments and Data-Driven Optimisation}
+\input{book/chapters/ch11_doe}
+\input{book/chapters/ch12_mbdoe}
+\input{book/chapters/ch13_bayesian_optimization}
+
+\appendix
+\input{book/chapters/appA_python}
+
+\backmatter
+\bibliographystyle{plainnat}
+\bibliography{book/refs}
+\end{document}

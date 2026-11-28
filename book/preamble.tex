@@ -67,3 +67,14 @@
   \begin{tcolorbox}[colback=red!4,colframe=red!50!black,title=Draft status,fonttitle=\bfseries]
   #1\end{tcolorbox}}
 \newcommand{\source}[1]{\par\noindent{\small\raggedright\color{gray}Source material: #1\par}}
+
+% --- the two volumes -----------------------------------------------------
+\newcommand{\designtitle}{Process Design and Synthesis}
+\newcommand{\companiontitle}{Optimisation and Design of Experiments}
+% reference to a part of the other volume, e.g. \companion{Nonlinear Programming}
+\newcommand{\companion}[1]{the chapter \emph{#1} of the companion volume}
+\newcommand{\companiondesign}[1]{the chapter \emph{#1} of the companion volume}
+% chapter number if the label is in this volume, otherwise "Vol. n" (used in Appendix A)
+\makeatletter
+\newcommand{\xnum}[1]{\@ifundefined{r@#1}{Vol.~\othervol}{\ref{#1}}}
+\makeatother

@@ -32,7 +32,7 @@ handle poorly.
 
 The remedy is to treat the simulator as a black box and drive it from an external program
 (\cref{fig:aspen-loop}). The optimiser proposes a design, the simulator evaluates it and returns
-the objective and constraints. Everything from \cref{ch:nlp,ch:global,ch:bo} becomes available:
+the objective and constraints. Everything from the optimisation chapters of the companion volume \emph{\companiontitle} becomes available:
 enumeration, pattern search, metaheuristics and surrogate-based optimisation. The price is the
 cost of one simulation per evaluation, typically seconds to minutes, so the number of evaluations
 matters more than in any previous chapter.
@@ -122,7 +122,7 @@ simulation file, the variable tree gives access to every input (for RadFrac:
 \texttt{evaluate(N, NF)} method as the Python model, so the optimisation code of this chapter runs
 unchanged on either. Two rules are essential: wait until the engine has finished before reading
 results, and turn every failed run into an infeasible point (the extreme barrier,
-\cref{sec:glob-mads}).
+\companion{Global and Derivative-Free Optimisation}).
 
 \section{Tray number and feed stage optimisation}\label{sec:sim-trays}
 
@@ -159,7 +159,7 @@ of variables.
 \end{figure}
 
 The right-hand panel of \cref{fig:sim-tac} shows the same results as a Pareto front of capital
-against operating cost (\cref{sec:glob-pareto}). The TAC is one point on this front, selected by
+against operating cost (\companion{Global and Derivative-Free Optimisation}). The TAC is one point on this front, selected by
 the payback time. A company with expensive capital (short payback) would choose fewer stages.
 
 \section{Structure selection on capital and energy cost}\label{sec:sim-structure}
@@ -190,15 +190,15 @@ best indirect design it tried cost 1033~k\$/yr. The sampler learns quickly that 
 branch is worse and spends most trials on the direct one. This answers the question of the
 course: structure and column design can be optimised together if the structure is a categorical
 variable of a sampler that handles mixed variables, or a binary variable in a MINLP
-(\cref{ch:milp}).
+(\companion{Integer and Mixed-Integer Programming}).
 
 \section{Offline surrogate data for students without Aspen}\label{sec:sim-offline}
 
 Not every student has access to Aspen Plus, and simulations are slow. A table of simulation
 results, generated once, can replace the simulator in exercises. The notebook samples 40 designs
-of column B $|$ TX by Latin hypercube sampling (\cref{ch:doe}), saves them as
+of column B $|$ TX by Latin hypercube sampling (\companion{Design of Experiments and Response Surfaces}), saves them as
 \texttt{data/ch09\_btx\_column1.csv} (columns \texttt{N}, \texttt{NF}, \texttt{R},
-\texttt{Q\_reb\_kW}, \texttt{TAC\_k\$}), and fits a Gaussian process (\cref{ch:bo}) to the
+\texttt{Q\_reb\_kW}, \texttt{TAC\_k\$}), and fits a Gaussian process (\companion{Surrogate Models and Bayesian Optimisation}) to the
 logarithm of the TAC. The same table can be exported from Aspen Plus with a Sensitivity block or
 the Python link and used with the same code.
 
@@ -228,7 +228,7 @@ time. Every optimum found on a surrogate must be verified by simulation.
         condensers need?
   \item Run the pattern search from five starting points. Does it always find the same design?
   \item Refine the surrogate of \cref{sec:sim-offline} with ten Bayesian-optimisation steps
-        (\cref{ch:bo}) and compare the result with the true optimum.
+        (\companion{Surrogate Models and Bayesian Optimisation}) and compare the result with the true optimum.
 \end{enumerate}
 
 \section*{Further reading}
