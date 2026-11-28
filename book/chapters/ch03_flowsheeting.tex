@@ -8,7 +8,9 @@ After working through this chapter you will be able to
   \item calculate an acyclic flowsheet by the sequential-modular method;
   \item calculate a flowsheet with recycle by tearing and iteration;
   \item compare successive substitution and Wegstein acceleration;
-  \item solve a linear flowsheet in the equation-oriented way.
+  \item solve a linear flowsheet in the equation-oriented way;
+  \item predict the number of iterations from the loop gain and explain the effect of a recycle
+        on the response of a flowsheet.
 \end{itemize}
 \end{objectives}
 
@@ -25,7 +27,30 @@ commercial simulators such as Aspen Plus, every unit is a module that computes i
 its inlets, and the modules are called one after the other. In the \emph{equation-oriented}
 approach all equations of all units are collected and solved simultaneously. The first is robust
 and easy to debug. The second converges recycles naturally and suits optimisation, but needs good
-initial guesses.
+initial guesses. \Cref{fig:fs-sm-eo} contrasts the two.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\scriptsize}]
+  \node[font=\small\bfseries] at (-0.6,1.5) {(a)};
+  \foreach \n/\x in {1/0.4,2/2.1,3/3.8} \node[blk,minimum width=1.0cm,minimum height=0.8cm] (m\n) at (\x,0) {module\\$\mathrm{U}_\n$};
+  \draw[arr] (-0.6,0) -- (m1); \draw[arr] (m1) -- (m2); \draw[arr] (m2) -- (m3); \draw[arr] (m3) -- (4.9,0);
+  \draw[arr,dashed] (m3.north) -- ++(0,0.55) -| node[pos=0.25,above] {tear stream: guess $\to$ iterate} (m1.north);
+  \node[lbl] at (2.1,-1.0) {each module: outlets $=$ $f$(inlets)\\called in the order of the flow};
+  \begin{scope}[xshift=7.2cm]
+  \node[font=\small\bfseries] at (-0.9,1.5) {(b)};
+  \node[blk,minimum width=3.6cm,minimum height=1.3cm] (eo) at (1.5,0)
+     {all unit equations\\$\vect f(\vect x) = \vect 0$\\(thousands of equations)};
+  \node[draw,rounded corners=2pt,fill=orange!10,align=center] (nw) at (1.5,-1.35) {Newton-type solver};
+  \draw[arr] (nw.east) -- ++(0.6,0) |- (eo.east);
+  \draw[arr] (eo.west) -- ++(-0.6,0) |- (nw.west);
+  \end{scope}
+\end{tikzpicture}
+\caption{(a) Sequential-modular simulation: modules are calculated one after the other, and
+recycles are closed by an outer iteration on the tear streams. (b) Equation-oriented simulation:
+the equations of all units are solved simultaneously.}
+\label{fig:fs-sm-eo}
+\end{figure}
 
 \section{Unit models and degrees of freedom}\label{sec:fs-units}
 
@@ -40,6 +65,11 @@ because $\sum_k c_k = 1$.
   \qquad p^{\mathrm{out}}_n = p^{\mathrm{in}} .
 \end{align}
 Counting variables and equations leaves $N-1$ degrees of freedom: the split fractions $\xi_n$.
+For example, a splitter with $K=3$ components and $N=2$ outlets has three streams with $K+2 = 5$
+independent variables each, plus two split fractions: 17 variables. The equations are two flow
+equations, $\sum_n\xi_n = 1$, $2(K-1) = 4$ independent composition equations, two temperature and
+two pressure equations: 11 in all. Of the $17 - 11 = 6$ degrees of freedom, five are used by the
+given inlet, and one remains: a split fraction.
 
 \paragraph{Mixer.} $N$ inlets, one outlet. Total, component and enthalpy balances, and the
 outlet pressure equal to the lowest inlet pressure:
@@ -82,12 +112,35 @@ $c_p$ [kJ/(kg\,K)] & 4.182 & 3.5 & 2.7 \\
 \end{center}
 U1 splits S01 into S04 (40\,\%) and S05 (60\,\%); U2 mixes S05 and S02 into S06; U4 splits S06
 into S07 (40\,\%) and S08 (60\,\%); U3 mixes S04 and S07 into S09; U5 mixes S08 and S03 into S10.
-Calculated in this order, with equal heat capacities of \SI{4.182}{kJ/(kg.K)}, the products are
+The network is shown in \cref{fig:fs-task1}. Calculated in this order, with equal heat capacities of \SI{4.182}{kJ/(kg.K)}, the products are
 S09 (\SI{940}{kg/h}, \SI{366.0}{K}) and S10 (\SI{1460}{kg/h}, \SI{354.3}{K}). With the different
 heat capacities of the table, the temperatures become \SI{364.1}{K} and \SI{357.2}{K}. In both
 cases the total, component and enthalpy balances of the whole network close exactly, which is the
 first check of any flowsheet calculation.
 \end{example}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\scriptsize}]
+  \tikzset{u/.style={blk,minimum width=1.0cm,minimum height=0.75cm}}
+  \node[u] (u1) at (0,0) {U1\\split};   \node[u] (u2) at (2.2,0) {U2\\mix};
+  \node[u] (u4) at (4.4,0) {U4\\split}; \node[u] (u3) at (4.4,-1.7) {U3\\mix};
+  \node[u] (u5) at (6.6,0) {U5\\mix};
+  \draw[arr] (-1.3,0) -- node[above] {S01} (u1);
+  \draw[arr] (u1) -- node[above] {S05} (u2);
+  \draw[arr] (2.2,1.1) -- node[right] {S02} (u2);
+  \draw[arr] (u2) -- node[above] {S06} (u4);
+  \draw[arr] (u4) -- node[right] {S07} (u3);
+  \draw[arr] (u1) |- node[pos=0.25,left] {S04} (u3);
+  \draw[arr] (u4) -- node[above] {S08} (u5);
+  \draw[arr] (6.6,1.1) -- node[right] {S03} (u5);
+  \draw[arr] (u3) -- ++(1.6,0) node[right,align=left] {S09: 940 kg/h\\366.0 K};
+  \draw[arr] (u5) -- ++(1.4,0) node[right,align=left] {S10: 1460 kg/h\\354.3 K};
+\end{tikzpicture}
+\caption{The splitter--mixer network of \cref{ex:fs-task1}, without recycle. Product data for
+equal heat capacities.}
+\label{fig:fs-task1}
+\end{figure}
 
 \section{Recycles: tearing and iteration}\label{sec:fs-recycle}
 
@@ -96,15 +149,58 @@ method tears one stream of every cycle: it guesses the torn stream, calculates a
 and compares the result with the guess. If $\vect x$ is the vector of the tear stream variables,
 the loop defines a function $\vect g$ and the problem becomes the fixed-point equation
 \begin{equation}
-  \vect x = \vect g(\vect x).
+  \vect x = \vect g(\vect x),
 \end{equation}
+solved by the loop of \cref{fig:fs-algorithm}.
 
 \begin{example}[Network with recycle][ex:fs-recycle]
 Now U1 mixes the fresh feed S01 with the recycle S04, U2 adds S02 and gives S06, U4 splits S06
 into S07 (60\,\%) and S08 (40\,\%), U3 splits S07 into the recycle S04 (40\,\%) and the product S09
 (60\,\%), and U5 mixes S08 and S03 into the product S10. The single cycle is
-U1--U2--U4--U3, and S04 is torn.
+U1--U2--U4--U3, and S04 is torn (\cref{fig:fs-recycle}).
 \end{example}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\scriptsize}]
+  \tikzset{u/.style={blk,minimum width=1.0cm,minimum height=0.75cm}}
+  \node[u] (u1) at (0,0) {U1\\mix};   \node[u] (u2) at (2.2,0) {U2\\mix};
+  \node[u] (u4) at (4.4,0) {U4\\split}; \node[u] (u3) at (4.4,-1.7) {U3\\split};
+  \node[u] (u5) at (7.2,0) {U5\\mix};
+  \draw[arr] (-1.3,0) -- node[above] {S01} (u1);
+  \draw[arr] (u1) -- node[above] {S05} (u2);
+  \draw[arr] (2.2,1.1) -- node[right] {S02} (u2);
+  \draw[arr] (u2) -- node[above] {S06} (u4);
+  \draw[arr] (u4) -- node[right] {S07 (60\,\%)} (u3);
+  \draw[arr,red!70!black] (u3) -- node[pos=0.55,below] {S04 (recycle, 40\,\%)} (0,-1.7) -- (u1);
+  \draw[red!70!black,thick] (3.2,-1.95) -- (3.35,-1.45) (3.35,-1.95) -- (3.5,-1.45);
+  \node[red!70!black] at (3.35,-1.25) {tear};
+  \draw[arr] (u4) -- node[above] {S08 (40\,\%)} (u5);
+  \draw[arr] (7.2,1.1) -- node[right] {S03} (u5);
+  \draw[arr] (u3) -- node[above,pos=0.6] {S09} ++(1.8,0);
+  \draw[arr] (u5) -- node[above] {S10} ++(1.3,0);
+\end{tikzpicture}
+\caption{The network with recycle of \cref{ex:fs-recycle}. The recycle S04 is torn: it is guessed,
+the loop U1--U2--U4--U3 is calculated, and the calculated S04 is compared with the guess.}
+\label{fig:fs-recycle}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\scriptsize}, node distance=0.45cm]
+  \node[blk] (a) {guess tear stream $\vect x^{(0)}$, $k = 0$};
+  \node[blk,below=of a] (b) {calculate the loop U1 $\to$ U2 $\to$ U4 $\to$ U3: $\vect g(\vect x^{(k)})$};
+  \node[draw,diamond,aspect=3.2,fill=orange!8,inner sep=1pt,below=of b,align=center] (c) {$\|\vect g(\vect x^{(k)}) - \vect x^{(k)}\| < \varepsilon$?};
+  \node[blk,right=1.2cm of c] (d) {update $\vect x^{(k+1)}$\\(substitution or Wegstein)};
+  \node[blk,below=of c] (e) {calculate U5, check balances, report};
+  \draw[arr] (a) -- (b); \draw[arr] (b) -- (c);
+  \draw[arr] (c) -- node[above] {no} (d);
+  \draw[arr] (d) |- (b);
+  \draw[arr] (c) -- node[right] {yes} (e);
+\end{tikzpicture}
+\caption{The iterative sequential (tearing) algorithm for the network of \cref{fig:fs-recycle}.}
+\label{fig:fs-algorithm}
+\end{figure}
 
 \subsection{Analytic solution}
 
@@ -117,7 +213,26 @@ total balance around the loop gives
 and the same argument applied to the component flows $F w_k$ and to the enthalpy-like quantities
 $F c_p$ and $F c_p T$ gives $w_{A,04} = 0.586$, $c_{p,04} = \SI{3.890}{kJ/(kg.K)}$ and
 $T_{04} = \SI{369.3}{K}$. This is the equation-oriented solution: all loop equations solved
-simultaneously, without iteration.
+simultaneously, without iteration. \Cref{tab:fs-recycle} lists the converged streams.
+
+\begin{table}[ht]
+\centering
+\caption{Converged streams of the network with recycle (\cref{ex:fs-recycle}).}
+\label{tab:fs-recycle}
+\small
+\begin{tabular}{lrrrrrrr}
+\toprule
+ & S04 & S05 & S06 & S07 & S08 & S09 & S10 \\
+\midrule
+$F$ [kg/h] & 552.6 & 1552.6 & 2302.6 & 1381.6 & 921.1 & 828.9 & 1571.1 \\
+$w_A$      & 0.586 & 0.724 & 0.586 & 0.586 & 0.586 & 0.586 & 0.385 \\
+$w_B$      & 0.329 & 0.246 & 0.329 & 0.329 & 0.329 & 0.329 & 0.317 \\
+$w_C$      & 0.086 & 0.031 & 0.086 & 0.086 & 0.086 & 0.086 & 0.298 \\
+$T$ [K]    & 369.3 & 356.5 & 369.3 & 369.3 & 369.3 & 369.3 & 354.7 \\
+$c_p$ [kJ/(kg\,K)] & 3.890 & 4.078 & 3.890 & 3.890 & 3.890 & 3.890 & 3.397 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \subsection{Successive substitution}
 
@@ -125,8 +240,13 @@ The simplest iteration is $\vect x^{(k+1)} = \vect g(\vect x^{(k)})$. It converg
 is contractive, and the error decreases by roughly the \emph{loop gain} in every iteration. For
 the flow rate in \cref{ex:fs-recycle} the gain is $0.6\cdot0.4 = 0.24$. Starting from an empty
 recycle, successive substitution needs 15 iterations to reach a tolerance of $10^{-6}$
-(\cref{fig:fs-convergence}). For a recycle fraction close to one, convergence becomes very
-slow (Exercise~1).
+(\cref{fig:fs-convergence}). With the initial error $e_0$ and the tolerance $\varepsilon$, the number of
+iterations is roughly
+\begin{equation}\label{eq:fs-iter}
+  k \approx \frac{\ln(\varepsilon/e_0)}{\ln a},
+\end{equation}
+where $a$ is the loop gain. For a loop gain close to one, convergence becomes very slow
+(\cref{exr:fs-gain}).
 
 \subsection{Wegstein acceleration}
 
@@ -137,7 +257,20 @@ $s_i = [g_i(\vect x^{(k)}) - g_i(\vect x^{(k-1)})]/[x_i^{(k)} - x_i^{(k-1)}]$,
   x_i^{(k+1)} = q_i\,x_i^{(k)} + (1-q_i)\,g_i(\vect x^{(k)}), \qquad q_i = \frac{s_i}{s_i - 1},
 \end{equation}
 where $q_i$ is usually bounded, for example to $[-5, 0]$, for robustness. For a linear loop the
-secant is exact, and the method converges in a few steps: three iterations here. Commercial
+secant is exact, and the method converges in a few steps: three iterations here.
+\Cref{fig:fs-wegstein} shows the geometry for the total flow of S04: successive substitution
+climbs a staircase between $y = g(x)$ and $y = x$, while the secant through two points of $g$
+hits the fixed point in one step. The bound on $q_i$ limits the step: for a linear loop
+$q = a/(a-1)$, which leaves $[-5,0]$ for $a > 5/6$, so very strong recycles are no longer
+converged in one step.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.5\textwidth]{ch03/wegstein_graph.pdf}
+  \caption{Successive substitution (staircase) and one Wegstein step (secant) for the total flow
+  of the tear stream S04, $g(x) = 0.24\,(1750 + x)$.}
+  \label{fig:fs-wegstein}
+\end{figure} Commercial
 simulators use Wegstein's method as default for tear streams, and Broyden or Newton methods for
 strongly coupled loops.
 
@@ -159,16 +292,126 @@ determines how fast successive substitution converges; acceleration methods such
 cut the number of iterations dramatically.
 \end{keypoint}
 
-\section*{Exercises}
-\addcontentsline{toc}{section}{Exercises}
-\begin{enumerate}
-  \item Change the recycle fraction of U3 to 0.9. How many iterations does successive substitution
-        need? Relate the result to the loop gain.
-  \item Tear S06 instead of S04. Does the number of iterations change?
-  \item Write the network of \cref{ex:fs-recycle} as a linear system for the component flows and
-        solve it with \texttt{np.linalg.solve}.
-  \item Replace U2 by a heater that raises the temperature by \SI{20}{K}. Which equations change?
-\end{enumerate}
+\section{Exercises with solutions}\label{sec:fs-exercises}
+
+The numerical results are computed in the second part of the companion notebook.
+
+\begin{exercise}[Recycle fraction and loop gain][exr:fs-gain]
+Change the recycle fraction of U3 in \cref{ex:fs-recycle} from 0.4 to 0.9. How many iterations
+does successive substitution need to reach $10^{-6}$, starting from an empty recycle? Relate the
+result to the loop gain, and examine how the iteration count of both methods depends on the loop
+gain in general.
+\end{exercise}
+\begin{solution}
+\solstep{Approach} The loop gain is the fraction of a change in the tear stream that comes back
+after one pass: $a = \xi_{U4}\,\xi_{U3} = 0.6\cdot0.9 = 0.54$. The initial error is the converged
+recycle, $e_0 = a\,1750/(1-a)$, and \cref{eq:fs-iter} estimates the iterations.
+\solstep{Calculation} $F_{04} = 0.54\cdot1750/0.46 = \SI{2054.3}{kg/h}$, so
+$k \approx \ln(10^{-6}/2054)/\ln 0.54 = 35$. The notebook needs 35 iterations (15 for $a=0.24$).
+Wegstein needs 3 in both cases. Varying $a$ from 0.1 to 0.98 gives \cref{fig:fs-gain}.
+\solstep{Result} The iterations of successive substitution grow like $1/|\ln a|$: about 30 at
+$a=0.5$, 200 at $a=0.9$ and over 1000 at $a=0.98$. Wegstein needs 3 iterations up to $a\approx0.8$,
+then more, because $q$ hits its bound of $-5$.
+\solstep{Interpretation} A large recycle relative to the fresh feed means a loop gain close to one
+and slow convergence: the information about a change travels around the loop many times before it
+dies out. The recycle ratio is therefore not only a design quantity but also a numerical one. If a
+simulation with a strong recycle converges slowly, relax the bound on $q$ or switch to a Broyden or
+Newton method, rather than raising the iteration limit.
+\end{solution}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.55\textwidth]{ch03/iterations_gain.pdf}
+  \caption{Iterations to reach $10^{-6}$ as a function of the loop gain (\cref{exr:fs-gain}).}
+  \label{fig:fs-gain}
+\end{figure}
+
+\begin{exercise}[Choice of the tear stream][exr:fs-tear]
+Tear S06 instead of S04 in \cref{ex:fs-recycle}. Does the number of iterations change? Try two
+initial guesses: an empty S06, and S06 calculated as if there were no recycle (S01 + S02).
+\end{exercise}
+\begin{solution}
+\solstep{Approach} The loop is now U4 $\to$ U3 $\to$ U1 $\to$ U2, the tear variable is S06, and the
+loop function $g_{06}$ has the same gain $0.24$, because it contains the same splitters.
+\solstep{Calculation} Successive substitution needs 16 iterations from an empty S06 and 15 from
+S01 + S02; Wegstein needs 3 in both cases. All tear choices converge to $F_{06} =
+\SI{2302.6}{kg/h}$.
+\solstep{Result} The number of iterations hardly changes; only the initial error does.
+\solstep{Interpretation} In a single loop every stream on the cycle has the same loop gain, so the
+convergence rate does not depend on the tear. What matters is how good the initial guess is: the
+guess S01 + S02 is wrong only by the recycle contribution, and saves one iteration here. In
+multi-loop flowsheets the choice of the tear set also decides how many loops a tear stream breaks
+(\cref{exr:repr-hda}), so the tear choice matters more there.
+\end{solution}
+
+\begin{exercise}[Equation-oriented solution][exr:fs-eo]
+Write the component balances of the network of \cref{ex:fs-recycle} as a linear system for the
+component flows $m_{k,j} = F_j w_{k,j}$ of the streams S04--S10, and solve it with
+\texttt{np.linalg.solve}.
+\end{exercise}
+\begin{solution}
+\solstep{Approach} Every unit gives linear equations in the component flows: a mixer
+$m_{\mathrm{out}} = \sum m_{\mathrm{in}}$, a splitter $m_{\mathrm{out},n} = \xi_n
+m_{\mathrm{in}}$. The coefficient matrix is the same for all components; only the right-hand side
+(the feeds) differs.
+\solstep{Calculation} With the unknowns ordered S04, \dots, S10, the seven equations are
+\begin{align*}
+  \text{U1: } m_{05} - m_{04} &= m_{01}, & \text{U2: } m_{06} - m_{05} &= m_{02}, &
+  \text{U5: } m_{10} - m_{08} &= m_{03},\\
+  \text{U4: } m_{07} - 0.6\,m_{06} &= 0, & m_{08} - 0.4\,m_{06} &= 0, &&\\
+  \text{U3: } m_{04} - 0.4\,m_{07} &= 0, & m_{09} - 0.6\,m_{07} &= 0. &&
+\end{align*}
+One call of \texttt{np.linalg.solve} with three right-hand sides gives, e.g., S04 $=
+(323.7, 181.6, 47.4)$~kg/h of (A, B, C), i.e.\ \SI{552.6}{kg/h} with $w_A = 0.586$, and S10 $=
+(604.5, 497.6, 469.0)$~kg/h. The condition number of the matrix is 7.6.
+\solstep{Result} Identical to the tearing solution (\cref{tab:fs-recycle}), without any iteration.
+\solstep{Interpretation} For linear unit models the equation-oriented approach is exact and fast,
+and the recycle causes no difficulty at all: it is just one off-diagonal coefficient. Real unit
+models (equilibrium stages, kinetics) are nonlinear, so the system has to be solved by Newton's
+method, which needs good starting values; a common strategy is to initialise an equation-oriented
+model with a sequential-modular solution.
+\end{solution}
+
+\begin{exercise}[A heater in the loop][exr:fs-heater]
+A heater is installed after U2 that raises the temperature of S06 by \SI{20}{K}. Which equations
+change? How much do the product temperatures rise, and what is the heat duty?
+\end{exercise}
+\begin{solution}
+\solstep{Approach} The heater adds one unit with the balances $F_\mathrm{out} = F_\mathrm{in}$,
+$w_\mathrm{out} = w_\mathrm{in}$, $T_\mathrm{out} = T_\mathrm{in} + \Delta T$ and the duty $Q =
+F c_p \Delta T$. The mass and component balances of the network do not change; only the enthalpy
+balance does.
+\solstep{Calculation} Solving the loop with the heater gives $T_{04} = T_{09} = \SI{395.6}{K}$ (was
+369.3), the heater inlet \SI{375.6}{K} and $T_{10} = \SI{372.4}{K}$ (was 354.7). The duty is
+$Q = 2302.6\cdot3.890\cdot20/3600 = \SI{49.8}{kW}$.
+\solstep{Result} The loop streams become \SI{26.3}{K} hotter, not \SI{20}{K}; S10 becomes
+\SI{17.7}{K} hotter.
+\solstep{Interpretation} Part of the heat returns with the recycle: the heater inlet is already
+\SI{6.3}{K} warmer. The steady-state rise is $\Delta T/(1-a) = 20/0.76 = \SI{26.3}{K}$, where $a =
+0.24$ is now the fraction of the enthalpy flow of S06 that comes back. Recycles amplify
+disturbances and design changes alike; a designer who sizes the heater for a \SI{26}{K} rise with
+the open-loop formula would overheat the product. S10 receives only the 40\,\% of S06 that goes to
+U5 and is diluted with the cold S03, so its rise is smaller.
+\end{solution}
+
+\begin{exercise}[One Wegstein step by hand][exr:fs-wegstein]
+For the total flow of S04, the loop function is $g(x) = 0.24\,(1750 + x)$. Starting from $x^{(0)}
+= 0$, make one successive-substitution step and then one Wegstein step.
+\end{exercise}
+\begin{solution}
+\solstep{Approach} Successive substitution gives $x^{(1)} = g(x^{(0)})$. Wegstein uses the slope
+between the two points to extrapolate.
+\solstep{Calculation} $x^{(1)} = g(0) = 420$, $g(420) = 520.8$; slope $s = (520.8 - 420)/(420 - 0) =
+0.24$; $q = s/(s-1) = -0.3158$;
+$x^{(2)} = q\,x^{(1)} + (1-q)\,g(x^{(1)}) = -0.3158\cdot420 + 1.3158\cdot520.8 = 552.6$.
+\solstep{Result} $x^{(2)} = \SI{552.6}{kg/h}$, the exact solution, in a single Wegstein step
+(\cref{fig:fs-wegstein}).
+\solstep{Interpretation} For a linear $g$ the secant is the function itself, so its intersection
+with $y=x$ is the fixed point. The slope $s$ is the loop gain measured numerically: Wegstein
+learns the loop gain from two iterations and removes it. A negative $q$ means acceleration
+(extrapolation beyond $g(x)$); $0 < q < 1$ would mean damping, used for oscillating loops with
+$s < 0$.
+\end{solution}
 
 \section*{Further reading}
 \addcontentsline{toc}{section}{Further reading}
