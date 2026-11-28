@@ -33,6 +33,8 @@ jobs:
           OVERLEAF_TOKEN: ${{ secrets.OVERLEAF_TOKEN }}
         run: |
           set -euo pipefail
+          # Strip whitespace/newlines that often sneak in when pasting the secret.
+          OVERLEAF_TOKEN="$(printf '%s' "${OVERLEAF_TOKEN}" | tr -d '[:space:]')"
           if [ -z "${OVERLEAF_TOKEN}" ]; then
             echo "::error::Repository secret OVERLEAF_TOKEN is not set."
             exit 1
