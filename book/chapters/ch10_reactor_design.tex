@@ -106,7 +106,7 @@ minimising the weighted sum of squared residuals between measured and simulated 
 where $\hat y_j$ is obtained by integrating the balances. This is the least-squares problem of
 \cref{sec:nlp-lsq}; each residual evaluation requires an ODE solution. With the Jacobian
 $\mat J$ of the scaled residuals at the optimum,
-$\operatorname{Cov}(\hat{\vect\theta})\approx s^2(\mat J^\T\mat J)^{-1}$, the inverse of the
+$\operatorname{Cov}(\hat{\vect\theta})\approx s^2(\mat J\T\mat J)^{-1}$, the inverse of the
 Fisher information matrix of \cref{ch:mbdoe}. Its diagonal gives standard errors and confidence
 intervals, and its normalised off-diagonal elements the correlations of the estimates. The ratio
 $\chi^2/\text{dof}$ of the weighted residual sum of squares to the degrees of freedom should be
