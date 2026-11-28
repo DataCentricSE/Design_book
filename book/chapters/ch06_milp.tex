@@ -1,26 +1,232 @@
 \chapter{Integer and Mixed-Integer Programming for Structural Optimisation}\label{ch:milp}
+\chaptermark{Integer and Mixed-Integer Programming}
 
-\chapterstatus{Outline only. The text will be written from the source material below.}
-\source{Tervezés\_03\_LP.pptx (slides 47--61); integer\_programming, mixed\_integer\_programming}
+\begin{objectives}
+After working through this chapter you will be able to
+\begin{itemize}
+  \item model discrete decisions and logical conditions with binary variables;
+  \item explain branch and bound and carry it out by hand on a small problem;
+  \item use existence variables and big-M constraints to switch units on and off;
+  \item linearise fixed-plus-variable cost functions;
+  \item formulate a process network synthesis problem as an MILP and solve it in Python.
+\end{itemize}
+\end{objectives}
 
 \begin{notebook}{notebooks/ch06\_milp.ipynb}
-Planned.
+Branch and bound by hand and with \texttt{scipy.optimize.milp}, a knapsack problem with logical
+conditions, reactor selection with existence variables, and a process network synthesis problem.
 \end{notebook}
 
-\section{Integer variables and logical conditions}
+\section{Integer variables and logical conditions}\label{sec:milp-logic}
 
-\section{Branch and bound}
+Many design decisions are discrete. A unit is built or not; a column has an integer number of
+trays; a pump is one of three standard sizes. A \emph{mixed-integer linear programme} (MILP) is an
+LP in which some variables must take integer values:
+\begin{equation}\label{eq:milp}
+  \min_{\vect x, \vect y}\; \vect c\T\vect x + \vect d\T\vect y \quad\text{s.t.}\quad
+  \mat A\vect x + \mat E\vect y\le\vect b,\quad \vect x\ge\vect 0,\quad
+  \vect y\in\{0,1\}^q .
+\end{equation}
+Binary variables are the most common integers in design, because they represent yes/no decisions.
+Logical statements translate into linear constraints on them:
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+Logical condition & Linear constraint \\
+\midrule
+at least one of $A$, $B$, $C$ & $y_A + y_B + y_C\ge 1$ \\
+exactly one of $A$, $B$, $C$ & $y_A + y_B + y_C = 1$ \\
+at most $k$ of $n$ items & $\sum_i y_i\le k$ \\
+$A$ implies $B$ & $y_A\le y_B$ \\
+$A$ if and only if $B$ & $y_A = y_B$ \\
+$z = A$ and $B$ & $z\le y_A,\; z\le y_B,\; z\ge y_A + y_B - 1$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+The last row introduces an auxiliary binary for a conjunction; it is used in the knapsack example
+below.
 
-\section{Knapsack and bin packing}
+Rounding the LP solution is not a solution method. The rounded point may be infeasible, and even
+when it is feasible it can be far from the integer optimum. Integer problems are fundamentally
+harder than LPs (they are NP-hard), but modern solvers combine LP relaxations, branching, cutting
+planes and heuristics so effectively that MILPs with thousands of binaries are routine.
 
-\section{Existence (binary) variables and big-M constraints}
+\section{Branch and bound}\label{sec:milp-bb}
 
-\section{Reactor network selection}
+Dropping the integrality requirement gives the \emph{LP relaxation}. Its feasible set contains all
+integer points, so its optimum is a bound: for maximisation, no integer solution can be better.
+Branch and bound builds a search tree on this fact.
+\begin{enumerate}
+  \item Solve the LP relaxation at the current node. If it is infeasible, discard the node.
+  \item If its value is no better than the best integer solution found so far (the
+        \emph{incumbent}), discard the node: it is \emph{pruned by bound}.
+  \item If the LP solution is integer, it becomes the new incumbent.
+  \item Otherwise choose a fractional variable $x_i = \bar x_i$ and create two child nodes with
+        $x_i\le\lfloor\bar x_i\rfloor$ and $x_i\ge\lceil\bar x_i\rceil$. The fractional point is
+        excluded, but no integer point is lost.
+\end{enumerate}
+The search ends when no open node remains; the incumbent is then optimal. The gap between the
+incumbent and the best bound among the open nodes measures how far from proven optimality the
+search is, and solvers report it as the relative MIP gap.
 
-\section{Process network synthesis as an MILP}
+\begin{example}[Branch and bound by hand]\label{ex:milp-bb}
+Maximise $5x_1 + 8x_2$ subject to $x_1 + x_2\le6$, $5x_1 + 9x_2\le45$, $x_1, x_2\in\mathbb N$.
+The notebook prints the whole tree:
+\begin{itemize}
+  \item Root: LP relaxation at $(2.25, 3.75)$, bound 41.25. Branch on $x_1$.
+  \item $x_1\le2$: LP at $(2, 3.89)$, bound 41.11. Branch on $x_2$.
+  \begin{itemize}
+    \item $x_2\le3$: LP at $(2,3)$ is integer with value 34: first incumbent.
+    \item $x_2\ge4$: LP at $(1.8, 4)$, bound 41.0. Branching on $x_1$ gives the integer points
+          $(1,4)$ with 37 and $(0,5)$ with 40; the node $x_1\ge2$ is infeasible.
+  \end{itemize}
+  \item $x_1\ge3$: LP at $(3,3)$ with value 39, worse than the incumbent 40: pruned.
+\end{itemize}
+The optimum is $\vect x^* = (0,5)$ with value 40, which \texttt{scipy.optimize.milp} confirms.
+Note that rounding the root solution $(2.25, 3.75)$ gives $(2, 4)$, which is infeasible, and that
+the optimum is far from the LP solution.
+\end{example}
 
-\section{Comparing alternatives with fixed and variable costs}
+The efficiency of branch and bound depends on the strength of the relaxation: the closer the LP
+bound is to the integer optimum, the more nodes are pruned. This is why the same problem can be
+easy in one formulation and hopeless in another, and why the big-M constants below should be as
+small as possible.
+
+\section{Knapsack and bin packing}\label{sec:milp-knapsack}
+
+In the \emph{knapsack problem} items with weights $w_i$ and values $v_i$ are chosen to maximise the
+total value without exceeding a capacity $W$:
+\begin{equation}
+  \max\sum_i v_iy_i\quad\text{s.t.}\quad\sum_i w_iy_i\le W,\quad y_i\in\{0,1\}.
+\end{equation}
+It is the simplest MILP and appears inside many larger ones, for example in selecting projects
+under a budget. \emph{Bin packing}, the assignment of items to the smallest number of containers,
+generalises it.
+
+\begin{example}[Knapsack with logical conditions]\label{ex:milp-knapsack}
+Thirteen items with weights between 1 and 5~kg must be packed into a 19~kg rucksack; the number of
+items is maximised. In addition, at least one of the following must hold: the fishing rod (item 9)
+is packed, or both the landing net (12) and the boots (8); the food (2) is packed, or both the
+coffee (6) and the flask (7); the camera (3) or the phone (5) is packed. With auxiliary binaries
+$z_a\le y_{12}, z_a\le y_8$ and $z_b\le y_6, z_b\le y_7$, the conditions read
+$y_9 + z_a\ge1$, $y_2 + z_b\ge1$ and $y_3 + y_5\ge1$. The optimum packs nine items,
+$\{2,3,5,7,8,9,10,12,13\}$, weighing 16~kg. The spare 3~kg cannot hold any of the items left out (1, 4, 6
+and 11), which weigh between 3.5 and 5~kg.
+\end{example}
+
+\section{Existence variables and big-M constraints}\label{sec:milp-bigm}
+
+In a superstructure (\cref{ch:repr}) every candidate unit $k$ gets an \emph{existence variable}
+$e_k\in\{0,1\}$. A continuous variable, such as the throughput $u_k$, is forced to zero when the
+unit does not exist by
+\begin{equation}\label{eq:milp-bigm}
+  0\le u_k\le U_k\,e_k ,
+\end{equation}
+where $U_k$ is an upper bound on the throughput, the ``big M''. If $e_k=0$ then $u_k=0$; if
+$e_k=1$ the constraint is inactive. $U_k$ must be a valid bound, but the smaller it is, the tighter
+the LP relaxation.
+
+Investment costs typically follow a power law, $C_k = K_k u_k^{0.6}$, which is concave and has a
+jump at zero: a unit costs a lot even if it is small. A fixed-plus-variable approximation captures
+both features linearly,
+\begin{equation}\label{eq:milp-cost}
+  C_k\approx a_k e_k + b_k u_k ,
+\end{equation}
+where $a_k$ is the fixed cost incurred when the unit exists and $b_k$ the cost per unit throughput.
+Together with \cref{eq:milp-bigm}, \cref{eq:milp-cost} is exactly right at $u_k=0$ and
+approximately right in the operating range. If more accuracy is needed, the concave curve can be
+approximated by several linear segments, each with its own binary.
+
+\section{Reactor network selection}\label{sec:milp-reactor}
+
+\begin{example}[Reactor selection]\label{ex:milp-reactor}
+Product B is required at \SI{10}{kmol/h}. It can be made from A in reactor R1, with yield 0.8,
+or in reactor R2, with yield 0.67, or in both. The annualised investment costs are $5.5u_1^{0.6}$
+and $4.0u_2^{0.6}$~\euro/h, where $u_i$ is the feed of A in kmol/h, and A costs 5~\euro/kmol. The
+concave costs are linearised over $0\le u_i\le20$ as $7.5e_1 + 1.4u_1$ and $5.5e_2 + 1.0u_2$,
+with maximum errors of 6.26 and 4.60~\euro/h. The MILP is
+\begin{align*}
+  \min\;& 7.5e_1 + 5.5e_2 + (1.4+5)u_1 + (1.0+5)u_2 \\
+  \text{s.t.}\;& 0.8u_1 + 0.67u_2 = 10,\quad u_1\le20e_1,\quad u_2\le20e_2,\quad e_1+e_2\ge1,\\
+  & u_i\ge0,\; e_i\in\{0,1\}.
+\end{align*}
+The optimum builds only R1, with $u_1 = \SI{12.5}{kmol/h}$, at 87.5~\euro/h. Evaluated with the
+exact power-law costs, R1 alone costs 87.53~\euro/h and R2 alone 94.88~\euro/h, so the
+linearisation picks the right structure. Building both reactors is never optimal here, because it
+pays both fixed costs.
+\end{example}
+
+The example shows the typical pattern of structural optimisation: the binary variables choose the
+structure, the continuous variables size and operate it, and fixed costs penalise structures with
+many units.
+
+\section{Process network synthesis as an MILP}\label{sec:milp-pns}
+
+The superstructure of \cref{ch:repr} contains all alternatives; the MILP selects the best
+sub-network. Mass balances become linear equations in the flows, the existence variables switch
+units on and off through big-M constraints, and logical constraints keep the structure consistent,
+for example ``a splitter exists only if at least two of its downstream units exist''.
+
+\begin{example}[Process network synthesis]\label{ex:milp-pns}
+A feed of \SI{100}{t} can be processed in four alternative units, U4--U7, with yields of 90, 95,
+92 and 85\,\% and product values of 10, 8, 9 and 12~\euro/t. Their fixed costs are 200, 150, 190
+and 210~\euro. Splitters U1--U3 distribute the feed: U2 between U4 and U5, U3 between U6 and U7,
+and U1 between the two groups; each splitter costs 50~\euro. With $F_{oi}$ the feed sent to
+process $i$, the profit is
+\begin{equation*}
+  9.00F_{o1} + 7.60F_{o2} + 8.28F_{o3} + 10.20F_{o4} - \sum_k a_k e_k ,
+\end{equation*}
+where the coefficients are yield times product value. The constraints are the feed balance
+$\sum_i F_{oi} = 100$, the big-M constraints $F_{oi}\le100\,e_{3+i}$, and the logic of the
+splitters: $e_2 = 1$ if and only if both U4 and U5 exist, and similarly for $e_3$ and $e_1$. The
+product of U5 is needed elsewhere, so $F_{o2}\ge\SI{10}{t}$.
+
+Without the last constraint, sending everything to U7 would earn 1020 - 210 = 810~\euro. The
+requirement on U5 forces U5 into the structure. The cheapest way to satisfy it is to send all
+feed to U5 alone, which earns 760 - 150 = 610~\euro. Combining U5 with U7, which would add splitter
+U1, earns only 584~\euro, because the extra fixed costs eat the higher value of U7's product. The
+MILP finds the single-unit structure with profit 610~\euro.
+\end{example}
+
+\section{Comparing alternatives with fixed and variable costs}\label{sec:milp-compare}
+
+The last two examples show a general trade-off. Fixed costs favour few, large units; differences in
+yield and value favour mixing several processes. The optimum depends on the scale: at a larger
+feed, the variable terms dominate and structures with more units become attractive. A useful
+check after any structural optimisation is therefore to repeat it at several scales or prices and
+see where the optimal structure switches. Such switching points are the integer counterpart of the
+ranging of \cref{ch:duality}.
+
+For problems with nonlinear models, such as reactors with kinetics or distillation columns, the
+MILP becomes an MINLP. Its standard solution strategies, outer approximation and generalised Benders
+decomposition, alternate between MILP master problems like the ones in this chapter and NLP
+subproblems of the kind treated in \cref{ch:nlp}. Graph-theoretic methods such as the P-graph
+framework of \citet{friedler1992} exploit the structure of process networks to reduce the search
+space before any optimisation is done.
+
+\begin{keypoint}
+Binary variables model the existence of units and logical relations between them. Branch and
+bound solves MILPs by LP relaxations and systematic branching; tight formulations with small big-M
+values keep the tree small. In process synthesis, the MILP selects the structure, while fixed and
+variable costs encode the trade-off between few large units and several specialised ones.
+\end{keypoint}
 
 \section*{Exercises}
+\addcontentsline{toc}{section}{Exercises}
+\begin{enumerate}
+  \item Solve \cref{ex:milp-bb} branching on $x_2$ first. How many nodes are needed?
+  \item In \cref{ex:milp-knapsack}, maximise the total value instead of the number of items,
+        with values of your choice. Which logical constraints become active?
+  \item In \cref{ex:milp-reactor}, at what production rate of B does building both reactors
+        become optimal, if ever? Explain with the cost structure.
+  \item Replace the linearised costs of \cref{ex:milp-reactor} with a piecewise-linear
+        approximation using three segments per reactor and compare the result.
+  \item Remove the constraint $F_{o2}\ge10$ in \cref{ex:milp-pns}, then double the feed to
+        \SI{200}{t}. How does the optimal structure change in each case?
+\end{enumerate}
 
 \section*{Further reading}
+\addcontentsline{toc}{section}{Further reading}
+\citet{wolsey1998} is a standard text on integer programming. \citet{floudas1995},
+\citet{biegler1997} and \citet{grossmann2021} treat MILP and MINLP formulations of process
+synthesis in depth.

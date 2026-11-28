@@ -1,26 +1,259 @@
 \chapter{Linear Programming}\label{ch:lp}
 
-\chapterstatus{Outline only. The text will be written from the source material below.}
-\source{Tervezés\_03\_LP.pptx (slides 1--30); linprog\_base}
+\begin{objectives}
+After working through this chapter you will be able to
+\begin{itemize}
+  \item name the elements of an optimisation problem: objective, decision variables, model and
+        feasible set;
+  \item formulate production, blending and allocation problems of the process industry as linear
+        programmes (LPs);
+  \item bring any LP to standard form;
+  \item solve two-variable LPs graphically and explain why the optimum lies at a vertex;
+  \item carry out the simplex method in tableau form and check the result with a solver;
+  \item solve LPs in Python with \texttt{scipy.optimize.linprog}.
+\end{itemize}
+\end{objectives}
 
 \begin{notebook}{notebooks/ch04\_linear\_programming.ipynb}
-Planned.
+Graphical solution, a teaching implementation of the simplex tableau checked against HiGHS, and
+an optimal product-mix problem.
 \end{notebook}
 
-\section{What is optimal? Objective, variables, model and feasible set}
+\section{What is optimal?}\label{sec:lp-optimal}
 
-\section{LP problems in process systems}
+Every optimisation problem has four elements.
+\begin{description}
+  \item[Objective function] A scalar measure of quality to be minimised or maximised: cost,
+        profit, energy use, yield.
+  \item[Decision variables] The quantities we are free to choose: flow rates, temperatures,
+        equipment sizes, and, in synthesis problems, the existence of units.
+  \item[Model] Equations that connect the decision variables with all other quantities:
+        balances, design equations, cost correlations.
+  \item[Constraints] Equalities and inequalities that define which decisions are acceptable:
+        specifications, capacities, safety limits, demand.
+\end{description}
+The set of decisions that satisfy all constraints is the \emph{feasible set} $\mathcal F$. In
+general form,
+\begin{equation}\label{eq:lp-general}
+  \min_{\vect x\in\mathcal F} f(\vect x), \qquad
+  \mathcal F = \{\vect x : \vect h(\vect x) = \vect 0,\; \vect g(\vect x)\le \vect 0\}.
+\end{equation}
+Maximising $f$ is the same as minimising $-f$, so we treat minimisation as the default.
 
-\section{Standard form and transformations}
+A point $\vect x^*$ is a \emph{global} optimum if $f(\vect x^*)\le f(\vect x)$ for every
+$\vect x\in\mathcal F$, and a \emph{local} optimum if this holds in a neighbourhood of
+$\vect x^*$. The class of the problem decides which methods apply and what we can guarantee:
+\begin{itemize}
+  \item linear programming (LP): linear $f$, $\vect h$, $\vect g$, continuous variables;
+  \item mixed-integer linear programming (MILP): as LP, but some variables are integer
+        (\cref{ch:milp});
+  \item nonlinear programming (NLP): nonlinear functions, continuous variables (\cref{ch:nlp});
+  \item mixed-integer nonlinear programming (MINLP): both difficulties together.
+\end{itemize}
+An LP is convex, so every local optimum is global, and modern solvers handle LPs with millions of
+variables. This makes LP the workhorse of planning and scheduling in refineries and chemical
+plants, and the building block of most MILP and many NLP algorithms.
 
-\section{Graphical solution}
+\section{LP problems in process systems}\label{sec:lp-process}
 
-\section{The simplex method}
+Typical LP applications in the process industry are:
+\begin{itemize}
+  \item \emph{production planning}: how much of each product to make with limited raw materials,
+        utilities and equipment time;
+  \item \emph{blending}: mixing intermediate streams into products that meet quality
+        specifications, as in gasoline blending;
+  \item \emph{allocation and transport}: distributing products from plants to customers at minimal
+        transport cost;
+  \item \emph{linear flowsheets}: networks of splitters and mixers with fixed yields, where the
+        split fractions or flows are decision variables (\cref{ch:flowsheet}).
+\end{itemize}
+The modelling steps are always the same: (1) choose the decision variables and their units,
+(2) write the objective as a linear function of them, (3) write every limitation as a linear
+equality or inequality, and (4) add bounds such as non-negativity.
 
-\section{Interior-point methods}
+\begin{example}[Product mix]\label{ex:lp-mix}
+A plant makes five products, I--V, from seven active ingredients, A--G. One tonne of product I
+needs one tonne each of A, B and C; product II needs 1.4 t of A, 1.6 t of B and 1 t of D; and so
+on. Availabilities are 10, 1.5, 7.5, 5, 1, 9 and 3 thousand tonnes, and the products earn 350,
+440, 500, 300 and 400 \euro/t. With $x_j$ the amount of product $j$ in thousand tonnes,
+\begin{equation*}
+  \max\; 350x_1 + 440x_2 + 500x_3 + 300x_4 + 400x_5
+  \quad\text{s.t.}\quad \mat A\vect x\le\vect b,\; \vect x\ge\vect 0,
+\end{equation*}
+where column $j$ of $\mat A$ holds the ingredient need of product $j$. The solution
+(notebook, Section 3) makes only product I, 1.5 thousand tonnes, for a profit of
+\num{525000}~\euro. Only ingredient B is binding: it is the bottleneck, and product I earns the
+most per tonne of B (350 \euro\ against 275 \euro\ for II and 300 \euro\ for IV). Every other
+ingredient is left over. \Cref{ch:duality} shows how to put a price on the scarce ingredient.
+\end{example}
 
-\section{Solving LPs in Python (SciPy, Pyomo)}
+\section{Standard form and transformations}\label{sec:lp-standard}
+
+Algorithms work with one canonical form. We use the \emph{standard form}
+\begin{equation}\label{eq:lp-standard}
+  \min_{\vect x}\; \vect c\T\vect x \quad\text{s.t.}\quad \mat A\vect x = \vect b,\quad
+  \vect x\ge\vect 0 ,
+\end{equation}
+with $\mat A\in\mathbb R^{m\times n}$, $m<n$. Any LP can be transformed into it:
+\begin{itemize}
+  \item a maximisation becomes a minimisation of $-\vect c\T\vect x$;
+  \item an inequality $\vect a_i\T\vect x\le b_i$ becomes $\vect a_i\T\vect x + s_i = b_i$ with
+        a \emph{slack} variable $s_i\ge0$; for $\ge$, a \emph{surplus} variable is subtracted;
+  \item a free variable $x_j$ is written as $x_j = x_j^+ - x_j^-$ with $x_j^\pm\ge0$;
+  \item a variable with lower bound $x_j\ge l_j$ is shifted, $x_j' = x_j - l_j\ge0$.
+\end{itemize}
+A slack has a physical meaning: in \cref{ex:lp-mix} the slack of ingredient A is the amount of A
+left unused.
+
+\section{Graphical solution}\label{sec:lp-graphical}
+
+With two variables the feasible set can be drawn. Each inequality is a half-plane, and their
+intersection is a convex polygon. The level sets of the objective, $\vect c\T\vect x = z$, are
+parallel lines; increasing $z$ moves the line in the direction $\vect c$ until it leaves the
+polygon. The last point touched is the optimum.
+
+\begin{example}[Graphical LP]\label{ex:lp-graph}
+A plant makes products A and B (in m/week). Raw material, production cost and auxiliary material
+are limited:
+\begin{align*}
+  \max\; & 2x_1 + 6x_2 \\
+  \text{s.t.}\; & 2x_1 + 5x_2 \le 3000, \quad 20x_1 + 30x_2 \le \num{18000},\quad
+                 x_1 + 0.5x_2 \le 700, \\
+  & x_1 \ge 100, \quad 0\le x_2\le 400 .
+\end{align*}
+\Cref{fig:lp-graph} shows the feasible set. The profit lines are steep in $x_2$, so the optimum is
+pushed to the capacity limit of B. It lies at the vertex where $x_2 = 400$ and the raw-material
+constraint intersect: $\vect x^* = (300, 400)$, profit 3000. The cost and auxiliary-material
+constraints are not active.
+\end{example}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.6\textwidth]{ch04/graphical_lp.pdf}
+  \caption{Graphical solution of \cref{ex:lp-graph}. Shaded: feasible set; red lines: profit
+  levels; star: optimum.}
+  \label{fig:lp-graph}
+\end{figure}
+
+The picture illustrates the \emph{fundamental theorem of linear programming}: if an LP has an
+optimum, then at least one optimum is a vertex of the feasible polyhedron. If the objective is
+parallel to an edge, the whole edge is optimal (alternative optima). Two other outcomes are
+possible: the feasible set may be empty (\emph{infeasible} LP) or the objective may improve without
+limit (\emph{unbounded} LP). A solver always reports which case occurred.
+
+\section{The simplex method}\label{sec:lp-simplex}
+
+The vertices of $\{\vect x : \mat A\vect x=\vect b, \vect x\ge\vect 0\}$ are its \emph{basic
+feasible solutions}. Choose $m$ columns of $\mat A$ that form a non-singular matrix $\mat B$ (the
+\emph{basis}); set the other $n-m$ (\emph{non-basic}) variables to zero and solve
+$\mat B\vect x_B = \vect b$. If $\vect x_B\ge\vect 0$, this point is a vertex. Dantzig's simplex
+method walks from vertex to adjacent vertex, improving the objective at each step:
+\begin{enumerate}
+  \item Start from a basic feasible solution. For $\mat A\vect x\le\vect b$ with
+        $\vect b\ge\vect 0$, the slack variables form a feasible initial basis.
+  \item \emph{Pricing}: compute the reduced costs of the non-basic variables. If none can improve
+        the objective, the current vertex is optimal.
+  \item \emph{Entering variable}: choose a non-basic variable with an improving reduced cost,
+        for example the most negative one in the objective row of the tableau.
+  \item \emph{Ratio test}: increase the entering variable until the first basic variable reaches
+        zero. That variable leaves the basis. If no basic variable decreases, the LP is unbounded.
+  \item \emph{Pivot}: update the tableau by Gauss--Jordan elimination and return to step 2.
+\end{enumerate}
+In tableau form all of this is row operations on the matrix
+$\begin{bmatrix}\mat A & \mat I & \vect b\\ -\vect c\T & \vect 0\T & 0\end{bmatrix}$ for
+maximisation. The core of the implementation in the notebook is a dozen lines:
+\begin{lstlisting}
+while True:
+    j = int(np.argmin(T[m, :-1]))        # entering: most negative reduced cost
+    if T[m, j] >= -1e-12:
+        break                            # optimal
+    col = T[:m, j]
+    ratios = np.full(m, np.inf)
+    ratios[col > 0] = T[:m, -1][col > 0] / col[col > 0]
+    i = int(np.argmin(ratios))           # leaving: minimum ratio test
+    T[i] /= T[i, j]                      # pivot
+    for r in range(m + 1):
+        if r != i:
+            T[r] -= T[r, j] * T[i]
+    basis[i] = j
+\end{lstlisting}
+
+\begin{example}[Simplex tableau]\label{ex:lp-simplex}
+Maximise $Z = 2x_1 + x_2 + 3x_3 + x_4 + 2x_5$ subject to
+\begin{align*}
+  x_1 + 2x_2 + x_3 + x_5 &\le 100, \\
+  x_2 + x_3 + x_4 + x_5 &\le 80, \\
+  x_1 + x_3 + x_4 &\le 50, \qquad \vect x\ge\vect 0.
+\end{align*}
+Starting from the slack basis $(s_1, s_2, s_3) = (100, 80, 50)$, the method needs three pivots:
+$x_3$ enters and $s_3$ leaves, then $x_5$ replaces $s_2$, and finally $x_1$ replaces $s_1$. The
+optimum is $\vect x^* = (20, 0, 30, 0, 50)$ with $Z^* = 230$, identical to the HiGHS solution.
+\end{example}
+
+The number of vertices grows combinatorially, but in practice the simplex method visits only a
+small multiple of $m$ of them. Degenerate vertices, where a basic variable is zero, can cause
+cycling; anti-cycling rules such as Bland's rule (always choose the smallest eligible index)
+prevent it. When no feasible starting basis is obvious, a \emph{phase I} problem that minimises the
+sum of artificial variables first finds one.
+
+\section{Interior-point methods}\label{sec:lp-ipm}
+
+Interior-point methods travel through the interior of the feasible set instead of along its edges.
+The non-negativity constraints are replaced by a logarithmic barrier,
+\begin{equation}
+  \min\; \vect c\T\vect x - \mu\sum_j \ln x_j \quad\text{s.t.}\quad \mat A\vect x = \vect b,
+\end{equation}
+and the barrier parameter $\mu$ is driven to zero. The minimisers $\vect x(\mu)$ form the
+\emph{central path}, which ends at the optimum. Each step is a Newton step on the optimality
+conditions. Interior-point methods have polynomial worst-case complexity and are very fast on large
+sparse problems; the simplex method is better at re-solving after small changes, which is exactly
+what branch and bound needs (\cref{ch:milp}). The HiGHS solver behind SciPy contains both.
+
+\section{Solving LPs in Python}\label{sec:lp-python}
+
+\texttt{scipy.optimize.linprog} solves
+$\min \vect c\T\vect x$ s.t.\ $\mat A_{ub}\vect x\le\vect b_{ub}$,
+$\mat A_{eq}\vect x=\vect b_{eq}$, $\vect l\le\vect x\le\vect u$. For \cref{ex:lp-graph}:
+\begin{lstlisting}
+from scipy.optimize import linprog
+c = np.array([2.0, 6.0])
+A = np.array([[2, 5], [20, 30], [1, 0.5]])
+b = np.array([3000, 18000, 700])
+res = linprog(-c, A_ub=A, b_ub=b,
+              bounds=[(100, None), (0, 400)], method="highs")
+print(res.x, -res.fun)        # [300. 400.] 3000.0
+\end{lstlisting}
+Note the sign change for maximisation. The result object also contains the slacks
+(\texttt{res.slack}) and the dual values (\texttt{res.ineqlin.marginals}), used in
+\cref{ch:duality}. For larger models an algebraic modelling language is more convenient: Pyomo,
+PuLP or CVXPY let you write indexed variables and constraints close to the mathematical notation
+and pass the model to solvers such as HiGHS, CBC, Gurobi or CPLEX.
+
+\begin{keypoint}
+An LP has a linear objective and linear constraints over continuous variables. Its feasible set is
+a convex polyhedron, and an optimum, if it exists, is attained at a vertex. The simplex method moves
+between adjacent vertices; interior-point methods follow the central path. Both are available in
+SciPy through HiGHS.
+\end{keypoint}
 
 \section*{Exercises}
+\addcontentsline{toc}{section}{Exercises}
+\begin{enumerate}
+  \item In \cref{ex:lp-graph}, by how much must the profit of product A rise before a different
+        vertex becomes optimal? Check graphically and with \texttt{linprog}.
+  \item Transform \cref{ex:lp-graph} to standard form. How many variables and equations does it
+        have? Which slacks are zero at the optimum?
+  \item Run the simplex implementation of the notebook with Bland's rule and compare the sequence
+        of pivots with \cref{ex:lp-simplex}.
+  \item In \cref{ex:lp-mix}, double the availability of ingredient B. Which product enters the
+        plan, and which ingredient becomes binding?
+  \item Formulate a gasoline blending problem: three components with octane numbers 85, 92 and 100
+        and prices 0.6, 0.7 and 0.9 \euro/l are blended into a product with octane number at
+        least 95. Minimise the cost per litre.
+\end{enumerate}
 
 \section*{Further reading}
+\addcontentsline{toc}{section}{Further reading}
+\citet{edgar2001} give an engineering introduction to LP with process examples.
+\citet{nocedal2006} cover the simplex and interior-point methods rigorously; \citet{biegler1997}
+place LP in the context of process synthesis.

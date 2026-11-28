@@ -1,20 +1,195 @@
 \chapter{Duality, Sensitivity and Shadow Prices}\label{ch:duality}
 
-\chapterstatus{Outline only. The text will be written from the source material below.}
-\source{Tervezés\_03\_LP.pptx (slides 31--46); dual\_gyak\_1-2.py}
+\begin{objectives}
+After working through this chapter you will be able to
+\begin{itemize}
+  \item write the dual of a linear programme;
+  \item state the weak and strong duality theorems and complementary slackness;
+  \item interpret dual variables as shadow prices of resources;
+  \item determine the range in which a shadow price is valid;
+  \item use dual values to support investment and planning decisions.
+\end{itemize}
+\end{objectives}
 
 \begin{notebook}{notebooks/ch05\_duality.ipynb}
-Planned.
+Primal and dual of the forest problem, verification of shadow prices by re-solving, a parametric
+study of the capital, and a production plan on four units with its dual values.
 \end{notebook}
 
-\section{Primal and dual problems}
+\section{Primal and dual problems}\label{sec:dual-def}
 
-\section{Economic interpretation: shadow prices}
+Every LP, the \emph{primal}, has a twin, the \emph{dual}. For a primal in the form
+\begin{equation}\label{eq:dual-primal}
+  \text{(P)}\qquad \max_{\vect x}\; \vect c\T\vect x \quad\text{s.t.}\quad
+  \mat A\vect x\le\vect b,\; \vect x\ge\vect 0,
+\end{equation}
+the dual is
+\begin{equation}\label{eq:dual-dual}
+  \text{(D)}\qquad \min_{\vect y}\; \vect b\T\vect y \quad\text{s.t.}\quad
+  \mat A\T\vect y\ge\vect c,\; \vect y\ge\vect 0 .
+\end{equation}
+There is one dual variable $y_i$ per primal constraint and one dual constraint per primal
+variable. The objective coefficients and the right-hand sides swap roles, and the constraint
+matrix is transposed. The dual of the dual is again the primal.
 
-\section{Sensitivity analysis and ranging}
+The dual can be derived from a simple bounding argument. Multiply each primal constraint by
+$y_i\ge0$ and add them up: $\vect y\T\mat A\vect x\le\vect y\T\vect b$. If
+$\mat A\T\vect y\ge\vect c$, then for every feasible $\vect x\ge\vect 0$,
+\begin{equation}\label{eq:dual-weak}
+  \vect c\T\vect x \;\le\; \vect y\T\mat A\vect x \;\le\; \vect b\T\vect y .
+\end{equation}
+Every dual feasible $\vect y$ gives an upper bound on the primal profit. The dual problem asks for
+the tightest such bound. This is \emph{weak duality}. The central result is stronger.
 
-\section{Production planning case studies}
+\begin{keypoint}
+\textbf{Strong duality.} If the primal has a finite optimum, so does the dual, and the optimal
+values are equal: $\vect c\T\vect x^* = \vect b\T\vect y^*$. If one problem is unbounded, the
+other is infeasible.
+
+\textbf{Complementary slackness.} At the optimum, $y_i^*\,(b_i - \vect a_i\T\vect x^*) = 0$
+for every constraint and $x_j^*\,((\mat A\T\vect y^*)_j - c_j) = 0$ for every variable: a
+constraint that is not binding has zero dual value, and a variable that is positive has a tight
+dual constraint.
+\end{keypoint}
+
+Duality has practical uses. Solvers use the duality gap $\vect b\T\vect y - \vect c\T\vect x$
+as a stopping criterion; the dual simplex method re-optimises quickly after a constraint is added,
+which is the key operation in branch and bound (\cref{ch:milp}); and, most important for the
+engineer, the dual values have an economic meaning.
+
+\section{Economic interpretation: shadow prices}\label{sec:dual-shadow}
+
+In (P), let $x_j$ be activity levels, $c_j$ their unit profits and $b_i$ the available amounts of
+resources. By strong duality, the optimal profit is $z^*(\vect b) = \vect b\T\vect y^*$. As long
+as the optimal basis does not change,
+\begin{equation}\label{eq:dual-shadow}
+  y_i^* = \frac{\partial z^*}{\partial b_i},
+\end{equation}
+the increase in the optimal profit per unit increase of resource $i$. This is the \emph{shadow
+price} or \emph{marginal value} of the resource: the most we should pay for one more unit of it.
+Complementary slackness now reads naturally. A resource that is not used up has zero value at the
+margin, and a positive dual value marks a bottleneck. The dual constraint
+$\sum_i a_{ij}y_i\ge c_j$ says that the resources consumed by one unit of activity $j$, valued at
+shadow prices, are worth at least its profit. Activities for which they are worth strictly more are
+not worth doing ($x_j^* = 0$).
+
+\begin{example}[Forest problem]\label{ex:dual-forest}
+A forest owner has \SI{100}{ha} of land and 4000~\$ of capital. Method 1 (clear-cut) needs
+10~\$/ha investment and gives 40~\$/ha profit; method 2 (clear-cut and replant) needs 50~\$/ha and
+gives 70~\$/ha. With $x_1$, $x_2$ the areas harvested by the two methods,
+\begin{align*}
+  \text{(P)}\quad & \max\; 40x_1 + 70x_2 & \text{(D)}\quad & \min\; 100y_1 + 4000y_2 \\
+  & x_1 + x_2 \le 100 && y_1 + 10y_2 \ge 40 \\
+  & 10x_1 + 50x_2 \le 4000 && y_1 + 50y_2 \ge 70 \\
+  & x_1, x_2 \ge 0 && y_1, y_2\ge 0 .
+\end{align*}
+The primal optimum is $\vect x^* = (25, 75)$ with profit 6250~\$. The dual optimum is
+$\vect y^* = (32.5, 0.75)$ with the same value, $100\cdot32.5 + 4000\cdot0.75 = 6250$, and HiGHS
+returns the same numbers as marginals of the primal constraints. The interpretation: one more
+hectare of land is worth 32.50~\$, and one more dollar of capital returns 0.75~\$. The notebook
+verifies this by re-solving. With 4001~\$ of capital the profit is 6250.75~\$; with \SI{99}{ha}
+of land it drops to 6217.50~\$.
+\end{example}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.6\textwidth]{ch05/parametric_capital.pdf}
+  \caption{Optimal profit of the forest problem as a function of the available capital. The slope
+  of each linear piece is the shadow price of capital; the dotted line marks the base case.}
+  \label{fig:dual-parametric}
+\end{figure}
+
+\section{Sensitivity analysis and ranging}\label{sec:dual-ranging}
+
+\Cref{eq:dual-shadow} holds only while the optimal basis stays the same. Outside that range the
+set of binding constraints changes and so does the shadow price. The optimal value $z^*(\vect b)$
+of a maximisation LP is a piecewise linear, concave function of the right-hand side: shadow prices
+can only decrease as a resource becomes more plentiful.
+
+\Cref{fig:dual-parametric} shows this for the forest problem. In the base case both constraints
+are binding, and the solution of $x_1+x_2=100$, $10x_1+50x_2=K$ is $x_2=(K-1000)/40$. It stays
+feasible for $1000\le K\le5000$~\$, and in this interval the slope is 0.75. Below 1000~\$ only
+method~1 is used, and every dollar returns 4~\$; above 5000~\$ the whole forest is replanted, land
+is the only bottleneck, and extra capital is worth nothing. A similar analysis can be made for the
+objective coefficients: the optimal $\vect x^*$ stays unchanged while $c_j$ moves within a range
+in which the current vertex remains optimal (compare Exercise 1 of \cref{ch:lp}).
+
+Sensitivity reports of commercial solvers list exactly these quantities: dual values with their
+allowable increase and decrease of the right-hand side, and reduced costs with the allowable range
+of each objective coefficient. In Python the ranges are obtained most simply by parametric
+re-solving, as in the notebook.
+
+\section{Production planning case study}\label{sec:dual-plan}
+
+\begin{example}[Production planning on four units]\label{ex:dual-plan}
+Three products, A, B and C, can be made on four units, U1--U4. The profit per hour of operation
+(\euro/h) and the production rate (t/h) depend on the product and the unit:
+\begin{center}
+\begin{tabular}{lcccccccc}
+\toprule
+ & \multicolumn{4}{c}{profit [\euro/h]} & \multicolumn{4}{c}{rate [t/h]} \\
+\cmidrule(lr){2-5}\cmidrule(lr){6-9}
+ & U1 & U2 & U3 & U4 & U1 & U2 & U3 & U4 \\
+\midrule
+A & 500 & 600 & 400 & 300 & 8 & 2 & 4 & 9 \\
+B & 500 & 400 & 500 & 400 & 7 & 6 & 6 & 3 \\
+C & 600 & 700 & 200 & 800 & 4 & 8 & 5 & 2 \\
+\bottomrule
+\end{tabular}
+\end{center}
+The orders are 700, 500 and 400~t, and the units are available for 90, 75, 90 and 85~h. With
+$h_{pu}$ the hours product $p$ is made on unit $u$,
+\begin{equation*}
+  \max\sum_{p,u} \pi_{pu}h_{pu}\quad\text{s.t.}\quad
+  \sum_p h_{pu}\le H_u,\quad \sum_u r_{pu}h_{pu}\le D_p,\quad h_{pu}\ge0 .
+\end{equation*}
+The optimal plan earns \num{208083}~\euro:
+\begin{center}
+\begin{tabular}{lrrrr}
+\toprule
+ & U1 & U2 & U3 & U4 \\
+\midrule
+A & 32.5 & 75.0 & 6.67 & -- \\
+B & -- & -- & 83.33 & -- \\
+C & 57.5 & -- & -- & 85.0 \\
+\bottomrule
+\end{tabular}
+\end{center}
+All units are fully booked, the orders for B (500~t) and C (400~t) are met exactly, and only
+437~t of A are made. The dual values tell the planner what to do next. One more hour is worth
+500, 600, 400 and 750~\euro\ on U1--U4, so extra capacity should be bought on U4 first. The order
+for A has zero value, because A is not limited by the order. One more tonne of B ordered is worth
+16.67~\euro, and one more tonne of C is worth 25~\euro, information that can be used in price
+negotiations with customers.
+\end{example}
+
+Note how the dual values summarise a complicated plan in a few numbers that a manager can act on.
+They hold only for small changes: for a large investment, such as a new unit, the LP should be
+re-solved with the changed data.
+
+\begin{keypoint}
+The dual variables of an LP are the shadow prices of its constraints: the change of the optimal
+objective per unit change of a right-hand side. Non-binding constraints have zero shadow price.
+Shadow prices are valid only within the range in which the optimal basis does not change; outside
+it the optimal value is a different linear piece of a concave function.
+\end{keypoint}
 
 \section*{Exercises}
+\addcontentsline{toc}{section}{Exercises}
+\begin{enumerate}
+  \item Show that the dual of the dual (D) is the primal (P).
+  \item Write the dual of an LP with equality constraints. What changes in the sign restrictions
+        of the dual variables?
+  \item In \cref{ex:dual-forest}, verify complementary slackness. Then compute the range of the
+        land area in which the shadow price 32.5~\$/ha remains valid.
+  \item In \cref{ex:dual-plan}, the planner can rent 10 extra hours on any one unit for
+        5000~\euro. Is it worth it, and on which unit? Check your answer by re-solving.
+  \item Compute the shadow price of ingredient B in the product mix of \cref{ex:lp-mix}. Relate
+        it to the profit of product I.
+\end{enumerate}
 
 \section*{Further reading}
+\addcontentsline{toc}{section}{Further reading}
+\citet{edgar2001} discuss sensitivity analysis with many process examples. A rigorous treatment of
+duality, including its link to the Lagrangian of nonlinear programming (\cref{ch:nlp}), is in
+\citet{nocedal2006}.
