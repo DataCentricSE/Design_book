@@ -351,10 +351,32 @@ Compute A- and E-optimal designs. How do the temperatures and sampling times cha
 the D-efficiency of each?
 \end{exercise}
 \begin{solution}
-\solstep{Approach} Use the same greedy-plus-exchange search over all combinations of three
-temperatures, but maximise $-\operatorname{tr}\mat F^{-1}$ or $\lambda_{\min}(\mat F)$ instead of
-$\log\det\mat F$. Then compare all three designs with each criterion.
+\solstep{Model} Design variables: the temperatures $T_1, T_2, T_3\in\{320, 325, \dots, 360\}$~K of
+the three batch runs and, for each run $r$, eight sampling times $t_{r1}, \dots, t_{r8}\in\{2, 4,
+\dots, 120\}$~min. Measured outputs $\vect y = (c_A, c_C)$ with $\sigma = 0.02$~mol/L; model
+and parameters $\vect\theta = [\ln k_{1,\mathrm{ref}}, \ln k_{2,\mathrm{ref}}, E_{a,1}/10^4,
+E_{a,2}/10^4]$ of \cref{sec:mbdoe-case}, evaluated at the nominal values $(-2.303, -3.912, 5, 9)$.
+The Fisher information is \cref{eq:mbdoe-fim},
+\begin{equation*}
+  \mat F(\xi) = \frac1{0.02^2}\sum_{r=1}^3\sum_{k=1}^8\mat S(t_{rk}; T_r)\T\mat S(t_{rk}; T_r),
+  \qquad \mat S = \frac{\partial(c_A, c_C)}{\partial\vect\theta}\ (2\times4),
+\end{equation*}
+and the three criteria are
+\begin{equation*}
+  \text{D: }\max_\xi\log\det\mat F,\qquad \text{A: }\min_\xi\operatorname{tr}\mat F^{-1},\qquad
+  \text{E: }\max_\xi\lambda_{\min}(\mat F),
+\end{equation*}
+with the D-efficiency $\mathrm{eff}_D = \exp[(\log\det\mat F - 25.45)/4]$ relative to the D-optimal
+design. Method: for every combination of three temperatures, greedy selection of the 24 samples and
+an exchange step (\cref{sec:mbdoe-design}).
 \solstep{Calculation}
+\begin{lstlisting}
+info = make_info(THETA_TRUE)            # S_k^T S_k / sigma^2 for every (T, t) candidate
+for crit in ("D", "A", "E"):
+    design = best_design(info, crit)    # greedy + exchange over all temperature triples
+    F = fim(THETA_TRUE, design); C = np.linalg.inv(F)
+    print(crit, d_criterion(F), np.trace(C), np.linalg.eigvalsh(F)[0])
+\end{lstlisting}
 \begin{center}
 \begin{tabular}{lccc}
 \toprule
@@ -369,9 +391,9 @@ D-efficiency & 1 & 0.92 & 0.86 \\
 \bottomrule
 \end{tabular}
 \end{center}
-The A- and E-optimal designs move the middle run from 330 to \SI{325}{K} and take three of the
-eight samples of the \SI{320}{K} run at the end (116--\SI{120}{min}) instead of all of them at
-20--\SI{34}{min}.
+For example, the A-optimal design has $\mathrm{eff}_D = \exp[(25.13 - 25.45)/4] = 0.92$. The A- and
+E-optimal designs move the middle run from 330 to \SI{325}{K} and take three of the eight samples of
+the \SI{320}{K} run at the end (116--\SI{120}{min}) instead of all of them at 20--\SI{34}{min}.
 \solstep{Result} Each design is best in its own criterion. The A- and E-optimal designs keep 92
 and 86\,\% of the D-efficiency.
 \solstep{Interpretation} The worst-determined parameter of the D-optimal design is $E_{a,2}$, and
@@ -397,15 +419,34 @@ $T_{\mathrm{ref}} = \SI{300}{K}$, and recompute the correlation matrix of the co
 design. Explain the result.
 \end{exercise}
 \begin{solution}
-\solstep{Approach} With $T_{\mathrm{ref}} = \SI{300}{K}$ the parameters
-$\ln k_{i,\mathrm{ref}}$ change so that $k_i(T)$ is the same as before:
-$\ln k_i(300) = \ln k_i(340) - E_{a,i}/R\,(1/300 - 1/340)$. Compute the FIM of the conventional
-design in both parametrisations.
-\solstep{Calculation} With $T_{\mathrm{ref}} = \SI{340}{K}$ the largest correlation is $0.54$,
-between $\ln k_{1,\mathrm{ref}}$ and $E_{a,1}$. With $T_{\mathrm{ref}} = \SI{300}{K}$ the
-correlations become $-0.985$ ($\ln k_1$, $E_{a,1}$) and $-0.987$ ($\ln k_2$, $E_{a,2}$). The
-standard errors of $\ln k_{1,\mathrm{ref}}$ and $\ln k_{2,\mathrm{ref}}$ rise from 0.030 and 0.018 to
-0.143 and 0.110. Those of the activation energies do not change.
+\solstep{Model} The conventional design: runs at 330, 340 and 350~K, samples at $15, 30, \dots,
+120$~min, $c_A$ and $c_C$ measured with $\sigma = 0.02$. Two parametrisations of the same rate
+constants,
+\begin{equation*}
+  k_i(T) = k_{i,\mathrm{ref}}\exp\left[-\frac{E_{a,i}}{R}\left(\frac1T -
+  \frac1{T_{\mathrm{ref}}}\right)\right],\qquad T_{\mathrm{ref}} = 340\ \text{or}\ 300\ \mathrm K .
+\end{equation*}
+For identical $k_i(T)$ the reference values are related by
+\begin{gather*}
+  \ln k_i(300) = \ln k_i(340) - \frac{E_{a,i}}{R}\left(\frac1{300} - \frac1{340}\right),\\
+  \ln k_1(300) = -2.303 - \frac{50\,000}{8.314}\cdot3.92\cdot10^{-4} = -4.661,
+\end{gather*}
+and $\ln k_2(300) = -3.912 - 4.245 = -8.157$. In both cases the covariance is $\mat F^{-1}$ and the
+correlation of parameters $i, j$ is $C_{ij}/\sqrt{C_{ii}C_{jj}}$.
+\solstep{Calculation}
+\begin{lstlisting}
+m300 = BatchKinetics(T_ref=300.0)
+shift = (1 / 300 - 1 / 340) * 1e4 / R_GAS
+theta300 = THETA_TRUE - [THETA_TRUE[2] * shift, THETA_TRUE[3] * shift, 0, 0]
+for mdl, th in [(model, THETA_TRUE), (m300, theta300)]:
+    C = np.linalg.inv(fim(th, conv, mdl=mdl)); sd = np.sqrt(np.diag(C))
+    print(sd, C / np.outer(sd, sd))
+\end{lstlisting}
+With $T_{\mathrm{ref}} = \SI{340}{K}$ the largest correlation is $0.54$, between
+$\ln k_{1,\mathrm{ref}}$ and $E_{a,1}$. With $T_{\mathrm{ref}} = \SI{300}{K}$ the correlations become
+$-0.985$ ($\ln k_1$, $E_{a,1}$) and $-0.987$ ($\ln k_2$, $E_{a,2}$). The standard errors of
+$\ln k_{1,\mathrm{ref}}$ and $\ln k_{2,\mathrm{ref}}$ rise from 0.030 and 0.018 to 0.143 and 0.110.
+Those of the activation energies do not change.
 \solstep{Result} Placing the reference temperature outside the experimental range makes the
 pre-exponential factor and the activation energy almost perfectly correlated.
 \solstep{Interpretation} The experiments determine $k$ well in the middle of their temperature
@@ -423,12 +464,25 @@ Suppose only $c_C$ can be measured. Redo the D-optimal design. Which parameter s
 why?
 \end{exercise}
 \begin{solution}
-\solstep{Approach} Build the information matrices from the sensitivities of $c_C$ alone and repeat
-the D-optimal search.
-\solstep{Calculation} The design keeps its structure: 320, 330 and \SI{360}{K}, with almost the same
-sampling windows. $\log\det\mat F$ falls from 25.45 to 23.10. The standard errors of
-$\ln k_{1,\mathrm{ref}}$ and $E_{a,1}$ double (ratio 2.06 and 2.00), while those of
-$\ln k_{2,\mathrm{ref}}$ and $E_{a,2}$ do not change.
+\solstep{Model} The D-optimal design problem of \cref{exr:mbdoe-ae}, but with the single output
+$y = c_C$: the sensitivity of a sample is the $1\times4$ row $\vect s = \partial c_C/\partial\vect
+\theta$, and
+\begin{equation*}
+  \max_{T_1, T_2, T_3,\ \{t_{rk}\}}\ \log\det\left[\frac1{0.02^2}\sum_{r=1}^3\sum_{k=1}^8
+  \vect s(t_{rk}; T_r)\T\vect s(t_{rk}; T_r)\right] .
+\end{equation*}
+Each sample now adds a rank-one matrix instead of a rank-two one, so at least four informative,
+linearly independent samples are needed for $\mat F$ to be non-singular.
+\solstep{Calculation}
+\begin{lstlisting}
+info_C = make_info(THETA_TRUE, outputs=(1,))      # c_C only
+dopt_C = best_design(info_C, "D")
+sd_C = np.sqrt(np.diag(np.linalg.inv(fim(THETA_TRUE, dopt_C, outputs=(1,)))))
+\end{lstlisting}
+The design keeps its structure: 320, 330 and \SI{360}{K}, with almost the same sampling windows.
+$\log\det\mat F$ falls from 25.45 to 23.10. The standard errors of $\ln k_{1,\mathrm{ref}}$ and
+$E_{a,1}$ double (ratio 2.06 and 2.00), while those of $\ln k_{2,\mathrm{ref}}$ and $E_{a,2}$ do not
+change.
 \solstep{Result} The parameters of the first reaction suffer, both by a factor of two. With the
 conventional design and $c_C$ only, the standard error of $E_{a,1}/10^4$ would be 0.74, that is
 \SI{7.4}{kJ/mol}.
@@ -445,13 +499,25 @@ Add the constraint that the samples of a run must be at least \SI{8}{min} apart.
 D-efficiency is lost?
 \end{exercise}
 \begin{solution}
-\solstep{Approach} In the greedy and exchange steps allow only candidate times that are at least
-\SI{8}{min} away from the other samples of the same run.
-\solstep{Calculation} The constrained design uses 320, 330 and \SI{355}{K}. The samples of the
-\SI{355}{K} run are spread from 4 to \SI{60}{min}, and the low-temperature runs split their
-samples between an early and a late group. $\log\det\mat F = 23.59$ against 25.45, so the
-D-efficiency is $\exp[(23.59 - 25.45)/4] = 0.63$. The standard error of $E_{a,1}/10^4$ rises from
-0.085 to 0.130.
+\solstep{Model} The D-optimal problem of \cref{exr:mbdoe-ae} with an additional constraint on the
+sampling times of every run,
+\begin{equation*}
+  \max\ \log\det\mat F(\xi)\quad\text{s.t.}\quad |t_{rk} - t_{rl}|\ge8\ \mathrm{min}\quad
+  \text{for all } k\ne l,\ r = 1, 2, 3 .
+\end{equation*}
+In the greedy and exchange steps only candidate times that are at least \SI{8}{min} away from the
+other samples of the same run are allowed. The price is measured by the D-efficiency
+$\exp[(\log\det\mat F - 25.45)/4]$.
+\solstep{Calculation}
+\begin{lstlisting}
+dopt_gap = best_design(info, "D", min_gap=8.0)
+F_g = fim(THETA_TRUE, dopt_gap)
+print(np.exp((d_criterion(F_g) - 25.45) / 4))          # D-efficiency
+\end{lstlisting}
+The constrained design uses 320, 330 and \SI{355}{K}. The samples of the \SI{355}{K} run are spread
+from 4 to \SI{60}{min}, and the low-temperature runs split their samples between an early and a late
+group. $\log\det\mat F = 23.59$ against 25.45, so the D-efficiency is $\exp[(23.59 - 25.45)/4] =
+0.63$. The standard error of $E_{a,1}/10^4$ rises from 0.085 to 0.130.
 \solstep{Result} The spacing constraint costs 37\,\% of the D-efficiency, but the design is still
 twice as efficient as the conventional one (0.30).
 \solstep{Interpretation} The unconstrained optimum packs all samples into the few minutes where
@@ -467,14 +533,32 @@ Continue the sequential procedure of \cref{ex:mbdoe-seq}: estimate all four para
 three runs and design a fourth run.
 \end{exercise}
 \begin{solution}
-\solstep{Approach} Simulate noisy data for the three runs, estimate all four parameters by
-nonlinear least squares, and choose the temperature and eight sampling times of a fourth run that
-maximise $\log\det(\mat F_3 + \mat F_4)$, both evaluated at the new estimate.
-\solstep{Calculation} The estimate is $(-2.281, -3.890, 4.82, 8.91)$, against the true
-$(-2.303, -3.912, 5.0, 9.0)$: the wrong prior of the activation energies has been corrected. The
-fourth run is at \SI{360}{K} with samples at 2--\SI{16}{min}. Evaluated with the true parameters,
-$\log\det\mat F$ increases from 24.56 to 25.83, and the standard error of $E_{a,1}/10^4$ falls
-from 0.098 to 0.083.
+\solstep{Model} Data: the three runs of \cref{ex:mbdoe-seq} (340~K with samples every 15~min;
+320~K at 28--32 and 112--120~min; 360~K at 2--18~min), simulated with noise $\sigma = 0.02$.
+Step 1, estimation:
+\begin{equation*}
+  \hat{\vect\theta} = \arg\min_{\vect\theta}\sum_{r=1}^3\sum_{k=1}^8\sum_{j\in\{A, C\}}
+  \left(\frac{y_{rkj} - \hat c_j(t_{rk}; \vect\theta, T_r)}{0.02}\right)^2,
+\end{equation*}
+started from the wrong prior $(\ln0.05, \ln0.05, 6, 8)$. Step 2, design of the fourth run: choose
+$T_4\in\{320, \dots, 360\}$ and eight times $t_{4k}$ that maximise
+\begin{equation*}
+  \log\det\bigl[\mat F_3(\hat{\vect\theta}) + \mat F_4(T_4, \{t_{4k}\}; \hat{\vect\theta})\bigr],
+\end{equation*}
+where $\mat F_3$ is the information already collected; both matrices are evaluated at the new
+estimate.
+\solstep{Calculation}
+\begin{lstlisting}
+fit = least_squares(residuals, [np.log(0.05), np.log(0.05), 6.0, 8.0], args=(seq, data))
+F3 = fim(fit.x, seq); info_hat = make_info(fit.x)
+for T in T_cand:
+    sel, F4 = pick_times((T,), info_hat, "D", F0=F3)
+    ...                                   # keep T with the largest logdet(F3 + F4)
+\end{lstlisting}
+The estimate is $(-2.281, -3.890, 4.82, 8.91)$, against the true $(-2.303, -3.912, 5.0, 9.0)$: the
+wrong prior of the activation energies has been corrected. The fourth run is at \SI{360}{K} with
+samples at 2--\SI{16}{min}. Evaluated with the true parameters, $\log\det\mat F$ increases from
+24.56 to 25.83, and the standard error of $E_{a,1}/10^4$ falls from 0.098 to 0.083.
 \solstep{Result} After the fourth run the precision exceeds that of the three-run D-optimal design
 computed with the true parameters (25.45).
 \solstep{Interpretation} The second cycle no longer depends on the prior guess: the data of the
@@ -490,13 +574,35 @@ A rival model has the side reaction $\mathrm{C}+\mathrm{B}\rightarrow\mathrm{D}$
 that maximises the difference between the predictions of the two models.
 \end{exercise}
 \begin{solution}
-\solstep{Approach} Fit the rival model to the predictions of the true model at the conventional
-design, so that both models agree as well as possible on what has been seen. Then, for each
-candidate temperature, choose the eight sampling times with the largest squared difference
-$\lVert\vect y^{(1)} - \vect y^{(2)}\rVert^2/\sigma^2$ (Hunter--Reiner criterion).
-\solstep{Calculation} Even the best-fitting rival misses the conventional data by 7.6~$\sigma$ on
-average. The most discriminating run is at \SI{350}{K}, sampled at 106--\SI{120}{min}, with a sum
-of squared differences of $2617\,\sigma^2$. At \SI{340}{K} the best eight samples give 1875, and at
+\solstep{Model} Two candidate mechanisms with the same first reaction $r_1 = k_1c_Ac_B$:
+\begin{align*}
+  &\text{model 1 (true):} && \mathrm C\to\mathrm D,\ r_2 = k_2c_C: &&
+    \dot c_B = -r_1,\ \dot c_C = r_1 - r_2,\\
+  &\text{model 2 (rival):} && \mathrm C + \mathrm B\to\mathrm D,\ r_2 = k_2c_Cc_B: &&
+    \dot c_B = -r_1 - r_2,\ \dot c_C = r_1 - r_2,
+\end{align*}
+both with $\dot c_A = -r_1$ and the Arrhenius form \cref{eq:mbdoe-arrhenius}. First the rival is
+fitted to the noise-free predictions of model 1 at the conventional design, $\vect\theta^{(2)} =
+\arg\min\sum\lVert\vect y^{(1)} - \vect y^{(2)}(\vect\theta)\rVert^2/\sigma^2$, so that both agree as
+well as possible on what has been seen. The discriminating run then maximises the Hunter--Reiner
+criterion
+\begin{equation*}
+  \max_{T,\ t_1, \dots, t_8}\ \sum_{k=1}^8\frac{\lVert\vect y^{(1)}(t_k; T) -
+  \vect y^{(2)}(t_k; T)\rVert^2}{\sigma^2},\qquad \vect y = (c_A, c_C),\ \sigma = 0.02 .
+\end{equation*}
+For a fixed $T$ the best eight times are simply the eight grid points with the largest
+differences.
+\solstep{Calculation}
+\begin{lstlisting}
+for T in T_cand:
+    d = ((model.simulate(THETA_TRUE, T, t_grid)
+          - rival.simulate(theta_r, T, t_grid))**2).sum(axis=1) / SIGMA**2
+    idx = np.argsort(d)[-8:]              # eight most discriminating samples
+    print(T, d[idx].sum(), np.sort(t_grid[idx]))
+\end{lstlisting}
+Even the best-fitting rival misses the conventional data by 7.6~$\sigma$ on average. The most
+discriminating run is at \SI{350}{K}, sampled at 106--\SI{120}{min}, with a sum of squared
+differences of $2617\,\sigma^2$. At \SI{340}{K} the best eight samples give 1875, and at
 \SI{320}{K} only 19.
 \solstep{Result} Run at a high temperature and sample at the end. There the rival predicts that C
 stops reacting once B is used up, while the true model predicts that C keeps decaying

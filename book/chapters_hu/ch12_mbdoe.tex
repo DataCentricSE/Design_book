@@ -348,11 +348,32 @@ Számítson ki A- és E-optimális terveket! Hogyan változnak a hőmérséklete
 mekkora az egyes tervek D-hatásfoka?
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} Ugyanazt a mohó keresést és cserelépést használjuk a három hőmérséklet összes
-kombinációjára, de $\log\det\mat F$ helyett $-\operatorname{tr}\mat F^{-1}$-et vagy
-$\lambda_{\min}(\mat F)$-et maximalizáljuk. Ezután mindhárom tervet mindegyik kritériummal
-összehasonlítjuk.
+\solstep{Modell} Döntési változók: a három szakaszos futtatás $T_1, T_2, T_3\in\{320, 325, \dots,
+360\}$~K hőmérséklete, és minden $r$ futtatás nyolc mintavételi időpontja, $t_{r1}, \dots,
+t_{r8}\in\{2, 4, \dots, 120\}$~min. Mért kimenetek: $\vect y = (c_A, c_C)$, $\sigma = 0{,}02$~mol/L
+szórással; a modell és a $\vect\theta = [\ln k_{1,\mathrm{ref}}, \ln k_{2,\mathrm{ref}}, E_{a,1}/10^4,
+E_{a,2}/10^4]$ paraméterek \azr{sec:mbdoe-case}.~szakaszból, a $(-2{,}303; -3{,}912; 5; 9)$ névleges
+értékeknél kiértékelve. A Fisher-információs mátrix a (\ref{eq:mbdoe-fim}) egyenlet:
+\begin{equation*}
+  \mat F(\xi) = \frac1{0{,}02^2}\sum_{r=1}^3\sum_{k=1}^8\mat S(t_{rk}; T_r)\T\mat S(t_{rk}; T_r),
+  \qquad \mat S = \frac{\partial(c_A, c_C)}{\partial\vect\theta}\ (2\times4),
+\end{equation*}
+a három kritérium pedig
+\begin{equation*}
+  \text{D: }\max_\xi\log\det\mat F,\qquad \text{A: }\min_\xi\operatorname{tr}\mat F^{-1},\qquad
+  \text{E: }\max_\xi\lambda_{\min}(\mat F),
+\end{equation*}
+a D-optimális tervhez viszonyított $\mathrm{eff}_D = \exp[(\log\det\mat F - 25{,}45)/4]$
+D-hatásfokkal. Módszer: a három hőmérséklet minden kombinációjára a 24 minta mohó kiválasztása és
+cserelépés (\ref{sec:mbdoe-design}.~szakasz).
 \solstep{Számítás}
+\begin{lstlisting}
+info = make_info(THETA_TRUE)            # S_k^T S_k / sigma^2 minden (T, t) jeloltre
+for crit in ("D", "A", "E"):
+    design = best_design(info, crit)    # moho + csere minden homerseklet-harmasra
+    F = fim(THETA_TRUE, design); C = np.linalg.inv(F)
+    print(crit, d_criterion(F), np.trace(C), np.linalg.eigvalsh(F)[0])
+\end{lstlisting}
 \begin{center}
 \begin{tabular}{lccc}
 \toprule
@@ -367,9 +388,10 @@ D-hatásfok & 1 & 0,92 & 0,86 \\
 \bottomrule
 \end{tabular}
 \end{center}
-Az A- és az E-optimális terv a középső futtatást 330-ról \SI{325}{K}-re helyezi át, és a \SI{320}{K}-es
-futtatás nyolc mintájából hármat a végén (116--\SI{120}{min}) vesz, ahelyett hogy mindet
-20--\SI{34}{min} között venné.
+Például az A-optimális terv hatásfoka $\mathrm{eff}_D = \exp[(25{,}13 - 25{,}45)/4] = 0{,}92$. Az A- és
+az E-optimális terv a középső futtatást 330-ról \SI{325}{K}-re helyezi át, és a \SI{320}{K}-es futtatás
+nyolc mintájából hármat a végén (116--\SI{120}{min}) vesz, ahelyett hogy mindet 20--\SI{34}{min} között
+venné.
 \solstep{Eredmény} Mindegyik terv a saját kritériumában a legjobb. Az A- és az E-optimális terv a
 D-hatásfok 92, illetve 86\,\%-át őrzi meg.
 \solstep{Értelmezés} A D-optimális terv legrosszabbul meghatározott paramétere $E_{a,2}$, és az alacsony
@@ -395,15 +417,33 @@ legyen $T_{\mathrm{ref}} = \SI{300}{K}$, és számítsa ki újra a hagyományos 
 Magyarázza meg az eredményt!
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} $T_{\mathrm{ref}} = \SI{300}{K}$ esetén a $\ln k_{i,\mathrm{ref}}$ paraméterek úgy
-változnak, hogy $k_i(T)$ ugyanaz maradjon, mint korábban:
-$\ln k_i(300) = \ln k_i(340) - E_{a,i}/R\,(1/300 - 1/340)$. Számítsuk ki a hagyományos terv FIM-jét
-mindkét paraméterezésben.
-\solstep{Számítás} $T_{\mathrm{ref}} = \SI{340}{K}$ esetén a legnagyobb korreláció $0{,}54$,
-$\ln k_{1,\mathrm{ref}}$ és $E_{a,1}$ között. $T_{\mathrm{ref}} = \SI{300}{K}$ esetén a korrelációk
-$-0{,}985$ ($\ln k_1$, $E_{a,1}$) és $-0{,}987$ ($\ln k_2$, $E_{a,2}$) lesznek. $\ln k_{1,\mathrm{ref}}$
-és $\ln k_{2,\mathrm{ref}}$ standard hibája 0,030-ról és 0,018-ról 0,143-ra és 0,110-re nő. Az
-aktiválási energiáké nem változik.
+\solstep{Modell} A hagyományos terv: futtatások 330, 340 és 350~K-en, minták $15, 30, \dots,
+120$~min-nél, $c_A$ és $c_C$ mérése $\sigma = 0{,}02$ szórással. Ugyanazon sebességi állandók két
+paraméterezése:
+\begin{equation*}
+  k_i(T) = k_{i,\mathrm{ref}}\exp\left[-\frac{E_{a,i}}{R}\left(\frac1T -
+  \frac1{T_{\mathrm{ref}}}\right)\right],\qquad T_{\mathrm{ref}} = 340\ \text{vagy}\ 300\ \mathrm K .
+\end{equation*}
+Azonos $k_i(T)$ esetén a referenciaértékek kapcsolata
+\begin{gather*}
+  \ln k_i(300) = \ln k_i(340) - \frac{E_{a,i}}{R}\left(\frac1{300} - \frac1{340}\right),\\
+  \ln k_1(300) = -2{,}303 - \frac{50\,000}{8{,}314}\cdot3{,}92\cdot10^{-4} = -4{,}661,
+\end{gather*}
+és $\ln k_2(300) = -3{,}912 - 4{,}245 = -8{,}157$. A kovariancia mindkét esetben $\mat F^{-1}$, az $i,
+j$ paraméterek korrelációja $C_{ij}/\sqrt{C_{ii}C_{jj}}$.
+\solstep{Számítás}
+\begin{lstlisting}
+m300 = BatchKinetics(T_ref=300.0)
+shift = (1 / 300 - 1 / 340) * 1e4 / R_GAS
+theta300 = THETA_TRUE - [THETA_TRUE[2] * shift, THETA_TRUE[3] * shift, 0, 0]
+for mdl, th in [(model, THETA_TRUE), (m300, theta300)]:
+    C = np.linalg.inv(fim(th, conv, mdl=mdl)); sd = np.sqrt(np.diag(C))
+    print(sd, C / np.outer(sd, sd))
+\end{lstlisting}
+$T_{\mathrm{ref}} = \SI{340}{K}$ esetén a legnagyobb korreláció $0{,}54$, $\ln k_{1,\mathrm{ref}}$ és
+$E_{a,1}$ között. $T_{\mathrm{ref}} = \SI{300}{K}$ esetén a korrelációk $-0{,}985$ ($\ln k_1$, $E_{a,1}$)
+és $-0{,}987$ ($\ln k_2$, $E_{a,2}$) lesznek. $\ln k_{1,\mathrm{ref}}$ és $\ln k_{2,\mathrm{ref}}$
+standard hibája 0,030-ról és 0,018-ról 0,143-ra és 0,110-re nő. Az aktiválási energiáké nem változik.
 \solstep{Eredmény} Ha a referencia-hőmérsékletet a kísérleti tartományon kívülre tesszük, a
 preexponenciális tényező és az aktiválási energia szinte tökéletesen korrelálttá válik.
 \solstep{Értelmezés} A kísérletek $k$-t a hőmérséklet-tartományuk közepén határozzák meg jól. Egy
@@ -420,12 +460,24 @@ Tegyük fel, hogy csak $c_C$ mérhető. Készítse el újra a D-optimális terve
 legtöbbet, és miért?
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} Az információs mátrixokat csak $c_C$ érzékenységeiből építjük fel, és megismételjük
-a D-optimális keresést.
-\solstep{Számítás} A terv megtartja szerkezetét: 320, 330 és \SI{360}{K}, majdnem ugyanazokkal a
-mintavételi ablakokkal. $\log\det\mat F$ 25,45-ről 23,10-re csökken. $\ln k_{1,\mathrm{ref}}$ és
-$E_{a,1}$ standard hibája megkétszereződik (2,06-szoros, illetve 2,00-szoros), míg
-$\ln k_{2,\mathrm{ref}}$ és $E_{a,2}$ standard hibája nem változik.
+\solstep{Modell} \Azr{exr:mbdoe-ae}.~feladat D-optimális tervezési feladata, de egyetlen kimenettel,
+$y = c_C$: egy minta érzékenysége az $1\times4$-es $\vect s = \partial c_C/\partial\vect\theta$ sor, és
+\begin{equation*}
+  \max_{T_1, T_2, T_3,\ \{t_{rk}\}}\ \log\det\left[\frac1{0{,}02^2}\sum_{r=1}^3\sum_{k=1}^8
+  \vect s(t_{rk}; T_r)\T\vect s(t_{rk}; T_r)\right] .
+\end{equation*}
+Minden minta most egyrangú mátrixot ad hozzá kétrangú helyett, így legalább négy informatív, lineárisan
+független minta kell ahhoz, hogy $\mat F$ ne legyen szinguláris.
+\solstep{Számítás}
+\begin{lstlisting}
+info_C = make_info(THETA_TRUE, outputs=(1,))      # csak c_C
+dopt_C = best_design(info_C, "D")
+sd_C = np.sqrt(np.diag(np.linalg.inv(fim(THETA_TRUE, dopt_C, outputs=(1,)))))
+\end{lstlisting}
+A terv megtartja szerkezetét: 320, 330 és \SI{360}{K}, majdnem ugyanazokkal a mintavételi ablakokkal.
+$\log\det\mat F$ 25,45-ről 23,10-re csökken. $\ln k_{1,\mathrm{ref}}$ és $E_{a,1}$ standard hibája
+megkétszereződik (2,06-szoros, illetve 2,00-szoros), míg $\ln k_{2,\mathrm{ref}}$ és $E_{a,2}$ standard
+hibája nem változik.
 \solstep{Eredmény} Az első reakció paraméterei szenvednek, mindkettő kétszeres tényezővel. A
 hagyományos tervvel és csak $c_C$ mérésével $E_{a,1}/10^4$ standard hibája 0,74, azaz
 \SI{7.4}{kJ/mol} lenne.
@@ -441,11 +493,24 @@ Adja hozzá azt a korlátozást, hogy egy futtatás mintái legalább \SI{8}{min
 egymástól! Mennyi D-hatásfok vész el?
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} A mohó és a cserelépésben csak olyan jelölt időpontokat engedünk meg, amelyek
-legalább \SI{8}{min}-re vannak ugyanazon futtatás többi mintájától.
-\solstep{Számítás} A korlátozott terv 320, 330 és \SI{355}{K} hőmérsékletet használ. A \SI{355}{K}-es
-futtatás mintái 4 és \SI{60}{min} között oszlanak el, az alacsony hőmérsékletű futtatások pedig korai és
-késői csoportra osztják mintáikat. $\log\det\mat F = 23{,}59$ a 25,45 helyett, így a D-hatásfok
+\solstep{Modell} \Azr{exr:mbdoe-ae}.~feladat D-optimális feladata, minden futtatás mintavételi
+időpontjaira vonatkozó további feltétellel:
+\begin{equation*}
+  \max\ \log\det\mat F(\xi)\quad\text{f.h.}\quad |t_{rk} - t_{rl}|\ge8\ \mathrm{min}\quad
+  \text{minden } k\ne l,\ r = 1, 2, 3 \text{ esetén}.
+\end{equation*}
+A mohó és a cserelépésben csak olyan jelölt időpontokat engedünk meg, amelyek legalább \SI{8}{min}-re
+vannak ugyanazon futtatás többi mintájától. Az árat az $\exp[(\log\det\mat F - 25{,}45)/4]$
+D-hatásfok méri.
+\solstep{Számítás}
+\begin{lstlisting}
+dopt_gap = best_design(info, "D", min_gap=8.0)
+F_g = fim(THETA_TRUE, dopt_gap)
+print(np.exp((d_criterion(F_g) - 25.45) / 4))          # D-hatasfok
+\end{lstlisting}
+A korlátozott terv 320, 330 és \SI{355}{K} hőmérsékletet használ. A \SI{355}{K}-es futtatás mintái 4 és
+\SI{60}{min} között oszlanak el, az alacsony hőmérsékletű futtatások pedig korai és késői csoportra
+osztják mintáikat. $\log\det\mat F = 23{,}59$ a 25,45 helyett, így a D-hatásfok
 $\exp[(23{,}59 - 25{,}45)/4] = 0{,}63$. $E_{a,1}/10^4$ standard hibája 0,085-ről 0,130-ra nő.
 \solstep{Eredmény} A távolsági korlátozás a D-hatásfok 37\,\%-ába kerül, de a terv így is kétszer olyan
 hatékony, mint a hagyományos (0,30).
@@ -462,15 +527,33 @@ Folytassa \azr{ex:mbdoe-seq}.~példa szekvenciális eljárását: becsülje meg 
 futtatásból, és tervezzen egy negyedik futtatást!
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} Szimuláljunk zajos adatokat a három futtatásra, becsüljük meg mind a négy
-paramétert nemlineáris legkisebb négyzetes módszerrel, és válasszuk meg a negyedik futtatás
-hőmérsékletét és nyolc mintavételi időpontját úgy, hogy $\log\det(\mat F_3 + \mat F_4)$ maximális
-legyen, mindkettőt az új becslésnél kiértékelve.
-\solstep{Számítás} A becslés $(-2{,}281; -3{,}890; 4{,}82; 8{,}91)$, a valódi
-$(-2{,}303; -3{,}912; 5{,}0; 9{,}0)$ értékkel szemben: az aktiválási energiák hibás előzetes becslése
-korrigálódott. A negyedik futtatás \SI{360}{K}-en van, 2--\SI{16}{min} közötti mintákkal. A valódi
-paraméterekkel kiértékelve $\log\det\mat F$ 24,56-ról 25,83-ra nő, $E_{a,1}/10^4$ standard hibája pedig
-0,098-ról 0,083-ra csökken.
+\solstep{Modell} Adatok: \azr{ex:mbdoe-seq}.~példa három futtatása (340~K, 15 percenkénti minták;
+320~K, minták 28--32 és 112--120~min-nél; 360~K, minták 2--18~min-nél), $\sigma = 0{,}02$ zajjal
+szimulálva. 1. lépés, becslés:
+\begin{equation*}
+  \hat{\vect\theta} = \arg\min_{\vect\theta}\sum_{r=1}^3\sum_{k=1}^8\sum_{j\in\{A, C\}}
+  \left(\frac{y_{rkj} - \hat c_j(t_{rk}; \vect\theta, T_r)}{0{,}02}\right)^2,
+\end{equation*}
+a hibás $(\ln0{,}05; \ln0{,}05; 6; 8)$ előzetes értékből indítva. 2. lépés, a negyedik futtatás
+tervezése: azt a $T_4\in\{320, \dots, 360\}$ hőmérsékletet és nyolc $t_{4k}$ időpontot választjuk,
+amely maximalizálja a
+\begin{equation*}
+  \log\det\bigl[\mat F_3(\hat{\vect\theta}) + \mat F_4(T_4, \{t_{4k}\}; \hat{\vect\theta})\bigr]
+\end{equation*}
+kifejezést, ahol $\mat F_3$ a már összegyűjtött információ; mindkét mátrixot az új becslésnél értékeljük
+ki.
+\solstep{Számítás}
+\begin{lstlisting}
+fit = least_squares(residuals, [np.log(0.05), np.log(0.05), 6.0, 8.0], args=(seq, data))
+F3 = fim(fit.x, seq); info_hat = make_info(fit.x)
+for T in T_cand:
+    sel, F4 = pick_times((T,), info_hat, "D", F0=F3)
+    ...                                   # a legnagyobb logdet(F3 + F4) T-je
+\end{lstlisting}
+A becslés $(-2{,}281; -3{,}890; 4{,}82; 8{,}91)$, a valódi $(-2{,}303; -3{,}912; 5{,}0; 9{,}0)$ értékkel
+szemben: az aktiválási energiák hibás előzetes becslése kijavult. A negyedik futtatás \SI{360}{K}-en
+van, mintákkal 2--\SI{16}{min} között. A valódi paraméterekkel kiértékelve $\log\det\mat F$ 24,56-ról
+25,83-ra nő, $E_{a,1}/10^4$ standard hibája pedig 0,098-ról 0,083-ra csökken.
 \solstep{Eredmény} A negyedik futtatás után a pontosság meghaladja a valódi paraméterekkel számolt
 háromfuttatásos D-optimális tervét (25,45).
 \solstep{Értelmezés} A második ciklus már nem függ az előzetes becsléstől: a három futtatás adatai a
@@ -486,15 +569,35 @@ Egy versengő modellben a mellékreakció $\mathrm{C}+\mathrm{B}\rightarrow\math
 futtatást, amely maximalizálja a két modell előrejelzései közötti különbséget!
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} Illesszük a versengő modellt a valódi modell előrejelzéseire a hagyományos terv
-pontjaiban, hogy a két modell a lehető legjobban egyezzen abban, amit már láttunk. Ezután minden jelölt
-hőmérsékletre válasszuk ki azt a nyolc mintavételi időpontot, ahol a
-$\lVert\vect y^{(1)} - \vect y^{(2)}\rVert^2/\sigma^2$ négyzetes eltérés a legnagyobb
-(Hunter--Reiner-kritérium).
-\solstep{Számítás} Még a legjobban illeszkedő versengő modell is átlagosan 7,6~$\sigma$-val tér el a
-hagyományos adatoktól. A legjobban megkülönböztető futtatás \SI{350}{K}-en van, 106--\SI{120}{min}
-közötti mintavétellel, a négyzetes eltérések összege $2617\,\sigma^2$. \SI{340}{K}-en a legjobb nyolc
-minta 1875-öt ad, \SI{320}{K}-en csak 19-et.
+\solstep{Modell} Két jelölt mechanizmus azonos első reakcióval, $r_1 = k_1c_Ac_B$:
+\begin{align*}
+  &\text{1. modell (valódi):} && \mathrm C\to\mathrm D,\ r_2 = k_2c_C: &&
+    \dot c_B = -r_1,\ \dot c_C = r_1 - r_2,\\
+  &\text{2. modell (versengő):} && \mathrm C + \mathrm B\to\mathrm D,\ r_2 = k_2c_Cc_B: &&
+    \dot c_B = -r_1 - r_2,\ \dot c_C = r_1 - r_2,
+\end{align*}
+mindkettőben $\dot c_A = -r_1$ és a (\ref{eq:mbdoe-arrhenius}) Arrhenius-alak. Először a versengő
+modellt az 1. modell zajmentes előrejelzéseire illesztjük a hagyományos tervben, $\vect\theta^{(2)} =
+\arg\min\sum\lVert\vect y^{(1)} - \vect y^{(2)}(\vect\theta)\rVert^2/\sigma^2$, hogy a két modell a
+lehető legjobban egyezzen azon, amit már láttunk. A megkülönböztető futtatás ezután a Hunter--Reiner-
+kritériumot maximalizálja:
+\begin{equation*}
+  \max_{T,\ t_1, \dots, t_8}\ \sum_{k=1}^8\frac{\lVert\vect y^{(1)}(t_k; T) -
+  \vect y^{(2)}(t_k; T)\rVert^2}{\sigma^2},\qquad \vect y = (c_A, c_C),\ \sigma = 0{,}02 .
+\end{equation*}
+Rögzített $T$ mellett a legjobb nyolc időpont egyszerűen a legnagyobb eltérésű nyolc rácspont.
+\solstep{Számítás}
+\begin{lstlisting}
+for T in T_cand:
+    d = ((model.simulate(THETA_TRUE, T, t_grid)
+          - rival.simulate(theta_r, T, t_grid))**2).sum(axis=1) / SIGMA**2
+    idx = np.argsort(d)[-8:]              # a nyolc legjobban megkulonbozteto minta
+    print(T, d[idx].sum(), np.sort(t_grid[idx]))
+\end{lstlisting}
+Még a legjobban illeszkedő versengő modell is átlagosan 7,6~$\sigma$-val tér el a hagyományos adatoktól.
+A legjobban megkülönböztető futtatás \SI{350}{K}-en van, 106--\SI{120}{min} közötti mintavétellel, a
+négyzetes eltérések összege $2617\,\sigma^2$. \SI{340}{K}-en a legjobb nyolc minta 1875-öt ad,
+\SI{320}{K}-en csak 19-et.
 \solstep{Eredmény} Magas hőmérsékleten futtassunk, és a végén vegyünk mintát. Ott a versengő modell azt
 jelzi előre, hogy C nem reagál tovább, amint B elfogyott, a valódi modell szerint viszont C tovább bomlik
 (\ref{fig:mbdoe-discr}.~ábra).
