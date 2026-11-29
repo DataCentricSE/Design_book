@@ -447,6 +447,110 @@ needed. The same holds for kinetic models extrapolated to new temperatures.
   \label{fig:nlp-extrap}
 \end{figure}
 
+\begin{exercise}[Lagrange multipliers by hand][exr:nlp-lagrange]
+Minimise $f = x_1^2 + x_2^2 + x_3^2$ subject to $x_1 + x_2 + 3x_3 = 2$ and $5x_1 + 2x_2 + x_3 = 5$.
+\end{exercise}
+\begin{solution}
+\solstep{Approach} Form the Lagrange function
+$L = x_1^2 + x_2^2 + x_3^2 + \mu_1(x_1 + x_2 + 3x_3 - 2) + \mu_2(5x_1 + 2x_2 + x_3 - 5)$ and set its
+five partial derivatives to zero. Because $f$ is quadratic and the constraints are linear, this is a
+linear system.
+\solstep{Calculation} $2x_1 + \mu_1 + 5\mu_2 = 0$, $2x_2 + \mu_1 + 2\mu_2 = 0$,
+$2x_3 + 3\mu_1 + \mu_2 = 0$ and the two constraints give
+$\vect x^* = (0.8043, 0.3478, 0.2826)$, $\vect\mu^* = (-0.0870, -0.3043)$, $f^* = 0.8478$. The
+Hessian of $f$ is $2\mat I$, positive definite.
+\solstep{Result} The stationary point is the global minimum, $f^* = 0.848$.
+\solstep{Interpretation} Geometrically, $\vect x^*$ is the point of the line where the two planes
+intersect that is closest to the origin, and $\nabla f = 2\vect x^*$ is a combination of the two
+plane normals. Since $f$ is convex and the feasible set is a line, no further check is needed. The
+multipliers measure sensitivity: raising the right-hand side 5 of the second constraint by a small
+$\delta$ changes $f^*$ by about $-\mu_2\delta = 0.30\,\delta$.
+\end{solution}
+
+\begin{exercise}[Advertising budget][exr:nlp-advert]
+A company spends 10\,000~\$ on advertising. A minute of television costs 3000~\$, a minute of radio
+1000~\$. With $x$ minutes of television and $y$ minutes of radio the revenue is
+$f = -2x^2 - y^2 + xy + 8x + 3y$ (in $10^3$~\$). How should the budget be split?
+\end{exercise}
+\begin{solution}
+\solstep{Approach} Maximise $f$ subject to $3x + y = 10$ with a Lagrange multiplier, then check the
+second-order condition on the constraint line.
+\solstep{Calculation} $\partial L/\partial x = -4x + y + 8 - 3\mu = 0$,
+$\partial L/\partial y = -2y + x + 3 - \mu = 0$, $3x + y = 10$ give $x = 2.464$, $y = 2.607$,
+$\mu = 0.25$ and $f = 15.02$. Along the constraint, $\vect d = (1, -3)$, and
+$\vect d\T\mat H\vect d = -28 < 0$, so the point is a maximum. Without the budget, the maximum would
+be at $(2.714, 2.857)$ with $f = 15.14$, costing 11\,000~\$.
+\solstep{Result} 2.46 minutes of television and 2.61 minutes of radio; revenue 15\,018~\$.
+\solstep{Interpretation} The multiplier $\mu = 0.25$ says that one more thousand dollars of budget
+would raise the revenue by about 250~\$, so near the optimum advertising barely pays for itself. The
+unconstrained optimum is only 1000~\$ away: the budget is binding, but only just. This is the
+typical reading of a multiplier in design: is it worth relaxing the constraint?
+\end{solution}
+
+\begin{exercise}[Classifying stationary points][exr:nlp-stationary]
+Find and classify the stationary points of (a) $f = 1/x + 1/y + xy$ ($x, y > 0$),
+(b) $f = x^3 - 3xy + y^3$, and (c) $f = xy + yz + zx$ subject to $x + y + z = 3$.
+\end{exercise}
+\begin{solution}
+\solstep{Approach} Set the gradient (or the gradient of the Lagrange function) to zero, then look at
+the eigenvalues of the Hessian; for (c) use the Hessian projected on the constraint plane.
+\solstep{Calculation} (a) $-1/x^2 + y = 0$, $-1/y^2 + x = 0$ give $x = y = 1$; the Hessian
+$\left[\begin{smallmatrix}2&1\\1&2\end{smallmatrix}\right]$ has eigenvalues 3 and 1. (b) $3x^2 = 3y$ and
+$3y^2 = 3x$ give $(0,0)$ and $(1,1)$; the Hessians have eigenvalues $\pm3$ and 9, 3. (c)
+$y + z = x + z = x + y = \mu$ gives $x = y = z = 1$, $f = 3$; the Hessian
+$\left[\begin{smallmatrix}0&1&1\\1&0&1\\1&1&0\end{smallmatrix}\right]$ is indefinite, but projected on the plane
+$x + y + z = 3$ its eigenvalues are $-1$ and $-3$.
+\solstep{Result} (a) Minimum at $(1,1)$, $f = 3$. (b) Saddle point at $(0,0)$, minimum at $(1,1)$
+with $f = -1$. (c) Constrained maximum at $(1,1,1)$, $f = 3$.
+\solstep{Interpretation} The gradient condition only finds candidates; the curvature decides. Case
+(c) shows why the full Hessian can mislead in a constrained problem: only directions that stay on
+the constraint matter, and along those the function curves downwards.
+\end{solution}
+
+\begin{exercise}[Dichotomous search, golden section and Newton][exr:nlp-linesearch]
+(a) Minimise $f(x) = 3x^2 - 5x + 7$ on $[-5, 5]$ to a final interval of $10^{-3}$, with the
+dichotomous search ($\delta = 10^{-4}$) and with the golden-section search. (b) Apply Newton's
+method to $f(x) = x^2 + 2x - 2$ and to $f(x, y) = x^2 - 2xy + 2y^2 + 10$.
+\end{exercise}
+\begin{solution}
+\solstep{Approach} The dichotomous search evaluates two points $\delta$ apart around the midpoint and
+halves the interval with two evaluations; the golden-section search reuses one point per step.
+Newton's method takes $\vect x_{k+1} = \vect x_k - \mat H^{-1}\nabla f$.
+\solstep{Calculation} (a) Dichotomous search: 28 evaluations, $x^* = 0.8334$; golden section: 22
+evaluations, $x^* = 0.8335$; exact $x^* = 5/6$, $f^* = 4.917$. (b) $f' = 2x + 2$, $f'' = 2$: from any
+start one step lands on $x^* = -1$. For the two-variable function
+$\nabla f = (2x - 2y, -2x + 4y)$, $\mat H = \left[\begin{smallmatrix}2&-2\\-2&4\end{smallmatrix}\right]$ (positive
+definite): one step from any start gives $(0,0)$, $f^* = 10$.
+\solstep{Result} Golden section needs about 20\,\% fewer evaluations than the dichotomous search;
+Newton's method solves a quadratic in one step.
+\solstep{Interpretation} Each golden-section step costs one evaluation and shrinks the interval by
+0.618; a dichotomous step costs two and shrinks it by about 0.5, i.e.\ 0.707 per evaluation.
+Newton's method is exact for quadratics because its local model is the function itself; for other
+functions it converges quadratically near the minimum, which is why SQP and trust-region methods
+build on it (\cref{sec:nlp-sqp}).
+\end{solution}
+
+\begin{exercise}[World population][exr:nlp-world]
+The world population was 2.56, 3.04, 3.71, 4.45, 5.28, 6.08, 6.85 and 7.58 billion in 1950, 1960,
+\dots, 2020; the UN projection for 2030--2050 is 8.25, 8.85 and 9.35 billion. Fit an exponential and
+a logistic model to the data up to 2020 and compare their predictions for 2050.
+\end{exercise}
+\begin{solution}
+\solstep{Approach} Exponential: linear regression of $\ln P$ on $t$. Logistic:
+$P = K/(1 + e^{-r(t - t_0)})$ by \texttt{least\_squares} from $(K, r, t_0) = (12, 0.03, 2000)$,
+as in \cref{ex:nlp-logistic}.
+\solstep{Calculation} Exponential: growth rate 1.59\,\%/year, prediction for 2050 13.0 billion.
+Logistic: $K = 11.6\pm0.5$ billion, $r = 0.0276\pm0.0010$~1/year, $t_0 = 1997\pm3$, root-mean-square
+residual 0.033 billion; prediction for 2050 9.44 billion. Fitted to all eleven points, including the
+projections, the logistic model gives $K = 11.4\pm0.1$ billion.
+\solstep{Result} The logistic model predicts 9.4 billion for 2050, within 1\,\% of the UN
+projection; the exponential model predicts 13.0 billion.
+\solstep{Interpretation} Both models fit the past reasonably, but only the logistic one has the right
+structure, a growth rate that falls as the population grows, which world data have shown since the
+1970s. The large uncertainty of $K$ from data up to 2020 is the usual problem of extrapolation
+(\cref{ex:nlp-logistic}): the saturation level is identified only once the curve has bent clearly.
+\end{solution}
+
 \section*{Further reading}
 \addcontentsline{toc}{section}{Further reading}
 \citet{nocedal2006} is the standard reference on local optimisation methods. \citet{edgar2001}

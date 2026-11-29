@@ -486,6 +486,90 @@ the attainable conversion but slow the reaction, which shows the trade-off betwe
 rate.
 \end{solution}
 
+\begin{exercise}[Reaction order and reactor volume][exr:reac-order-volume]
+For $-r_A = kc_A^n$ with $k = 0.8$ (in consistent units), $c_{A,\mathrm{in}} = 2$ and a feed of
+$F = 0.04$~m$^3$/s, compute the CSTR and PFR volumes for 95\,\% conversion when $n$ varies from 0 to
+2. Then, for $n = 2$ and $n = 0.5$, follow how the two volumes change with the conversion.
+\end{exercise}
+\begin{solution}
+\solstep{Approach} CSTR: $\tau = Xc_{A,\mathrm{in}}^{1-n}/[k(1-X)^n]$. PFR:
+$\tau = c_{A,\mathrm{in}}^{1-n}[1 - (1-X)^{1-n}]/[k(1-n)]$ for $n\ne1$ and $-\ln(1-X)/k$ for $n = 1$.
+$V = F\tau$.
+\solstep{Calculation} At $X = 0.95$:
+\begin{center}
+\begin{tabular}{lccccc}
+\toprule
+$n$ & 0 & 0.5 & 1 & 1.5 & 2 \\
+\midrule
+$V_{\mathrm{CSTR}}$ [m$^3$] & 0.095 & 0.300 & 0.950 & 3.00 & 9.50 \\
+$V_{\mathrm{PFR}}$ [m$^3$] & 0.095 & 0.110 & 0.150 & 0.246 & 0.475 \\
+ratio & 1.0 & 2.7 & 6.3 & 12.2 & 20.0 \\
+\bottomrule
+\end{tabular}
+\end{center}
+For $n = 2$ the ratio is 2, 5, 10, 20 and 100 at $X = 0.5$, 0.8, 0.9, 0.95 and 0.99; for $n = 0.5$
+it is 1.2, 1.6, 2.1, 2.7 and 5.5.
+\solstep{Result} For zero order both reactors need the same volume; the CSTR's disadvantage grows
+with the order and, steeply, with the conversion.
+\solstep{Interpretation} The CSTR operates at the outlet concentration; the rate there is
+$(1-X)^n$ times the inlet rate, so the penalty is largest for high order and high conversion. The
+Levenspiel plot of \cref{fig:reac-cstr-pfr} shows this as the growing area between the rectangle
+and the curve. For a second-order reaction at 99\,\% conversion a single CSTR is out of the
+question; a cascade (\cref{ex:reac-cascade}) or a tubular reactor is needed.
+\end{solution}
+
+\begin{exercise}[Optimal conversion of a CSTR][exr:reac-optX]
+A first-order reaction A $\to$ products runs in a CSTR to make 100~kmol/h of product. Raw material
+A costs 500~USD/kmol, the reactor costs 10~USD per m$^3$ and hour, $k = 2$~h$^{-1}$ and
+$c_{A,\mathrm{in}} = 1$~kmol/m$^3$. Find the conversion and the reactor size with the lowest cost.
+\end{exercise}
+\begin{solution}
+\solstep{Approach} With feed $F_{\mathrm{in}}c_{A,\mathrm{in}} = 100/X$ and
+$V = 100/[kc_{A,\mathrm{in}}(1-X)]$, the hourly cost is
+\begin{equation*}
+  K(X) = \frac{10\cdot100}{kc_{A,\mathrm{in}}(1-X)} + \frac{500\cdot100}{X},
+  \qquad \frac{\mathrm dK}{\mathrm dX} = 0 \;\Rightarrow\;
+  \frac{X^*}{1-X^*} = \sqrt{50\,kc_{A,\mathrm{in}}} .
+\end{equation*}
+\solstep{Calculation} $\sqrt{100} = 10$, so $X^* = 10/11 = 0.909$, $V = 550$~m$^3$, raw material
+55\,000~USD/h, reactor 5500~USD/h, total 60\,500~USD/h. At $X = 0.95$ the cost is 62\,630, at
+$X = 0.99$ 100\,500~USD/h. With $kc_{A,\mathrm{in}} = 1$ or 5 the optimum moves to 0.876 or 0.941.
+\solstep{Result} Optimal conversion 91\,\% with a 550~m$^3$ reactor.
+\solstep{Interpretation} Low conversion wastes raw material, high conversion needs a huge reactor
+because the rate vanishes as $c_A\to0$. Raw material dominates the cost, so the optimum lies at high
+conversion, but not at the highest. In a real plant unreacted A would be recycled, which changes the
+balance in favour of lower conversion; this is the trade-off of the recycle level of Douglas'
+hierarchy (\cref{sec:intro-douglas}).
+\end{solution}
+
+\begin{exercise}[Parallel reactions: CSTR or PFR?][exr:reac-parallel]
+A $\to$ B (desired, $r_1 = k_1c_A$) competes with 2A $\to$ C ($r_2 = k_2c_A^2$), with
+$k_2c_{A0}/k_1 = 1$. Compare the yield of B in a CSTR and a PFR at 50, 90 and 99\,\% conversion.
+\end{exercise}
+\begin{solution}
+\solstep{Approach} The instantaneous fraction of converted A that becomes B is
+$\varphi = r_1/(r_1 + 2r_2) = 1/(1 + 2u)$ with $u = c_A/c_{A0}$. CSTR: $Y = \varphi(u_{\mathrm{out}})X$.
+PFR: $Y = \int_{u_{\mathrm{out}}}^1\varphi(u)\,\mathrm du$.
+\solstep{Calculation}
+\begin{center}
+\begin{tabular}{lccc}
+\toprule
+$X$ & 0.5 & 0.9 & 0.99 \\
+\midrule
+$Y_{\mathrm{CSTR}}$ & 0.250 & 0.750 & 0.971 \\
+$Y_{\mathrm{PFR}}$ & 0.203 & 0.458 & 0.539 \\
+\bottomrule
+\end{tabular}
+\end{center}
+\solstep{Result} The CSTR gives the higher yield at every conversion, 0.75 against 0.46 at 90\,\%.
+\solstep{Interpretation} The undesired reaction has the higher order in A, so it is suppressed by
+low concentration. The CSTR works entirely at the low outlet concentration; the PFR passes through
+the high inlet concentrations where C forms quickly. This is the opposite of the series reaction of
+\cref{exr:reac-yield}: the choice of reactor follows from the orders, which is why the kinetics must
+be identified before the reactor is selected. A fed-batch reactor, which keeps $c_A$ low by feeding A
+slowly, achieves the same effect in batch operation.
+\end{solution}
+
 \section*{Further reading}
 \addcontentsline{toc}{section}{Further reading}
 \citet{fogler2016} covers reactor design, rate data analysis and multiple steady states in

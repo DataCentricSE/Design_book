@@ -219,6 +219,50 @@ indexing starts at 0, \texttt{*} on NumPy arrays is element-wise (matrix product
 and a slice such as \texttt{x[0:2]} excludes its end point.
 \end{solution}
 
+\begin{exercise}[Euler's method and the step size][exr:py-euler]
+A body cools according to $\mathrm dy/\mathrm dt = -0.05(y - 65)$, $y(0) = 90$. Integrate to
+$t = 30$ with the explicit Euler method and step sizes 0.5, 5, 10, 15 and 30, and compare with the
+analytic solution $y = 65 + 25e^{-0.05t}$.
+\end{exercise}
+\begin{solution}
+\solstep{Approach} $y_{i+1} = y_i + \Delta t\,f(y_i)$ in a loop; the error at $t = 30$ is compared
+with the exact value 70.578.
+\solstep{Calculation}
+\begin{lstlisting}
+y, t = 90.0, 0.0
+while t < 30 - 1e-9:
+    y += dt * (-0.05 * (y - 65)); t += dt
+\end{lstlisting}
+$y(30) = 70.47$, 69.45, 68.13, 66.56 and 52.50 for $\Delta t = 0.5$, 5, 10, 15 and 30; the errors
+are $-0.11$, $-1.13$, $-2.45$, $-4.02$ and $-18.1$.
+\solstep{Result} The error is roughly proportional to the step size up to $\Delta t\approx10$; with
+$\Delta t = 30$ the result falls below the ambient temperature of 65, which is physically
+impossible.
+\solstep{Interpretation} Euler's method is first order: halving the step halves the error. Each step
+multiplies the deviation from 65 by $1 - 0.05\Delta t$; for $\Delta t > 20$ this factor is negative
+and the solution overshoots, for $\Delta t > 40$ it grows without bound. Adaptive solvers such as
+\texttt{solve\_ivp} choose the step from an error estimate, so the user sets a tolerance instead of
+a step size.
+\end{solution}
+
+\begin{exercise}[The Lorenz equations][exr:py-lorenz]
+Integrate $\dot x = 10(y - x)$, $\dot y = x(28 - z) - y$, $\dot z = xy - 8z/3$ from $(-8, 8, 27)$ to
+$t = 40$, and repeat with $x(0)$ changed by $10^{-8}$. When do the two solutions separate?
+\end{exercise}
+\begin{solution}
+\solstep{Approach} \texttt{solve\_ivp} with \texttt{rtol=1e-10}, \texttt{atol=1e-12} and
+\texttt{dense\_output=True}; compare the two trajectories at common times.
+\solstep{Calculation} The distance between the solutions is $10^{-6}$ at $t = 5$,
+$5\cdot10^{-5}$ at $t = 10$, 0.23 at $t = 20$ and 14 at $t = 30$, the size of the attractor itself.
+\solstep{Result} The solutions agree to the plotting accuracy up to $t\approx15$ and are unrelated
+after $t\approx25$.
+\solstep{Interpretation} The Lorenz system is chaotic: small differences grow exponentially, here by
+roughly an order of magnitude every 2.5--3 time units. No tolerance can make a long-term prediction exact,
+because the initial state is never known to $10^{-8}$. For process models the lesson is milder but
+real: before trusting a simulation, check how sensitive the result is to the initial conditions and
+the solver settings.
+\end{solution}
+
 \section*{Further reading}
 \addcontentsline{toc}{section}{Further reading}
 The official tutorials of NumPy, SciPy, pandas and Matplotlib are excellent starting points. The

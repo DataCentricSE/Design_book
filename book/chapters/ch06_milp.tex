@@ -420,6 +420,50 @@ point, 110~t, is exactly the kind of number a design team needs before committin
   \label{fig:milp-pnsscale}
 \end{figure}
 
+\begin{exercise}[Make or buy the intermediate][exr:milp-makebuy]
+A company considers making product C from the intermediate B. B can be bought at 950~\euro/t, or
+made from A (500~\euro/t, at most 16~t/h available) in process 1. C can be made from B in process 2
+or process 3. Costs per hour:
+\begin{center}
+\begin{tabular}{lccc}
+\toprule
+ & fixed [\euro/h] & variable [\euro/t processed] & conversion \\
+\midrule
+Process 1 & 1000 & 250 & A $\to$ B: 90\,\% \\
+Process 2 & 1500 & 400 & B $\to$ C: 82\,\% \\
+Process 3 & 2000 & 550 & B $\to$ C: 95\,\% \\
+\bottomrule
+\end{tabular}
+\end{center}
+(a) Above which demand for B is it worth making B rather than buying it? (b) With purchased B, how
+much C should be made, and in which process, if 10~t/h of C can be sold at 1800~\euro/t? (c) The
+same if a further 5~t/h can be sold at 1500~\euro/t. (d) Solve the whole problem, with both sources
+of B, as a MILP.
+\end{exercise}
+\begin{solution}
+\solstep{Approach} Each process gets a binary existence variable that switches on its fixed cost,
+$F_j\le F_j^{\max}y_j$, as in \cref{ex:milp-reactor}. Parts (a)--(c) can be answered by unit costs.
+\solstep{Calculation} (a) Making one tonne of B needs $1/0.9$~t of A, so its variable cost is
+$(500 + 250)/0.9 = 833.3$~\euro/t against 950~\euro/t when bought. The fixed cost is recovered above
+$1000/(950 - 833.3) = 8.57$~t/h of B; at most $0.9\cdot16 = 14.4$~t/h can be made. (b) With bought B,
+one tonne of C costs $(950 + 400)/0.82 = 1646$~\euro\ in process 2 and $(950 + 550)/0.95 =
+1579$~\euro\ in process 3. At 10~t/h the hourly profits are 37 and 211~\euro: make 10~t/h in
+process 3; it breaks even at 9.05~t/h. (c) Both unit costs exceed 1500~\euro/t, so the extra market
+is not worth serving with bought B. (d) The MILP with both sources (variables: A to process 1, B
+bought, C from processes 2 and 3, C sold in the two price bands, three binaries) gives: for the
+10~t/h market, make B from 13.55~t/h A and convert it in process 2, profit 459~\euro/h; with the
+extra 5~t/h market, use all 16~t/h A, make 14.4~t/h B and 13.68~t/h C in process 3, profit
+600~\euro/h.
+\solstep{Result} Own B pays from 8.6~t/h. With bought B only process 3 is profitable (211~\euro/h).
+With own B the best plan depends on the market: process 2 for 10~t/h, process 3 at full A capacity
+when the second market exists.
+\solstep{Interpretation} The answers to (b) and (d) differ because the decisions are coupled:
+making B lowers its cost enough that the cheaper but less selective process 2 wins at small scale,
+while at large scale the better conversion of process 3 saves more raw material than its higher
+fixed cost. Unit-cost reasoning answers each question in isolation; a MILP with existence variables
+finds the structure and the capacities at once, which is the point of \cref{ex:milp-pns}.
+\end{solution}
+
 \section*{Further reading}
 \addcontentsline{toc}{section}{Further reading}
 \citet{wolsey1998} is a standard text on integer programming. \citet{floudas1995},
