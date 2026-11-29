@@ -1,0 +1,461 @@
+\chapter{Nemlineáris programozás}\label{ch:nlp}
+
+\begin{objectives}
+A fejezet feldolgozása után képes lesz
+\begin{itemize}
+  \item megkülönböztetni a lokális és a globális minimumot, és felismerni a konvex feladatokat;
+  \item felírni egy feltételes feladat Lagrange-függvényét és Karush--Kuhn--Tucker- (KKT-)
+        feltételeit, és értelmezni a multiplikátorokat;
+  \item a stacionárius pontokat a Hesse-mátrix segítségével osztályozni;
+  \item alkalmazni az egydimenziós keresést, a Nelder--Mead-módszert, a legmeredekebb ereszkedés
+        módszerét, a Newton- és a kvázi-Newton-módszereket, és megmagyarázni konvergenciájukat;
+  \item elmagyarázni az aktív halmazos és a szekvenciális kvadratikus programozási (SQP) módszerek
+        alapgondolatát;
+  \item SciPyval optimalizálni egy reaktor üzemeltetését és illeszteni egy nemlineáris modellt.
+\end{itemize}
+\end{objectives}
+
+\begin{notebook}{notebooks/ch07\_nlp.ipynb}
+Egy KKT-példa, a Hesse-mátrixos vizsgálat, aranymetszéses keresés, négy lokális módszer a
+Rosenbrock-függvényen, a CSTR optimális üzemeltetése SQP-vel és egy nemlineáris legkisebb négyzetes
+illesztés. A fejezet végi feladatok kidolgozott megoldásai a \texttt{notebooks/ch07\_exercises.ipynb}
+fájlban vannak.
+\end{notebook}
+
+\section{Feladatmegfogalmazás, lokális és globális minimum}\label{sec:nlp-problem}
+
+Egy nemlineáris program (NLP)
+\begin{equation}\label{eq:nlp}
+  \min_{\vect x\in\mathbb R^n} f(\vect x)\quad\text{f.h.}\quad
+  \vect h(\vect x) = \vect 0,\quad \vect g(\vect x)\le\vect 0,
+\end{equation}
+ahol $f$, $\vect h$, $\vect g$ közül legalább egy nemlineáris. Szinte minden készülékmodell
+nemlineáris: a reakciósebességek az Arrhenius-egyenletet követik, az egyensúlyok a hőmérséklet
+exponenciális függvényei, a költségek pedig a kapacitás valamely hatványával nőnek. Az LP-vel
+ellentétben egy NLP-nek több lokális minimuma lehet, és az optimum nem feltétlenül csúcsponton van:
+lehet a belsejében, egy görbült határon vagy feltételek metszéspontjában.
+
+A fejezet tárgyát képező lokális módszerek olyan pontot találnak, amely a környezetében optimális.
+Deriváltakat használnak és gyorsan konvergálnak, de hogy melyik lokális optimumot találják meg, az a
+kezdőponttól függ. A globális és a derivált nélküli módszerek \azr{ch:global}.~fejezet tárgyai.
+
+\section{Lagrange-multiplikátorok és KKT-feltételek}\label{sec:nlp-kkt}
+
+Feltétel nélküli feladatban a minimumnak \emph{stacionárius pontnak} kell lennie:
+$\nabla f(\vect x^*) = \vect 0$. Feltételek esetén a gradiensnek nem kell eltűnnie; ehelyett az aktív
+feltételek gradiensei kell, hogy kiegyensúlyozzák. A \emph{Lagrange-függvény} a célfüggvényt és a
+feltételeket egyesíti,
+\begin{equation}\label{eq:nlp-lagrangian}
+  L(\vect x, \vect\lambda, \vect\mu) = f(\vect x) + \vect\lambda\T\vect h(\vect x)
+  + \vect\mu\T\vect g(\vect x),
+\end{equation}
+az optimalitás elsőrendű szükséges feltételei, a \emph{KKT-feltételek} pedig
+\begin{align}
+  \nabla_{\vect x} L = \nabla f(\vect x^*) + \sum_i\lambda_i\nabla h_i(\vect x^*)
+     + \sum_j\mu_j\nabla g_j(\vect x^*) &= \vect 0 && \text{(stacionaritás)} \label{eq:kkt-stat}\\
+  \vect h(\vect x^*) = \vect 0,\quad \vect g(\vect x^*) &\le\vect 0 && \text{(megengedettség)}\\
+  \vect\mu &\ge\vect 0 && \text{(duális megengedettség)}\\
+  \mu_j\,g_j(\vect x^*) &= 0 && \text{(komplementaritás)} \label{eq:kkt-compl}
+\end{align}
+Ezek lokális minimumban teljesülnek, ha valamely regularitási feltétel (constraint qualification)
+teljesül, például ha az aktív feltételek gradiensei lineárisan függetlenek.
+
+Geometriailag a (\ref{eq:kkt-stat}) egyenlet azt mondja, hogy $-\nabla f$, a legmeredekebb ereszkedés
+iránya, az aktív feltételek kifelé mutató normálisai által kifeszített kúpban van: minden irány,
+amely csökkentené $f$-et, kivezet a megengedett halmazból. A komplementaritás ugyanaz, mint az LP-ben
+(\ref{ch:duality}.~fejezet): egy inaktív feltétel multiplikátora nulla. A multiplikátorok itt is
+érzékenységek. Ha a $j$-edik feltétel jobb oldalát $\varepsilon$-nal lazítjuk, az optimális
+célfüggvényérték közelítőleg $-\mu_j\varepsilon$-nal változik. Valójában egy LP duális változói
+pontosan az NLP-ként tekintett LP KKT-multiplikátorai.
+
+\begin{example}[KKT-feltételek][ex:nlp-kkt]
+Minimalizáljuk az $f = (x_1-2)^2 + (x_2-1)^2$ függvényt a $g_1 = x_1^2 - x_2\le0$ és
+$g_2 = x_1 + x_2 - 2\le0$ feltételek mellett. A feltétel nélküli $(2;1)$ minimum nem megengedett. Az
+SLSQP az $\vect x^* = (1;1)$ pontot találja $f^* = 1$ értékkel, ahol mindkét feltétel aktív. A
+stacionaritásból
+\begin{equation*}
+  \begin{pmatrix}-2\\0\end{pmatrix} + \mu_1\begin{pmatrix}2\\-1\end{pmatrix}
+  + \mu_2\begin{pmatrix}1\\1\end{pmatrix} = \vect 0
+  \quad\Rightarrow\quad \mu_1 = \mu_2 = \tfrac23 > 0,
+\end{equation*}
+tehát minden KKT-feltétel teljesül. \Azr{fig:nlp-kkt}.~ábra a geometriát mutatja: a legmeredekebb
+ereszkedés iránya (piros) a két feltétel normálisa között van.
+\end{example}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.5\textwidth]{ch07/kkt.pdf}
+  \caption{\Azr{ex:nlp-kkt}.~példa. Satírozva: megengedett halmaz; szürke: $f$ szintvonalai;
+  nyilak az optimumban: a $\nabla g_1$, $\nabla g_2$ feltételnormálisok és a $-\nabla f$
+  legmeredekebb ereszkedési irány.}
+  \label{fig:nlp-kkt}
+\end{figure}
+
+\section{Másodrendű feltételek: a Hesse-mátrix}\label{sec:nlp-hessian}
+
+Egy stacionárius pont lehet minimum, maximum vagy nyeregpont. Az $\vect x^*$ stacionárius pont körüli
+másodrendű Taylor-sorfejtés,
+\begin{equation}
+  f(\vect x^* + \vect d)\approx f(\vect x^*) + \tfrac12\vect d\T\mat H(\vect x^*)\vect d,
+  \qquad H_{ij} = \frac{\partial^2 f}{\partial x_i\partial x_j},
+\end{equation}
+megmutatja, hogy a $\mat H$ Hesse-mátrix dönt. Ha $\mat H$ pozitív definit (minden sajátértéke
+pozitív), $\vect x^*$ szigorú lokális minimum; ha negatív definit, maximum; ha mindkét előjelű
+sajátértéke van, nyeregpont. Például az $f = x_1^3 - 3x_1 + x_2^2$ függvény stacionárius pontjai
+$(\pm1; 0)$. A $\operatorname{diag}(6x_1, 2)$ Hesse-mátrix sajátértékei $(1;0)$-ban $(6; 2)$, ez
+minimum, $(-1;0)$-ban $(-6; 2)$, ez nyeregpont (\ref{fig:nlp-stationary}.~ábra). Feltételes
+feladatoknál a Lagrange-függvény Hesse-mátrixának az aktív feltételek érintőterén kell pozitív
+definitnek lennie.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.95\textwidth]{ch07/stationary.pdf}
+  \caption{Balra: az $f = x_1^3 - 3x_1 + x_2^2$ függvény szintvonalai egy minimummal és egy
+  nyeregponttal. Jobbra: két metszet a nyeregponton át. $x_1$ mentén maximum (negatív sajátérték),
+  $x_2$ mentén minimum (pozitív sajátérték). A gradiens eltűnik, de a pont nem minimum.}
+  \label{fig:nlp-stationary}
+\end{figure}
+
+\section{Konvexitás}\label{sec:nlp-convex}
+
+Egy halmaz konvex, ha bármely két pontját összekötő szakasz benne van. Egy függvény konvex, ha grafikonja
+minden húr alatt van: $f(\alpha\vect x + (1-\alpha)\vect y)\le\alpha f(\vect x) +
+(1-\alpha)f(\vect y)$. Egy kétszer differenciálható függvény akkor és csak akkor konvex, ha
+Hesse-mátrixa mindenhol pozitív szemidefinit. Egy NLP konvex, ha $f$ és minden $g_j$ konvex, és minden
+$h_i$ lineáris.
+
+\begin{keypoint}
+Konvex feladatban minden lokális minimum globális minimum, és a KKT-feltételek nemcsak szükségesek,
+hanem elégségesek is. A lineáris programok, a lineáris modellek legkisebb négyzetes feladatai és sok
+költségminimalizálási feladat konvex. A nemlineáris egyenlőségi feltételeket, például reakciótagokat
+tartalmazó mérlegeket tartalmazó folyamatmodellek többsége nem az.
+\end{keypoint}
+
+\section{Egydimenziós keresés}\label{sec:nlp-1d}
+
+Sok többváltozós módszer a feladatot egy irány menti egydimenziós keresések sorozatára vezeti vissza,
+így a vonalmenti keresés alapvető építőelem. Ha $\varphi(t)$ az $[a,b]$ intervallumon
+\emph{unimodális}, azaz egyetlen minimuma van ott, az intervallum deriváltak nélkül szűkíthető. Az
+\emph{aranymetszéses keresés} két belső pontban értékel,
+\begin{equation}
+  c = b - \rho(b-a),\qquad d = a + \rho(b-a),\qquad \rho = \frac{\sqrt5-1}2\approx0{,}618,
+\end{equation}
+és elveti a $[d,b]$ részt, ha $\varphi(c)<\varphi(d)$, egyébként az $[a,c]$ részt. Az aranymetszés
+miatt az egyik régi pont újrahasznosítható, így minden iteráció egy új függvénykiértékelésbe kerül,
+és 0,618-szorosára szűkíti az intervallumot. A derivált \emph{felezéses} keresése minden lépésben
+felezi az intervallumot, de $\varphi'$ kell hozzá. Brent módszere az aranymetszést parabolikus
+interpolációval kombinálja, és sima függvényeken gyorsabb.
+
+\begin{example}[Optimális tartózkodási idő][ex:nlp-golden]
+\Azr{ch:doe}.~fejezet CSTR-jében C kitermelésének $T = \SI{340}{K}$ és $r = 1{,}2$ mellett
+maximuma van $\tau$-ban: a túl rövid tartózkodási idő átalakulatlanul hagyja A-t, a túl hosszú
+hagyja, hogy C tovább reagáljon D-vé. Az aranymetszéses keresésnek az $[1; 100]$~min intervallumon
+$10^{-3}$ toleranciával 26 kiértékelés kell, és a $\tau^* = \SI{21.86}{min}$ pontot találja
+$Y_C = 0{,}401$ értékkel. Az intervallumszélességek 99; 61,2; 37,8; 23,4; 14,4; \dots, mindig
+0,618-szorosukra csökkenve. A SciPy Brent-módszere 14 kiértékeléssel találja meg ugyanezt a pontot. \Azr{fig:nlp-golden}.~ábra mutatja, hogyan zárul a közrefogó intervallum az optimum körül.
+\end{example}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.65\textwidth]{ch07/golden.pdf}
+  \caption{Aranymetszéses keresés C kitermelésére (\ref{ex:nlp-golden}.~példa). Lent: az első nyolc
+  iteráció $[a,b]$ intervalluma (vonalak) és két belső pontja (jelek). Minden iterációban az egyik
+  belső pont újrahasznosul.}
+  \label{fig:nlp-golden}
+\end{figure}
+
+\section{A Nelder--Mead-szimplex}\label{sec:nlp-nm}
+
+A Nelder--Mead-módszer \citep{nelder1965}, amely nem tévesztendő össze az LP szimplex módszerével,
+csak függvényértékeket használ. Egy $n+1$ pontból álló szimplexet tart fenn, és a legrosszabb pontot a
+többi súlypontjára vett tükrözésével cseréli le. Ha a tükrözés nagyon jó, a szimplex kitágul; ha
+rossz, összehúzódik; ha semmi sem segít, a legjobb pont felé zsugorodik. A szimplex így alakját a
+felszínhez igazítja, és lefelé kúszik. A Nelder--Mead-módszer robusztus és könnyen használható, ezért
+népszerű zajos vagy nem sima célfüggvényű kis feladatokra, például ha a célfüggvényt egy szimulátor
+adja. Kb.\ tíz változó fölött rosszul skálázódik, és általában nincs konvergenciagaranciája.
+
+\section{Gradiensalapú módszerek}\label{sec:nlp-gradient}
+
+A gradiensalapú módszerek az $\vect x_{k+1} = \vect x_k + \alpha_k\vect d_k$ iterációt követik egy
+$\vect d_k$ keresési iránnyal és egy vonalmenti kereséssel talált $\alpha_k$ lépéshosszal, például
+visszalépéssel (backtracking), amíg az
+$f(\vect x_k+\alpha\vect d_k)\le f(\vect x_k) + c\,\alpha\nabla f_k\T\vect d_k$ Armijo-feltétel nem
+teljesül.
+\begin{description}
+  \item[Legmeredekebb ereszkedés] $\vect d_k = -\nabla f(\vect x_k)$. Egyszerű és globálisan
+        konvergens, de rosszul kondicionált feladatokon lassú (lineáris konvergencia), mert
+        cikcakkban halad a keskeny völgyeken keresztül.
+  \item[Newton-módszer] $\vect d_k = -\mat H_k^{-1}\nabla f(\vect x_k)$: a lokális kvadratikus
+        modellt minimalizálja. Minimum közelében kvadratikusan konvergál, a helyes jegyek száma
+        iterációnként megduplázódik. Második deriváltak kellenek hozzá, és a minimumtól távol a
+        Hesse-mátrix nem feltétlenül pozitív definit, ezért a lépést védeni kell.
+  \item[Kvázi-Newton-módszerek] $\mat H_k$ (vagy inverze) közelítését a gradiens iterációk közötti
+        változásaiból építik fel. A BFGS-frissítés a legsikeresebb; a konvergencia szuperlineáris, és
+        csak első deriváltak kellenek.
+  \item[Megbízhatósági tartomány (trust-region) módszerek] a kvadratikus modellt egy $\Delta_k$
+        sugarú tartományon belül minimalizálják, és $\Delta_k$-t aszerint állítják, mennyire jól
+        jósolta a modell a tényleges csökkenést. Az indefinit Hesse-mátrixokat természetes módon
+        kezelik.
+\end{description}
+\Azr{fig:nlp-methods}.~ábra a módszereket a felhasznált információ szerint rendezi.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[font=\small, node distance=0.35cm,
+  m/.style={blk, minimum width=2.6cm, minimum height=1.25cm, text width=2.5cm}]
+  \node[m] (nm) {\textbf{Nelder--Mead}\\ csak $f$\\ nincs garancia};
+  \node[m, right=of nm] (sd) {\textbf{Legmeredekebb ereszkedés}\\ $f$, $\nabla f$\\ lineáris};
+  \node[m, right=of sd] (qn) {\textbf{Kvázi-Newton}\\ $f$, $\nabla f$, $\mat B_k\approx\mat H$\\ szuperlineáris};
+  \node[m, right=of qn] (nt) {\textbf{Newton}\\ $f$, $\nabla f$, $\mat H$\\ kvadratikus};
+  \draw[arr, very thick, gray] ([yshift=-0.35cm]nm.south west) -- node[below, font=\footnotesize]{több
+    információ iterációnként, kevesebb iteráció, drágább iteráció} ([yshift=-0.35cm]nt.south east);
+\end{tikzpicture}
+\caption{A lokális módszerek a felhasznált információ és a minimum közeli konvergenciasebesség
+szerint rendezve. Rosenbrock-függvény $(-1{,}2;1)$-ből: Nelder--Mead 101, BFGS 32, Newton 21
+iteráció; a legmeredekebb ereszkedés 5000 iteráció alatt sem konvergált.}
+\label{fig:nlp-methods}
+\end{figure}
+
+\begin{example}[A Rosenbrock-függvény][ex:nlp-rosenbrock]
+Az $f = 100(x_2-x_1^2)^2 + (1-x_1)^2$ függvény minimuma $(1;1)$-ben, egy keskeny, görbült völgy
+alján van; a lokális módszerek szokásos tesztje. $(-1{,}2; 1)$-ből indulva (\ref{fig:nlp-rb}.~ábra):
+\begin{itemize}
+  \item a visszalépéses legmeredekebb ereszkedés 5000 iteráció alatt sem konvergál; a völgy alján
+        cikcakkozva $(0{,}999; 0{,}998)$-ban áll meg;
+  \item a csillapított Newton-módszernek 21 iteráció kell;
+  \item a Nelder--Mead-módszernek 101 iteráció és 189 függvénykiértékelés kell;
+  \item a BFGS-nek 32 iteráció és $f$ és $\nabla f$ 39 kiértékelése kell.
+\end{itemize}
+A példa megmutatja, miért fontos a görbületi információ: a Newton-módszer és a BFGS hosszú lépéseket
+tesz a völgy mentén, míg a legmeredekebb ereszkedés csak a meredek falakat látja.
+\end{example}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\textwidth]{ch07/rosenbrock_paths.pdf}
+  \caption{Négy lokális módszer iterációi a Rosenbrock-függvényen $(-1{,}2; 1)$-ből.}
+  \label{fig:nlp-rb}
+\end{figure}
+
+Ha analitikus deriváltak nem állnak rendelkezésre, véges differenciákkal közelítjük őket,
+$\partial f/\partial x_i\approx[f(\vect x + h\vect e_i) - f(\vect x)]/h$, gradiensenként $n$ további
+kiértékelés árán. A $h$ lépésnek egyensúlyt kell tartania a csonkítási és a kerekítési hiba között;
+a belső hurkaikat csak egy toleranciáig konvergáltató szimulátoroknál a véges differenciás gradiensek
+nagyon zajosak lehetnek; erre \azr{ch:sim}.~fejezetben visszatérünk.
+
+\section{Aktív halmazok és szekvenciális kvadratikus programozás}\label{sec:nlp-sqp}
+
+A feltételes NLP-ket Newton gondolatának a KKT-feltételekre való kiterjesztésével oldjuk meg. A
+\emph{szekvenciális kvadratikus programozás} (SQP) minden iterációs pontban a
+\begin{equation}
+  \min_{\vect d}\;\nabla f_k\T\vect d + \tfrac12\vect d\T\mat B_k\vect d\quad\text{f.h.}\quad
+  \vect h_k + \nabla\vect h_k\T\vect d = \vect 0,\quad
+  \vect g_k + \nabla\vect g_k\T\vect d\le\vect 0
+\end{equation}
+kvadratikus programot oldja meg, ahol $\mat B_k$ a Lagrange-függvény Hesse-mátrixának
+kvázi-Newton-közelítése. A QP-t \emph{aktív halmazos} módszer oldja meg, amely megtippeli, mely
+egyenlőtlenségek aktívak, megoldja az így adódó egyenlőségi feltételes feladatot, és a
+multiplikátorok előjele és a lépés megengedettsége szerint vesz fel vagy hagy el feltételeket. A
+QP-multiplikátorok a KKT-multiplikátorokat becsülik. Egy érdemfüggvény (merit function) vagy szűrő
+dönti el, elfogadunk-e egy lépést. Az SQP a kis és közepes, drága függvényű NLP-k elsőként választandó
+módszere, és a SciPyban \texttt{SLSQP} néven érhető el. A belsőpontos módszerek, például az IPOPT vagy a
+SciPy \texttt{trust-constr} módszere, az egyenlőtlenségeket \azr{sec:lp-ipm}.~szakaszhoz hasonlóan
+barrierfüggvénnyel kezelik, és nagy, ritka feladatokra előnyösebbek.
+
+\section{Esettanulmány: egy CSTR optimális üzemeltetése}\label{sec:nlp-cstr}
+
+Visszatérünk \azr{ch:doe}.~fejezet CSTR-jéhez, és maximalizáljuk a (\ref{eq:doe-margin})
+egyenlettel adott $\Phi(\tau, T, r)$ fedezetét az $1\le\tau\le\SI{60}{min}$,
+$320\le T\le\SI{370}{K}$ és $1\le r\le3$ tartományon. Itt zajos kísérletek helyett magát a modellt
+használjuk.
+
+\paragraph{Skálázás.} A változók nagyságrendekkel különböznek ($r\approx1$, $T\approx340$), ezért az
+optimalizáló az $u_i = (x_i - l_i)/(u_i^{\max} - l_i)\in[0,1]$ skálázott változókon dolgozik. A rossz
+skálázás a leggyakoribb oka annak, hogy a gradiensalapú optimalizálók idő előtt megállnak: a véges
+differenciás lépések és a leállási tesztek ilyenkor különböző irányokban mást jelentenek.
+
+\paragraph{Feltétel nélküli üzemeltetés.} Nyolc véletlen kezdőpontból az SLSQP mindig a
+$\tau^* = \SI{13.1}{min}$, $T^* = \SI{340.2}{K}$, $r^* = 1{,}23$ pontba konvergál
+$\Phi^* = 0{,}2781$ értékkel, 37--59 függvénykiértékelés alatt. A feladat jóindulatú, de nem
+triviális: \azr{fig:nlp-ridge}.~ábra mutatja, hogy a legjobb fedezet $T$ függvényében lapos gerincet
+alkot, mert az alacsonyabb hőmérséklet hosszabb tartózkodási idővel kompenzálható. A gerinc mentén az
+optimális tartózkodási idő kb.\ 30-ról 2~min-re csökken, ahogy a hőmérséklet 320-ról \SI{370}{K}-re
+nő. 330 és \SI{350}{K} között a fedezet a maximum 5\,\%-án belül marad, miközben az optimális
+tartózkodási idő 21-ről 8~min-re változik. Ez értékes információ a tervezőnek: az üzem széles
+hőmérséklet-tartományban, közel azonos nyereséggel üzemeltethető.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.6\textwidth]{ch07/cstr_ridge.pdf}
+  \caption{A CSTR legjobb fedezete (folytonos) és optimális tartózkodási ideje (szaggatott) a
+  hőmérséklet függvényében.}
+  \label{fig:nlp-ridge}
+\end{figure}
+
+\paragraph{Szelektivitási feltétel.} Az optimumban C szelektivitása csak 0,79, így az átalakult A
+ötöde D melléktermékké válik. Ha a további elválasztás $S_C\ge0{,}95$-öt követel meg, a feltétel
+aktívvá válik. A belsőpontos megoldó a $\tau = \SI{14.2}{min}$, $T = \SI{322.9}{K}$, $r = 1{,}11$
+pontba lép $\Phi = 0{,}2001$ értékkel: az alacsony hőmérséklet az első, kisebb aktiválási energiájú
+reakciónak kedvez. A feltétel multiplikátora 1,56, tehát az előírás 0,96-ra szigorítása kb.\ 0,0156
+fedezetbe kerülne. Az újramegoldás 0,0169-et ad; a különbség a feladat görbületéből adódik. Egy ilyen
+szám az elválasztással foglalkozó mérnökökkel folytatott vitát támogatja: megéri-e a szelektivitási
+előírás azt, amibe a reaktorban kerül?
+
+\section{Nemlineáris legkisebb négyzetek}\label{sec:nlp-lsq}
+
+Egy $y = m(t;\vect p)$ modell adatokra illesztése sajátos szerkezetű NLP:
+\begin{equation}
+  \min_{\vect p}\;\tfrac12\sum_i r_i(\vect p)^2,\qquad r_i = m(t_i;\vect p) - y_i .
+\end{equation}
+A Gauss--Newton-módszer a Hesse-mátrixot $\mat J\T\mat J$-vel közelíti, ahol $\mat J$ a reziduumok
+Jacobi-mátrixa, így csak első deriváltak kellenek. A Levenberg--Marquardt-módszer csillapító tagot
+ad hozzá, $(\mat J\T\mat J + \lambda\mat I)\vect d = -\mat J\T\vect r$, amely a Gauss--Newton-módszert
+a legmeredekebb ereszkedéssel keveri. A megoldásban $s^2(\mat J\T\mat J)^{-1}$ a paraméterek
+kovarianciamátrixát becsüli; ugyanez a mátrix jelenik meg \azr{ch:mbdoe}.~fejezetben a
+Fisher-féle információs mátrix inverzeként.
+
+\begin{example}[Logisztikus növekedés][ex:nlp-logistic]
+Az Egyesült Államok 1790 és 2000 közötti népességét a $P(t) = K/(1 + e^{-r(t-t_0)})$ logisztikus
+modellel illesztjük a \texttt{scipy.optimize.least\_squares} függvénnyel. A becslések
+$K = 444\pm36$ millió, $r = 0{,}0216\pm0{,}0010$~1/év és $t_0 = 1977\pm8$. Az illeszkedés az
+adattartományon belül jó, de a 2020-ra adott 317 milliós előrejelzés elmarad a 331 milliós népszámlálási
+értéktől. Egy empirikus modell adatokon túli extrapolálása kockázatos, és a paraméterek standard
+hibái nem tükrözik a modellhibát (\ref{fig:nlp-logistic}.~ábra).
+\end{example}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.55\textwidth]{ch07/logistic_fit.pdf}
+  \caption{Az amerikai népszámlálási adatokra (1790--2000) illesztett logisztikus modell
+  (\ref{ex:nlp-logistic}.~példa).}
+  \label{fig:nlp-logistic}
+\end{figure}
+
+Ugyanez az eszköztár becsli a kinetikai paramétereket szakaszos kísérletekből \azr{ch:reactor}.~fejezetben.
+
+\section{Feladatok megoldással}\label{sec:nlp-exercises}
+
+\begin{exercise}[Egy aktív feltétel][exr:nlp-oneactive]
+Oldja meg \azr{ex:nlp-kkt}.~példát $g_2$ nélkül! Melyik pont optimális, és mennyi $\mu_1$?
+Ellenőrizze grafikusan!
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} A feltétel nélküli $(2;1)$ minimum sérti $g_1$-et, így $g_1$-nek aktívnak kell
+lennie: $x_2 = x_1^2$. A stacionaritás ekkor két egyenletet ad $x_1$-re és $\mu_1$-re.
+\solstep{Számítás} $2(x_1-2) + 2\mu_1x_1 = 0$ és $2(x_2-1) - \mu_1 = 0$. $x_2 = x_1^2$-tel a második
+$\mu_1 = 2(x_1^2-1)$-et adja; az elsőbe helyettesítve $2x_1^3 - x_1 - 2 = 0$, amelynek valós gyöke
+$x_1 = 1{,}1654$. Így $\vect x^* = (1{,}1654; 1{,}3581)$, $f^* = 0{,}8248$ és
+$\mu_1 = 0{,}716 > 0$. Az SLSQP ugyanezt a pontot adja.
+\solstep{Eredmény} Az optimum a parabola mentén $(1;1)$-ből $(1{,}165; 1{,}358)$-ba mozdul, a
+célfüggvény 1-ről 0,825-re csökken. \Azr{fig:nlp-kkt}.~ábrán ez az a pont, ahol egy $(2;1)$ körüli
+szintvonal-kör érinti a parabolát.
+\solstep{Értelmezés} Az új pontban $x_1 + x_2 = 2{,}52$: pontosan abban a tartományban van, amelyet
+$g_2$ levágott. Egy aktív feltétel esetén $-\nabla f$ párhuzamos $\nabla g_1$-gyel, így a szintvonal
+érinti a feltételgörbét. A pozitív multiplikátor megerősíti, hogy $g_1$ valóban visszatartja a
+megoldást.
+\end{solution}
+
+\begin{exercise}[A multiplikátorok mint érzékenységek][exr:nlp-sens]
+\Azr{ex:nlp-kkt}.~példa multiplikátorával jósolja meg $f^*$ változását, ha $g_2$-t
+$x_1 + x_2\le2{,}1$-re lazítjuk! Ellenőrizze újramegoldással! Mi történik $x_1+x_2\le2{,}5$ esetén?
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} A $g_2\le0$ feltétel $g_2\le\varepsilon$-ra lazítása az optimumot kb.\
+$-\mu_2\varepsilon$-nal változtatja meg, ahol $\mu_2 = 2/3$.
+\solstep{Számítás}
+\begin{center}
+\begin{tabular}{lrrr}
+\toprule
+jobb oldal & becsült $\Delta f^*$ & újramegoldott $\Delta f^*$ & új $\vect x^*$ \\
+\midrule
+2,01 & $-0{,}0067$ & $-0{,}0066$ & (1,003; 1,007) \\
+2,1 & $-0{,}0667$ & $-0{,}0604$ & (1,033; 1,067) \\
+2,5 & $-0{,}3333$ & $-0{,}1748$ & (1,158; 1,342) \\
+\bottomrule
+\end{tabular}
+\end{center}
+\solstep{Eredmény} 2,1-re a becslés $-0{,}067$, az újramegoldás $-0{,}060$-at ad. Kis változásokra az
+egyezés kiváló; 2,5-re a becslés kétszeresen téved.
+\solstep{Értelmezés} A multiplikátor derivált. Csak határértékben pontos, és a hiba $f^*(\varepsilon)$
+görbületével nő. $x_1+x_2 = 2{,}52$ fölött a feltétel inaktívvá válik (\ref{exr:nlp-oneactive}.~feladat),
+és további lazítása semmit sem hoz. Ahogy az LP-ben (\ref{ch:duality}.~fejezet), egy multiplikátort
+mindig azzal a tartománnyal együtt kell megadni, amelyben értelmes.
+\end{solution}
+
+\begin{exercise}[Az aranymetszéses keresés költsége][exr:nlp-golden]
+Hány kiértékelés kell az aranymetszéses keresésnek ahhoz, hogy egy $L_0$ hosszú intervallumot
+$\varepsilon$-ra szűkítsen? Ellenőrizze a képletet \azr{ex:nlp-golden}.~példán
+$\varepsilon = 10^{-6}$ mellett!
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} Az első iteráció két kiértékelésbe kerül, minden további egybe, és
+$\rho = 0{,}618$-szorosára szűkíti az intervallumot.
+\solstep{Számítás} $k$ szűkítés után a hossz $\rho^kL_0\le\varepsilon$, így
+$k = \lceil\ln(\varepsilon/L_0)/\ln\rho\rceil$ és $n = 2 + k$. $L_0 = 99$ esetén:
+$\varepsilon = 10^{-3}$-ra $k = 24$ és $n = 26$; $\varepsilon = 10^{-6}$-ra $k = 39$ és $n = 41$. A
+notebookbeli megvalósításnak pontosan 26, illetve 41 kiértékelés kell.
+\solstep{Eredmény} $n = 2 + \lceil\ln(\varepsilon/L_0)/\ln0{,}618\rceil$, ami
+$\varepsilon = 10^{-6}$-ra 41.
+\solstep{Értelmezés} Minden további tizedesjegy pontosság $\ln10/\ln(1/0{,}618)\approx4{,}8$
+kiértékelésbe kerül, bármilyen is a függvény. Ez lineáris konvergencia. Brent módszere kihasználja a
+függvény simaságát, és az optimum közelében szuperlineárisan konvergál; ezért kellett \azr{ex:nlp-golden}.~példában csak 14 kiértékelés. Egy kitermelésnél $\tau$ három-négy jegye már
+több, mint amennyit a modell pontossága indokol.
+\end{solution}
+
+\begin{exercise}[A skálázás hatása][exr:nlp-scaling]
+Ismételje meg \azr{sec:nlp-cstr}.~szakasz CSTR-optimalizálását skálázás nélkül, alapértelmezett
+toleranciájú SLSQP-vel, ugyanabból a nyolc kezdőpontból! Minden kezdőpontból megtalálja-e az SLSQP az
+optimumot?
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} Optimalizáljunk közvetlenül $(\tau, T, r)$ szerint korlátokkal, és hasonlítsuk
+össze az eredményt és a függvénykiértékelések számát a skálázott futásokkal.
+\solstep{Számítás} A skálázott futások mind a nyolc kezdőpontból elérik a $\Phi = 0{,}2781$ értéket
+29--43 kiértékeléssel. A skálázatlan futásoknak 60--132 kiértékelés kell. Hét eléri az optimumot,
+de egy megáll a $\tau = 16{,}3$~min, $T = 336{,}7$~K, $r = 1{,}27$ pontban $\Phi = 0{,}2763$
+értékkel.
+\solstep{Eredmény} Skálázás nélkül az SLSQP két-háromszor lassabb, és nyolc futásból egy idő előtt,
+0,7\,\%-kal az optimum alatt megáll.
+\solstep{Értelmezés} A korai megállás \azr{fig:nlp-ridge}.~ábra gerincén van, ahol a fedezet nagyon
+lapos. Skálázatlan változókban az 1~K-es és az $r$-ben vett 1-es lépést egyformán nagynak tekintjük,
+noha az egyik $T$ tartományának 2\,\%-a, a másik $r$ tartományának 50\,\%-a. A kvázi-Newton
+Hesse-mátrix rosszul kondicionált, a gerinc menti lépések aprók, és az $f$ változására vonatkozó
+leállási teszt az optimum elérése előtt teljesül. Ha minden változót $[0,1]$-re skálázunk, az egy
+sornyi kód, és megszünteti a problémát.
+\end{solution}
+
+\begin{exercise}[Egy illesztett modell extrapolálása][exr:nlp-extrap]
+Illessze a népességi adatokat csak 1790 és 1950 között, és jelezze előre a 2000-es értéket! Vesse össze
+az előrejelzés hibáját a standard hibákkal!
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} Ismételjük meg a legkisebb négyzetes illesztést az első 17 ponton, terjesszük
+ki a paraméter-kovarianciát az előrejelzésre, $\sigma_P^2 = \nabla_pP\T\mat C\,\nabla_pP$, és vessük
+össze a népszámlálással.
+\solstep{Számítás} Az illesztés $K = 200\pm6$ milliót, $r = 0{,}0308\pm0{,}0008$~1/évet és
+$t_0 = 1916\pm2$-t ad. A 2000-re adott előrejelzés $186\pm4$ millió; a népszámlálás 281,4 milliót
+adott.
+\solstep{Eredmény} Az előrejelzés 95 millióval, kb.\ 25 standard hibával túl alacsony
+(\ref{fig:nlp-extrap}.~ábra).
+\solstep{Értelmezés} Az 1950-ig terjedő adatokat jól leírta egy 200 millió körül telítődő logisztikus
+görbe, így az illesztés pontos. De a görbe hibás volt: 1950 után a népesség ismét gyorsabban nőtt. A
+standard hibák csak azt mérik, mennyire jól határozzák meg az adatok a feltételezett modell
+paramétereit. Arról semmit sem mondanak, hogy a modell helyes-e. Az adattartományon belül az
+illesztés megbízható; azon kívül a folyamat mechanisztikus megértésére van szükség. Ugyanez igaz az új
+hőmérsékletekre extrapolált kinetikai modellekre.
+\end{solution}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.6\textwidth]{ch07/logistic_extrap.pdf}
+  \caption{A népességi adatokra 2000-ig (folytonos) és 1950-ig (szaggatott) illesztett logisztikus
+  görbék. Az 1950-es illesztés pontos, de 200 millió körüli telítődést jósol, messze a későbbi
+  népszámlálás alatt.}
+  \label{fig:nlp-extrap}
+\end{figure}
+
+\section*{Ajánlott irodalom}
+\addcontentsline{toc}{section}{Ajánlott irodalom}
+\citet{nocedal2006} a lokális optimalizálási módszerek alapműve. \citet{edgar2001} és
+\citet{biegler1997} a vegyipari NLP-t tárgyalja, a folyamatábrák SQP-vel végzett optimalizálásával
+együtt.
