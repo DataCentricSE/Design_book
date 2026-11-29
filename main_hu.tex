@@ -1,0 +1,52 @@
+% Folyamattervezés, -szintézis és -optimalizálás -- magyar főfájl (Overleafen: Menu > Main document = main_hu.tex).
+\documentclass[11pt,a4paper,openany]{book}
+\input{book/preamble_hu}
+% Csak a már lefordított fejezeteket emeli be.
+\newcommand{\huchap}[1]{\IfFileExists{book/chapters_hu/#1.tex}{\input{book/chapters_hu/#1}}{}}
+
+\title{\textbf{Folyamattervezés, -szintézis és -optimalizálás}\\[0.4em]
+\large Elmélet és gyakorlat Pythonnal}
+\author{Kummer Alex\\[0.3em]\small Folyamatmérnöki Intézeti Tanszék, Pannon Egyetem}
+\date{Kézirat, \today}
+
+\begin{document}
+\frontmatter
+\maketitle
+\tableofcontents
+\huchap{preface}
+
+\mainmatter
+\part{Alapok}
+\huchap{ch01_introduction}
+
+\part{Folyamatszintézis}
+\huchap{ch02_representation}
+\huchap{ch03_flowsheeting}
+
+\part{Matematikai programozás}
+\huchap{ch04_linear_programming}
+\huchap{ch05_duality}
+\huchap{ch06_milp}
+
+\part{Nemlineáris, globális és derivált nélküli optimalizálás}
+\huchap{ch07_nlp}
+\huchap{ch08_global}
+
+\part{Kísérletek és adatvezérelt optimalizálás}
+\huchap{ch11_doe}
+\huchap{ch12_mbdoe}
+\huchap{ch13_bayesian_optimization}
+
+\part{Tervezési alkalmazások: reaktorok és szuperstruktúrák}
+\huchap{ch10_reactor_design}
+\huchap{ch09_simulator_optimization}
+
+\appendix
+\huchap{appA_python}
+\huchap{appB_aspen}
+\huchap{appC_glossary}
+
+\backmatter
+\bibliographystyle{plainnat}
+\bibliography{book/refs}
+\end{document}

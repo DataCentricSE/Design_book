@@ -1,0 +1,1042 @@
+\chapter{Bevezetés a folyamattervezésbe}\label{ch:intro}
+
+\begin{objectives}
+A fejezet feldolgozása után képes lesz
+\begin{itemize}
+  \item a tervezést a rendszeranalízis inverz feladataként leírni, és a vegyipari üzemeket a
+        műszaki-gazdasági rendszerek között elhelyezni;
+  \item felsorolni a vegyipari tervezés céljait és a folyamatmérnöki fejlesztés fő irányait;
+  \item megnevezni egy tervezési projekt fázisait, megmagyarázni, miért a korai döntések a
+        legfontosabbak, és megítélni a költségbecslések pontosságát az egyes fázisokban;
+  \item egy rosszul definiált tervezési feladatot jól definiálttá alakítani;
+  \item összehasonlítani a hagyományos és a modellalapú tervezést, a heurisztikus és az
+        algoritmikus módszereket, valamint a tervezési projektek szervezésére használt
+        életciklus-modelleket;
+  \item elmagyarázni a hagymamodellt és Douglas hierarchikus eljárását a gazdasági potenciállal;
+  \item bizonytalanság mellett választani a változatok közül döntési táblázatok, döntési fák és
+        várható értékek segítségével.
+\end{itemize}
+\end{objectives}
+
+\begin{notebook}{notebooks/ch01\_introduction.ipynb}
+Előállítja a fejezet kvalitatív projektgörbéit, és elvégzi \azr{sec:intro-decisions}.~szakasz döntéselemzését, a várható értéken alapuló döntés
+érzékenységvizsgálatával együtt.
+\end{notebook}
+
+%======================================================================
+\section{Rendszerek és a tervezési feladat}\label{sec:intro-systems}
+
+A rendszerelmélet a folyamatokat és tevékenységeket összefüggéseikben vizsgálja: a
+körülményeikkel és környezetükkel való kölcsönhatásukban, és az adott célhoz vezető út
+szempontjából. Az 1940-es évek végétől, Wiener kibernetikájával \citep{wiener1948} kezdve
+gyorsan fejlődött, és az általános, majd a matematikai rendszerelméleten keresztül szinte minden
+területen használt eszközzé vált. Térnyerésének gyakorlati okai voltak:
+\begin{itemize}
+  \item az urbanizáció és a gyorsan növekvő anyag- és energiafogyasztás;
+  \item hatékonyabb erőforrások és termelékenyebb technológiák;
+  \item a gyorsuló műszaki fejlődés és az egyre összetettebb termékek;
+  \item a gépesítés, az automatizálás és az elektronika megjelenése a mindennapokban;
+  \item heterogén elemekből felépülő nagy műszaki rendszerek, amelyek tervezése, üzemeltetése és
+        irányítása már nem volt kezelhető elemenként;
+  \item a növekvő ökológiai-műszaki és társadalmi-műszaki kölcsönhatások;
+  \item a tudományok specializálódása, amely szükségessé tette az interdiszciplináris
+        együttműködést.
+\end{itemize}
+Ackoff a változást két gondolkodási korszak közötti váltásként írta le. Az 1940-es évekig a
+\emph{gépkorszak} a \emph{redukcionizmusra} épült, arra a meggyőződésre, hogy minden megérthető,
+ha részeire bontjuk, valamint arra a mechanisztikus szemléletre, amely minden jelenséget ok-okozati
+alapon magyaráz. Azóta a \emph{rendszerkorszak} az \emph{expanzionizmusra} épül: minden tárgy és
+esemény egy nagyobb egész része, és a részek összege ritkán egyezik meg az egésszel.
+
+\paragraph{Rendszerosztályok.} \citet{boulding1956} a rendszereket felépítésük és mozgásuk típusa
+szerint rendezte. A hierarchia megmutatja, mennyivel többet kell tudnia a modellnek az egyes
+szinteken:
+\begin{enumerate}
+  \item \emph{statikus rendszerek}: vázak és szerkezetek, ahol csak az elemek geometriai elrendezése
+        számít;
+  \item \emph{dinamikus rendszerek}: anyag és energia áramlik át rajtuk; ide tartoznak a gépek és a
+        legtöbb műszaki rendszer;
+  \item \emph{szabályozott rendszerek} (automaták): anyag, energia és információ áramlik, és nincs
+        szükség állandó emberi felügyeletre;
+  \item \emph{adaptív rendszerek} (tanuló automaták): nemcsak reagálnak a környezetre, hanem
+        szerkezetük megváltoztatásával alkalmazkodnak is hozzá, például az adaptív szabályozású
+        szerszámgépek és robotok;
+  \item \emph{regeneratív rendszerek}: képesek önmagukat reprodukálni, például a növények;
+  \item \emph{reflektív rendszerek}: azonnal reagálnak a környezetre, és a környezet alakítja a
+        viselkedésüket;
+  \item \emph{magasabb rendű élőlények}: megjelenik az öntudat; az egyes ember szintje;
+  \item \emph{társadalmi és gazdasági rendszerek}: erősen szervezett rendszerek, amelyekben az
+        egyének társadalmi és gazdasági kapcsolatok hálójában cselekszenek; Boulding ezeket túl
+        összetettnek tartotta a rendszerelmélet eszközei számára;
+  \item \emph{transzcendentális rendszerek}: még ismeretlen rendszerek.
+\end{enumerate}
+A vegyipari üzemek műszaki része a 2. és a 3. szintet egyesíti, az üzemet működtető szervezet
+pedig a 8. szintet.
+
+\paragraph{A rendszerekkel kapcsolatos három feladat.} Egy rendszert bemenetei és kimenetei,
+szerkezete, állapota és paraméterei, valamint a rendszer és környezete között ható zavarások
+jellemeznek (\ref{fig:intro-system}.~ábra). Három alapfeladat fogalmazható meg.
+\begin{enumerate}
+  \item \textbf{Analízis} (direkt feladat): adott bemenetek és rendszer esetén meghatározzuk a
+        kimeneteket. Ezt végzi egy folyamatszimulátor.
+  \item \textbf{Tervezés} (első inverz feladat): adott bemenetek és kívánt kimenetek esetén
+        meghatározzuk a rendszert, azaz szerkezetét és paramétereit.
+  \item \textbf{Irányítás} (második inverz feladat): adott rendszer és kívánt kimenetek esetén
+        meghatározzuk a bemeneteket.
+\end{enumerate}
+Az inverz feladatok nehezebbek a direkteknél. Általában sok megoldásuk van, vagy egy sincs, és úgy
+oldjuk meg őket, hogy egy keresésen belül ismételten direkt feladatokat oldunk meg. Ez a könyv
+ennek a keresésnek a módszereiről szól.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[node distance=1.2cm]
+  \node[draw,fill=gray!8,rounded corners,minimum width=12cm,minimum height=4.4cm] (env) {};
+  \node[anchor=south west,lbl] at (env.south west) {környezet};
+  \node[blk,minimum width=3.4cm,minimum height=1.7cm] (sys) at (env.center)
+        {\textbf{Rendszer}\\[1pt]\footnotesize szerkezet, állapot,\\\footnotesize paraméterek};
+  \node[lbl,left=1.6cm of sys] (in) {bemenetek};
+  \node[lbl,right=1.6cm of sys] (out) {kimenetek};
+  \draw[arr] (in) -- (sys); \draw[arr] (sys) -- (out);
+  \draw[arr,dashed] ($(sys.north west)+(-1.3,1.0)$) node[left,lbl]{zavarások\\környezet $\to$ rendszer}
+        -- ($(sys.north west)+(0.3,0)$);
+  \draw[arr,dashed] ($(sys.south east)+(-0.3,0)$) -- ($(sys.south east)+(1.3,-0.9)$)
+        node[right,lbl]{zavarások\\rendszer $\to$ környezet};
+\end{tikzpicture}
+\caption{Rendszer a környezetében. Az analízis a kimeneteket számítja, a tervezés a rendszert, az
+irányítás a bemeneteket határozza meg.}
+\label{fig:intro-system}
+\end{figure}
+
+\paragraph{Modellezés és szimuláció.} A rendszertechnika adott műszaki és gazdasági célokat
+szolgáló rendszerek számítógéppel segített tervezése és irányítása, fő eszköze a matematikai
+modelleken alapuló szimuláció. A modellek a csak a kimeneteket és bemeneteket összekapcsoló
+\emph{fekete doboz} modellektől a fizikai törvényekből felépített \emph{fehér doboz} modellekig
+terjednek, és ugyanez a megközelítés használható gépészeti, villamos, kémiai-termodinamikai,
+biológiai, gazdasági, társadalmi és pszichológiai rendszerekre. A modellezés és szimuláció két célt
+szolgál: rendszerezett tudásként segít megérteni a valóságot, és támogatja a mérnöki rendszerek
+tervezését, üzemeltetését és irányítását. A valós rendszer helyett a modellen végzett kísérletek
+különösen hasznosak, ha
+\begin{itemize}
+  \item a rendszeren végzett kísérletek drágák vagy veszélyesek;
+  \item az időállandók szélsőségesek, a folyamatok túl gyorsak vagy túl lassúak a megfigyeléshez;
+  \item egyes változók vagy paraméterek nem mérhetők;
+  \item a rendszer nemlineáris, így a kis kísérletekből szerzett intuíció cserben hagy;
+  \item a tervezésben pedig akkor, ha a rendszer még nem létezik.
+\end{itemize}
+
+\paragraph{Műszaki-gazdasági rendszerek.} Egy vegyipari üzem \emph{műszaki-gazdasági rendszer}:
+emberek és gépek nagy, heterogén szervezete, sok elemmel és kapcsolattal, amelynek célja termékek
+vagy szolgáltatások előállítása. Alrendszerei különböző természetűek, műszaki alrendszerei
+dinamikusak. Elemzéshez műszaki, gazdasági és információs alrendszerre bontjuk, vagy irányító és
+irányított alrendszerre (\ref{fig:intro-tes}.~ábra). A villamos, gépészeti, kémiai és egyre inkább
+biológiai elemekből álló műszaki alrendszerben anyagot és energiát állítanak elő, továbbítanak,
+tárolnak, fogyasztanak és alakítanak át. A gazdasági alrendszer értéket, javakat és
+szolgáltatásokat hoz létre; az információs alrendszer információt állít elő és használ fel a többi
+alrendszer összehangolására.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}
+  \node[draw,fill=gray!8,rounded corners,minimum width=12.4cm,minimum height=4.6cm] (env) {};
+  \node[anchor=north west,lbl] at (env.north west) {környezet};
+  \node[blk,minimum width=3.2cm] (tech) at (0,0.95) {műszaki alrendszer};
+  \node[blk,minimum width=3.2cm] (eco) at (0,0) {gazdasági alrendszer};
+  \node[blk,minimum width=3.2cm] (info) at (0,-0.95) {információs alrendszer};
+  \node[draw,dashed,fit=(tech)(eco)(info),inner sep=6pt,label={[lbl]above:rendszer}] (sys) {};
+  \node[lbl,anchor=east] (in) at (-3.6,0) {anyag, energia\\információ\\munkaerő};
+  \node[lbl,anchor=west] (out) at (3.6,0) {termékek\\értékek\\melléktermékek};
+  \draw[arr] (in) -- (sys); \draw[arr] (sys) -- (out);
+  \draw[arr,<->] (tech) -- (eco); \draw[arr,<->] (eco) -- (info);
+\end{tikzpicture}
+\caption{Műszaki-gazdasági rendszer műszaki, gazdasági és információs alrendszerével.}
+\label{fig:intro-tes}
+\end{figure}
+
+\paragraph{Fenntartható fejlődés.} Ma a tervnek a \emph{fenntartható fejlődés} követelményeinek is
+meg kell felelnie, amely a gazdasági életképesség, a környezetvédelem és a társadalmi elfogadottság
+metszete (\ref{fig:intro-sustain}.~ábra). Ha a három közül valamelyiket elhanyagoljuk, gazdasági,
+környezeti vagy társadalmi problémák keletkeznek.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}
+  \begin{scope}[blend group=multiply]
+    \fill[blue!25] (90:1.05) circle (1.55);
+    \fill[green!30] (210:1.05) circle (1.55);
+    \fill[orange!30] (330:1.05) circle (1.55);
+  \end{scope}
+  \node[lbl] at (90:1.75) {gazdasági\\életképesség};
+  \node[lbl] at (210:1.75) {környezet-\\védelem};
+  \node[lbl] at (330:1.75) {társadalmi\\elfogadottság};
+  \node[lbl,font=\footnotesize\bfseries] at (0,0) {fenntartható\\fejlődés};
+\end{tikzpicture}
+\caption{A fenntartható fejlődés mint a gazdasági, környezeti és társadalmi követelmények metszete.}
+\label{fig:intro-sustain}
+\end{figure}
+
+%======================================================================
+\section{A vegyipari tervezés céljai}\label{sec:intro-goals}
+
+A vegyipari tervezési projektek egy igényből indulnak. Tipikus célok:
+\begin{itemize}
+  \item piacképes alapanyag előállítása;
+  \item egy jelenleg szennyezőként kezelt melléktermék értékes termékké alakítása;
+  \item a piacon még nem kapható anyag előállítása, például szintetikus szálak, élelmiszer-összetevők
+        vagy biotechnológiai termékek;
+  \item új technológia egy meglévő termékre, például új katalizátorral vagy biológiai úton;
+  \item új technológiai megoldások, például a géntechnológia vagy a szakértői rendszerek által
+        lehetővé tettek;
+  \item új szerkezeti anyagok magas hőmérsékletű vagy nagy nyomású üzemre, vagy új polimerek.
+\end{itemize}
+Bármi is a cél, a folyamatmérnöki fejlesztés közös irányokat követ (\ref{fig:intro-directions}.~ábra):
+kisebb beruházási költség, a nyersanyagok hatékonyabb felhasználása, energiatakarékosság és
+folyamatintenzifikálás, jobb minőség és irányítási rendszerek, biztonságos üzemeltetés, kisebb
+kibocsátás, valamint rugalmasabb folyamatok kisebb készletekkel. Ezen irányok közül sok ellentmond
+egymásnak, ezért a tervezés többcélú optimalizálási feladat (\ref{ch:global}.~fejezet).
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}
+  \node[blk,fill=blue!15,minimum width=2.6cm,minimum height=1cm] (c) {\textbf{folyamat-}\\\textbf{mérnökség}};
+  \foreach \a/\t in {90/{kisebb beruházási\\költség}, 141/{a nyersanyagok\\hatékony felhasználása}, 193/{energiatakarékosság,\\intenzifikálás},
+                     244/{minőség és\\irányítási rendszerek}, 296/{üzem-\\biztonság}, 347/{kisebb\\kibocsátás},
+                     39/{rugalmasság,\\kisebb készletek}}{
+    \node[blk,fill=white,font=\footnotesize] (n\a) at (\a:3.1) {\t};
+    \draw[arr] (c) -- (n\a);
+  }
+\end{tikzpicture}
+\caption{A folyamatmérnöki fejlesztés fő irányai.}
+\label{fig:intro-directions}
+\end{figure}
+
+%======================================================================
+\section{A tervezés természete}\label{sec:intro-design}
+
+A tervezés keresés a célok és a lehetőségek között, hogy teljesüljenek a funkcionális, teljesítménybeli
+és néha esztétikai követelmények. A mérnöki munka alapfeladata: egy alulhatározott problémából működő
+megoldást csinálni. Egy tervezési feladatban mindig több az ismeretlen, mint az egyenlet; a hiányzó
+információt a tervező döntései pótolják. \Azr{fig:intro-process}.~ábra az általános menetet mutatja:
+a probléma felvetése és definiálása után a szintézis előállítja a lehetséges megoldások halmazát, a
+tervezés ezeket szűri, az eredmény pedig egy kedvező vagy optimális megoldás. Ha ez nem kielégítő,
+alternatívákat keresünk, és a ciklus újraindul.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[node distance=0.45cm]
+  \node[blk] (a) {a probléma felvetése};
+  \node[blk,below=of a] (b) {a probléma definiálása};
+  \node[blk,below=of b,fill=white] (c) {definiált probléma};
+  \node[blk,below=of c] (d) {szintézis: a lehetséges megoldások előállítása};
+  \node[blk,below=of d,fill=white] (e) {a lehetséges megoldások halmaza};
+  \node[blk,below=of e] (f) {tervezés: a lehetséges megoldások szűrése};
+  \node[blk,below=of f,fill=white] (g) {kedvező vagy optimális megoldás};
+  \node[blk,below=of g,fill=green!12] (h) {javasolt megoldás};
+  \foreach \x/\y in {a/b,b/c,c/d,d/e,e/f,f/g,g/h} \draw[arr] (\x) -- (\y);
+  \node[blk,right=1.2cm of e,fill=orange!12] (alt) {alternatív\\megoldások\\keresése};
+  \draw[arr] (g.east) -| (alt.south); \draw[arr] (alt.north) |- (d.east);
+\end{tikzpicture}
+\caption{Egy tervezési feladat általános menete.}
+\label{fig:intro-process}
+\end{figure}
+
+\subsection{A tervezés típusai}
+\begin{description}
+  \item[Rutintervezés] Az elemek adottak, és adott az eljárás is, amellyel belőlük a céloknak és
+        korlátozásoknak megfelelő rendszer építhető.
+  \item[Innovatív tervezés] Az elemek adottak, de eljárás nem ismert.
+  \item[Kreatív tervezés] Sem az elemek, sem az eljárás nem ismert.
+\end{description}
+A könyv nagy része innovatív tervezéssel foglalkozik: a készülékek ismertek (reaktorok, kolonnák,
+hőcserélők), de kiválasztásukat, összekapcsolásukat és méretezésüket meg kell találni.
+
+\subsection{A megoldásokat korlátozó tényezők}
+
+A szóba jöhető megoldások az összes elképzelhető megoldásnak csak kis részét teszik ki
+(\ref{fig:intro-constraints}.~ábra). A halmazt fizikai törvények, erőforrások, szabványok, hatóságok
+és biztonsági előírások, a rendelkezésre álló anyagok és műveletek, a folyamatirányítás, a személyzet
+és az idő korlátozza. Ha ezeket a korlátokat korán felismerjük, megspóroljuk olyan változatok
+kidolgozását, amelyek soha nem valósíthatók meg.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}
+  \draw[fill=gray!10] (0,0) ellipse (6.0 and 2.6);
+  \draw[fill=blue!10] (0,-0.1) ellipse (3.3 and 1.5);
+  \draw[fill=green!20] (0,-0.3) ellipse (1.5 and 0.75);
+  \node[lbl] at (0,2.25) {összes megoldás};
+  \node[lbl] at (0,0.95) {lehetséges megoldások};
+  \node[lbl] at (0,-0.3) {szóba jöhető\\megoldások};
+  \foreach \a/\t in {10/fizikai törvények, 40/erőforrások, 140/szabványok, 170/hatóságok, 200/biztonság,
+                     230/anyagok, 262/műveletek, 298/folyamatirányítás, 325/személyzet, 350/idő}
+    \node[lbl,font=\scriptsize\itshape] at ($(0,0)+(\a:4.75 and 1.95)$) {\t};
+\end{tikzpicture}
+\caption{A szóba jöhető megoldásokat számos korlátozás határolja.}
+\label{fig:intro-constraints}
+\end{figure}
+
+\subsection{Egy tervezési projekt fázisai}
+
+Egy projekt az igény felismerésén és meghatározásán (kutatás-fejlesztés), a koncepcionális és az
+előzetes tervezésen, a részletes tervezésen és fejlesztésen, a kivitelezésen és az üzemeltetésen át
+végül a leállításig és a felszámolásig halad (\ref{fig:intro-phases}.~ábra).
+\begin{itemize}
+  \item A \emph{koncepcionális tervezés} dönt a megvalósíthatóságról, a termékről, az életciklusról és
+        a társadalmi elfogadottságról.
+  \item Az \emph{előzetes tervezés} elvégzi a rendszer funkcionális elemzését, a szintézist és a
+        tervezési kritériumok rögzítését, a szintézis változatainak elemzését (értékelés és
+        optimalizálás), valamint a rendszer meghatározását.
+  \item A \emph{részletes tervezés} rögzíti (1) a funkcionális képességet és a teljesítményt, (2) a
+        megbízhatóságot, (3) a karbantarthatóságot, (4) az üzemeltethetőséget, (5) a
+        termelékenységet, (6) a fenntarthatóságot és (7) a gazdasági megvalósíthatóságot.
+  \item A \emph{használati fázisban} az üzemet működtetik, irányítják, karbantartják és felújítják;
+        termékeit, melléktermékeit, kibocsátásait (anyag, energia, zaj) és végül magát az üzemet
+        életciklus-elemzésben kezelik: hasznosítják, ártalmatlanítják vagy elhelyezik.
+\end{itemize}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=1cm]
+  \foreach \x/\w/\t/\c in {0/2.0/{az igény\\meghatározása}/blue!10, 2.1/2.4/{koncepcionális és\\előzetes tervezés}/blue!20,
+                            4.6/2.4/{részletes tervezés\\és fejlesztés}/blue!30, 7.1/1.9/{kivitelezés}/orange!25,
+                            9.1/1.9/{üzemeltetés,\\karbantartás}/green!20, 11.1/1.6/{leállítás,\\felszámolás}/gray!25}
+    \node[draw,fill=\c,minimum width=\w cm,minimum height=1.1cm,anchor=west,lbl,font=\scriptsize] at (\x,0) {\t};
+  \draw[arr] (0,-0.85) -- (12.8,-0.85) node[right,lbl]{idő};
+  \draw[decorate,decoration={brace,mirror,amplitude=4pt}] (0,-1.1) -- (7.0,-1.1) node[midway,below=4pt,lbl]{tervezési és megvalósítási fázis};
+  \draw[decorate,decoration={brace,mirror,amplitude=4pt}] (7.1,-1.1) -- (12.7,-1.1) node[midway,below=4pt,lbl]{megvalósítási és használati fázis};
+\end{tikzpicture}
+\caption{Egy tervezési projekt fázisai az üzem életciklusa mentén.}
+\label{fig:intro-phases}
+\end{figure}
+
+Egy projekt gazdaságosságát két görbecsoport uralja (\ref{fig:intro-commitment}.~ábra). A
+megoldás melletti elköteleződés és a rendszerspecifikus tudás a korai fázisokban gyorsan nő, miközben
+az elköltött pénz még kevés; a terv megváltoztatásának szabadsága ugyanilyen gyorsan csökken. A korai
+fázisokban a döntések nagy hatással vannak a rendszer egészére (rendszertervezés); később a
+szakági tervezés már csak a részletekre hat erősen. Egy üzem költségeinek nagy részét a koncepcionális
+és az előzetes tervezés döntései rögzítik, amikor a költségvetésnek még csak néhány százalékát
+költötték el, és a költségcsökkentés lehetősége a projekt előrehaladtával eltűnik
+(\ref{fig:intro-potential}.~ábra). Ezért a szisztematikus módszerek a korai szakaszban a
+legértékesebbek.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.72\textwidth]{ch01/commitment.pdf}
+  \caption{A megoldás melletti elköteleződés, az elköltött pénz, a rendszerspecifikus tudás és a
+  változtatás szabadsága a projekt során (kvalitatív).}
+  \label{fig:intro-commitment}
+\end{figure}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.66\textwidth]{ch01/cost_potential.pdf}
+  \caption{A kumulált projektköltség és a megmaradó költségcsökkentési lehetőség a projekt
+  fázisaiban (kvalitatív, az előadásanyag alapján).}
+  \label{fig:intro-potential}
+\end{figure}
+
+\subsection{A becslések bizonytalansága és költsége}
+
+A költségbecslések pontossága a projekt előrehaladtával javul:
+\begin{center}
+\begin{tabular}{lc}
+\toprule
+A becslés típusa & Pontosság \\
+\midrule
+Nagyságrendi becslés, egy meglévő üzem vagy készülék költségéből & $\pm40\,\%$ \\
+Faktoros becslés & $\pm25\,\%$ \\
+Előzetes becslés, elegendő információ alapján & $\pm12\,\%$ \\
+Végleges becslés, közel teljes adatokból, a rajzok véglegesítése előtt & $\pm6\,\%$ \\
+Részletes becslés, végleges rajzokból, specifikációkból és helyszíni felmérésből & $\pm3\,\%$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+A jobb becslés többe kerül. Régebbi (1977-es) adatok a becslés költségét a projekt méretének
+függvényében adják meg:
+\begin{center}
+\begin{tabular}{lccc}
+\toprule
+Becslés & $<$ 1 M\$ & 1--5 M\$ & 5--50 M\$ \\
+\midrule
+Tanulmány [k\$] & 5--15 ($\approx1{,}5\,\%$) & 12--30 ($\approx0{,}6\,\%$) & 20--40 ($\approx0{,}08\,\%$) \\
+Előzetes [k\$] & 15--35 ($\approx3{,}5\,\%$) & 30--60 ($\approx1{,}2\,\%$) & 50--90 ($\approx0{,}18\,\%$) \\
+Végleges [k\$] & 25--60 ($\approx6{,}0\,\%$) & 60--120 ($\approx2{,}4\,\%$) & 100--230 ($\approx0{,}46\,\%$) \\
+\bottomrule
+\end{tabular}
+\end{center}
+Száz ötletből nagyjából egy jut el a megvalósításig: száz előtanulmányból egy vezet részletes
+tervezéshez. A változatok olcsó, de megbízható szűrése ezért alapvető, és a könyv nagy része arról
+szól, hogyan végezhető ez el drága tanulmányok helyett modellekkel.
+
+%======================================================================
+\section{A tervezés lépései}\label{sec:intro-steps}
+
+Minden tervezési szint ugyanazt a ciklust követi (\ref{fig:intro-cycle}.~ábra):
+\begin{description}
+  \item[Szintézis] a lehetséges megoldások (változatok) előállítása;
+  \item[Analízis] teljesítményük kiszámítása, például anyag- és energiamérlegekkel, amelyek rögzítik
+        az üzemi paramétereket (áramokat, hőmérsékleteket, nyomásokat);
+  \item[Értékelés] megítélésük gazdaságosság, rugalmasság, biztonság és más szempontok szerint; az
+        üzemi paramétereket \emph{optimalizálással} hangoljuk finomra.
+\end{description}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}
+  \node[blk,minimum width=2.4cm] (s) at (90:1.6) {Szintézis};
+  \node[blk,minimum width=2.4cm] (a) at (210:1.6) {Analízis};
+  \node[blk,minimum width=2.4cm] (e) at (330:1.6) {Értékelés};
+  \draw[arr] (s) to[bend right=25] (a);
+  \draw[arr] (a) to[bend right=25] (e);
+  \draw[arr] (e) to[bend right=25] (s);
+\end{tikzpicture}
+\caption{A minden tervezési szinten ismétlődő szintézis--analízis--értékelés ciklus.}
+\label{fig:intro-cycle}
+\end{figure}
+
+Részletesebben: a terv \azr{fig:intro-steps}.~ábra lépésein keresztül jut el az absztrakt leírástól
+a részletesig: a feladat specifikálása, a koncepció kidolgozása, a változatok előállítása, az
+analízis, az értékelés, végül az összehasonlítás és az optimalizálás. Minden lépésnek megvannak a
+saját bemenetei és eredményei: a tervezési módszerek változatokat állítanak elő, az analízis ezek
+teljesítményét adja, az értékelés pedig hozzáteszi a költséget, a biztonságot és a többi szempontot.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[node distance=0.35cm]
+  \node[blk] (p) {a feladat specifikálása};
+  \node[blk,below=of p] (c) {a koncepció kidolgozása};
+  \node[blk,below=of c] (g) {a változatok előállítása};
+  \node[blk,below=of g] (an) {analízis};
+  \node[blk,below=of an] (ev) {értékelés};
+  \node[blk,below=of ev] (o) {összehasonlítás és optimalizálás};
+  \foreach \x/\y in {p/c,c/g,g/an,an/ev,ev/o} \draw[arr] (\x) -- (\y);
+  \node[lbl,right=1.0cm of g] (gi) {tervezési módszerek $\to$ változatok};
+  \node[lbl,right=1.0cm of an] (ai) {modellek $\to$ teljesítmény};
+  \node[lbl,right=1.0cm of ev] (ei) {szempontok $\to$ költség, biztonság, \dots};
+  \foreach \x/\y in {g/gi,an/ai,ev/ei} \draw[dashed] (\x) -- (\y);
+  \draw[arr,gray] ($(p.north west)+(-0.6,0)$) -- ($(o.south west)+(-0.6,0)$);
+  \node[lbl,gray,anchor=east] at ($(p.west)+(-0.7,0)$) {absztrakt};
+  \node[lbl,gray,anchor=east] at ($(o.west)+(-0.7,0)$) {részletes};
+\end{tikzpicture}
+\caption{A tervezés lépései az absztrakttól a részletes leírásig.}
+\label{fig:intro-steps}
+\end{figure}
+
+A \emph{koncepció} kidolgozásakor két kérdésre kell választ adni: bevált megoldást választunk, vagy
+eltérünk a szokásostól; illetve megvásároljuk a megoldást (licencet veszünk egy technológiára), vagy
+saját fejlesztésbe kezdünk? A \emph{változatok előállításakor} az információforrások a szakirodalom
+(szabadalmak, folyóiratcikkek, technológiai enciklopédiák), a vállalati adatok, a tanácsadók és az
+ötletroham (brainstorming).
+
+\subsection{A rosszul definiált feladattól a jól definiáltig}
+
+A valós tervezési feladatok rosszul definiáltan érkeznek. Négy lépés teszi őket jól definiálttá.
+\begin{enumerate}
+  \item \textbf{A célok rögzítése}, például jövedelmezőség, maximális nyereség, minimális beruházási
+        és üzemeltetési költség, a biztonsági előírások betartása, jó szabályozhatóság, maximális
+        rugalmasság az ingadozó nyersanyag-ellátással szemben, a rendelkezésre álló telephelyre illő
+        üzem, és a környezet szennyezésének elkerülése. E célok közül néhány korlátozó feltétellé
+        válik.
+  \item \textbf{Az ellenőrző vizsgálatok megtervezése}, amelyekkel a változatokat értékeljük. Nem
+        szabad olyan információt előállítani, amelyet a vizsgálatok nem használnak fel, és minden
+        változatot ugyanazon információ alapján kell vizsgálni. Ha az egyik változatnál a vegyszerek
+        toxicitását vizsgáljuk, mindegyiknél vizsgálni kell; ha egy hőcserélő-költségmodellhez csak a
+        felület, az anyag és a nyomás kell, akkor a hőcserélők tervezésekor csak ezeket kell
+        meghatározni.
+  \item \textbf{A kiindulópontok meghatározása}: honnan indul a tervezés, és mi az, ami már adott vagy
+        elkészült?
+  \item \textbf{A változatok terének feltárása}. Készítsünk egy alapesetet, és rögzítsük, hol
+        születtek a hozzá vezető döntések, milyen más lehetőségek voltak ezekben a pontokban, és mely
+        döntéseket kell majd később meghozni.
+\end{enumerate}
+
+\subsection{A tervezés mint csapatmunka}
+
+A tervezést csapatok végzik, és az együttműködés módja befolyásolja az eredményt. Egy elterjedt
+modell a viselkedést két tengely mentén osztályozza: nyitott (kapcsolatorientált, az érző típus) vagy
+zárkózott (feladatorientált, az irányító típus), illetve közvetlen (gyors tempó, aki kijelent) vagy
+közvetett (lassú tempó, aki kérdez). Az így adódó négy típust az alábbi táblázat foglalja össze.
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{1.6cm}XX}
+\toprule
+ & \textbf{Közvetett, lassú tempó} & \textbf{Közvetlen, gyors tempó} \\
+\midrule
+\textbf{Nyitott} & \emph{Barátságos.} Hangsúly az együttműködésen; prioritás: a kapcsolatok;
+fókusz: hogy ismerjék és megbízzanak benne; zavarja a nyomulós, agresszív viselkedés. ,,Mind egy
+csónakban evezünk, dolgozzunk csapatként.'' & \emph{Kifejező.} Hangsúly mások befolyásolásán és a
+szövetségek építésén; prioritás: a kapcsolatok; fókusz: az interakciók; zavarják az unalmas feladatok
+és a magány. ,,Hadd meséljem el, mi történt velem\dots'' \\
+\addlinespace
+\textbf{Zárkózott} & \emph{Elemző.} Hangsúly a pontosságon és a minőségen; prioritás: a feladat;
+fókusz: a részletek és a folyamat; zavarják a meglepetések és a kiszámíthatatlanság. ,,Megkaphatnám
+írásban, mit várnak el?'' & \emph{Irányító.} Hangsúly a dominancián és az ellenállás leküzdésén az
+eredmény érdekében; prioritás: a feladat; fókusz: az eredmények; zavarja az elvesztegetett idő és a
+határozatlanság. ,,Jól akarom, és most akarom!'' \\
+\bottomrule
+\end{tabularx}
+\end{center}
+Egy jó tervezőcsapatnak mind a négy típusra szüksége van: az elemzők ellenőrzik a modelleket, az
+irányítók tartják az ütemtervet, a kifejezők eladják az eredményt, a barátságosak pedig összetartják a
+csapatot.
+
+%======================================================================
+\section{Tervezési módszerek és stratégiák}\label{sec:intro-methods-general}
+
+\subsection{Hagyományos és modellalapú tervezés}
+
+Két fő megközelítés különböztethető meg (\ref{fig:intro-conv-model}.~ábra). A \emph{hagyományos
+tervezésben} a tervező tapasztalata alapján megadja a szerkezetet és a méreteket, kiszámítja a
+rendszert, a változókat összeveti a határértékeikkel, és próbálgatással módosítja a tervet. A
+\emph{modellalapú tervezésben} a tervező megadja a rendszer szerkezetének és viselkedésének
+matematikai modelljét és a korlátozó feltételeket; a szerkezetet és a méreteket a modellel végzett
+számítógépes kísérletek, gyakran optimalizálás adja. Ha az eredmény nem elfogadható, a modellt vagy a
+korlátozásokat módosítjuk.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[node distance=0.35cm,every node/.style={font=\footnotesize}]
+  \begin{scope}
+    \node[lbl,font=\small\bfseries] (t1) {hagyományos tervezés};
+    \node[blk,below=of t1,text width=3.6cm] (a1) {a szerkezet és a méretek megadása\\(a tervező tudása)};
+    \node[blk,below=of a1,text width=3.6cm] (a2) {a megadott rendszer kiszámítása};
+    \node[draw,diamond,aspect=2.6,below=of a2,fill=yellow!10,inner sep=1pt,align=center] (a3) {határokon\\belül?};
+    \node[blk,below=of a3,fill=green!12] (a4) {vége};
+    \node[blk,left=0.4cm of a2,text width=1.7cm] (a5) {a méretek módosítása};
+    \draw[arr] (a1)--(a2); \draw[arr] (a2)--(a3); \draw[arr] (a3)--node[right]{igen}(a4);
+    \draw[arr] (a3) -| node[near start,below]{nem} (a5); \draw[arr] (a5) |- (a1);
+  \end{scope}
+  \begin{scope}[xshift=6.7cm]
+    \node[lbl,font=\small\bfseries] (t2) {modellalapú tervezés};
+    \node[blk,below=of t2,text width=3.6cm] (b1) {a modell és a\\korlátozások megadása};
+    \node[blk,below=of b1,text width=3.6cm] (b2) {szerkezet és méretek számítógépes\\kísérletekből (optimalizálás)};
+    \node[draw,diamond,aspect=2.6,below=of b2,fill=yellow!10,inner sep=1pt,align=center] (b3) {elfogadható?};
+    \node[blk,below=of b3,fill=green!12] (b4) {vége};
+    \node[blk,right=0.4cm of b2,text width=1.9cm] (b5) {a modell vagy a\\korlátozások módosítása};
+    \draw[arr] (b1)--(b2); \draw[arr] (b2)--(b3); \draw[arr] (b3)--node[right]{igen}(b4);
+    \draw[arr] (b3) -| node[near start,below]{nem} (b5); \draw[arr] (b5) |- (b1);
+  \end{scope}
+\end{tikzpicture}
+\caption{Hagyományos (próbálgatásos) és modellalapú tervezés.}
+\label{fig:intro-conv-model}
+\end{figure}
+
+A terv döntések sorozata, amelyeket kísérletekkel vagy azok nélkül hozunk meg. A \emph{döntési fa}
+grafikusan ábrázolja a változatokat: döntési csomópontokból és ágakból álló gráf, amely a tervezés
+előrehaladtával nő, és a változatok elvetésekor metszik (\ref{sec:intro-decisions}.~szakasz).
+
+\subsection{Heurisztikus és algoritmikus módszerek}
+
+A \emph{heurisztikus} módszerek ökölszabályokat használnak: tapasztalaton és megfigyelésen alapuló,
+szigorúan nem bizonyított szabályokat. Induktív gondolkodásmódot követnek. Az \emph{algoritmikus}
+módszerek csak szigorúan rendezett számítási lépéseket használnak, többnyire optimális rendszerek
+keresésében, és deduktív gondolkodásmódot követnek. A gyakorlati módszerek a kettőt keverik. Tipikus
+tervezési heurisztikák:
+\begin{enumerate}
+  \item szakaszos folyamatot alkalmazzunk, ha a termelés kb.\ \SI{5e5}{kg/év} alatti, és ugyanazon a
+        berendezésen több terméket vagy minőséget állítunk elő;
+  \item ne helyezzünk keverőt közvetlenül egy elosztó (áramosztó) után;
+  \item \SI{5}{m^3}-nél kevesebb folyadékot lábakon álló függőleges tartályban tároljunk;
+  \item kb.\ 95\,\%-os konverziónál öt kevert tartályból álló kaszkád egyenértékű egy csőreaktorral
+        (vö.\ \ref{ex:reac-cascade}.~példa);
+  \item katalitikus reaktorokban fluidizált ágyhoz kb.\ \SI{0.1}{mm}, szuszpenziós reaktorhoz
+        \SI{1}{mm}, töltött ágyhoz \SI{5}{mm} szemcseátmérőt használjunk;
+  \item a nagy mennyiségben jelen lévő inert szennyezést a további lépések előtt távolítsuk el;
+  \item alkalmazzunk hígítást, ha a reaktor hőterhelése meghaladja a kb.\ \SI{6.3e6}{J/h} értéket;
+  \item folyadékelegyek szétválasztásánál, ha több módszer is alkalmas, az energiaalapú módszereket
+        (desztilláció) részesítsük előnyben az anyagalapúakkal (abszorpció, extrakció) szemben, ezeket
+        pedig a transzportalapúakkal (membránok) szemben;
+  \item oldott anyag bepárlással, kristályként való teljes kinyerése csak az eutektikus összetételig
+        lehetséges;
+  \item kb.\ 100~LE-ig villamos motort használjunk; ezek \num{20000}~LE-ig alkalmazhatók.
+\end{enumerate}
+A heurisztikák gyorsak és értékes tapasztalatot sűrítenek, de ellentmondhatnak egymásnak, és
+érvényességi tartományukat ritkán adják meg. A későbbi fejezetek optimalizálási módszerei próbára
+tehetik őket: erre példa a reaktortervezési fejezet kevert tartályos kaszkádja
+(\ref{ch:reactor}.~fejezet) és a desztillációs sorrendek (\ref{ch:sim}.~fejezet).
+
+\subsection{Tervezési stratégiák}
+
+A \emph{célvezérelt} (felülről lefelé haladó) stratégia megfogalmazza a globális feladatot, és azt
+amennyire lehet, részfeladatokra bontja, amíg a szakterületi adatok meg nem adják a részfeladatok
+megoldását. Rutintervezéshez illik. Az \emph{adatvezérelt} (alulról felfelé haladó) stratégia
+összegyűjti a rendelkezésre álló szakterületi adatokat, és mindent megvizsgál, ami ezekből
+következtethető, amíg megoldást nem talál. Innovatív és kreatív tervezéshez illik. Minden
+technológiának magának is van életciklusa (\ref{fig:intro-lifecycle}.~ábra): a koncepció és a
+folyamat megszületése után a kezdeti fejlesztés növeli a potenciálját, amelyet az üzemeltetés
+kiaknáz, amíg a technológia hanyatlani nem kezd, és le nem váltják.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.62\textwidth]{ch01/technology_lifecycle.pdf}
+  \caption{Egy technológia életciklusa (kvalitatív).}
+  \label{fig:intro-lifecycle}
+\end{figure}
+
+\subsection{Tervezési projektek életciklus-modelljei}
+
+A nagy mérnöki projektek, különösen a szoftverprojektek, nevet adtak a munka szervezésére használt
+modelleknek (\ref{fig:intro-lifecycle-models}.~ábra).
+\begin{itemize}
+  \item A \emph{vízesésmodell} \citep{royce1970} a követelmények specifikálásától a rendszertervezésen
+        és a megvalósításon át a tesztelésig halad, a korábbi fázisokba való visszacsatolás nélkül. A
+        tervezett rendszer ezért merev és érzékeny a bizonytalanságra.
+  \item Az \emph{iteratív modell} a specifikálást, a tervezést, a megvalósítást és tesztelést,
+        valamint az áttekintést ismétli, amíg a termék el nem készül.
+  \item A \emph{V-modell} minden tervezési szinthez egy ellenőrzési szintet rendel: a
+        követelményekhez az átvételi tesztet, az előzetes tervhez a rendszertesztet, a részletes
+        tervhez az integrációs tesztet, az elemek tervezéséhez pedig az egységtesztet.
+  \item A \emph{spirálmodell} \citep{boehm1988} négy tevékenységet ismétel egy kifelé haladó spirál
+        mentén: a célok, változatok és korlátozások meghatározását; a változatok értékelését és a
+        kockázatok kezelését; a következő szintű termék kifejlesztését és ellenőrzését; valamint a
+        következő fázis tervezését (\ref{fig:intro-spiral}.~ábra).
+\end{itemize}
+A folyamattervezéshez a spirálmodell áll a legközelebb: minden menet, a nagyságrendi becsléstől a
+részletes tervig, több információval és kisebb kockázattal ismétli meg a szintézist, az analízist és
+az értékelést.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\scriptsize}]
+  % waterfall
+  \begin{scope}
+    \node[lbl,font=\footnotesize\bfseries] at (2.6,0.7) {vízesésmodell};
+    \foreach \i/\t in {0/követelmények,1/rendszerterv,2/megvalósítás,3/rendszerteszt}
+      \node[blk,font=\scriptsize,minimum width=1.9cm,anchor=west] (w\i) at (1.2*\i,-0.85*\i) {\t};
+    \foreach \i/\j in {0/1,1/2,2/3} \draw[arr] (w\i.east) -| (w\j.north);
+  \end{scope}
+  % iterative
+  \begin{scope}[xshift=9.6cm,yshift=-1.25cm]
+    \node[lbl,font=\footnotesize\bfseries] at (0,1.95) {iteratív};
+    \node[blk,font=\scriptsize] (i1) at (0,1.2) {specifikáció};
+    \node[blk,font=\scriptsize] (i2) at (1.35,0) {tervezés};
+    \node[blk,font=\scriptsize] (i3) at (0,-1.2) {megvalósítás, teszt};
+    \node[blk,font=\scriptsize] (i4) at (-1.35,0) {áttekintés};
+    \draw[arr] (i1) -| (i2); \draw[arr] (i2) |- (i3); \draw[arr] (i3) -| (i4); \draw[arr] (i4) |- (i1);
+    \node[blk,fill=green!12,font=\scriptsize] (i5) at (0,-2.05) {kész};
+    \draw[arr] (i3) -- (i5);
+  \end{scope}
+  % V model
+  \begin{scope}[yshift=-5.0cm,xshift=0.6cm]
+    \node[lbl,font=\footnotesize\bfseries] at (4.6,0.75) {V-modell};
+    \foreach \i/\l/\r in {0/követelmények/átvételi teszt,1/előzetes terv/rendszerteszt,2/részletes terv/integrációs teszt,3/elemtervezés/egységteszt}{
+      \node[blk,font=\scriptsize,minimum width=2.4cm] (l\i) at (0.9*\i,-0.9*\i) {\l};
+      \node[blk,font=\scriptsize,minimum width=2.4cm,fill=orange!12] (r\i) at (9.2-0.9*\i,-0.9*\i) {\r};
+      \draw[dashed,gray] (l\i) -- node[above,font=\tiny]{validálás} (r\i);}
+    \foreach \i/\j in {0/1,1/2,2/3} {\draw[arr] (l\i.south) -- (l\j.north); \draw[arr] (r\j.north) -- (r\i.south);}
+    \node[blk,font=\scriptsize,fill=white] (imp) at (4.6,-3.7) {megvalósítás};
+    \draw[arr] (l3.south) |- (imp); \draw[arr] (imp) -| (r3.south);
+    \node[lbl] at (0.5,-3.7) {tervezés}; \node[lbl] at (8.7,-3.7) {kivitelezés};
+  \end{scope}
+\end{tikzpicture}
+\caption{Tervezési projektek életciklus-modelljei: vízesés (balra fent), iteratív (jobbra fent) és V-modell (lent).}
+\label{fig:intro-lifecycle-models}
+\end{figure}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.45\textwidth]{ch01/spiral_model.pdf}
+  \caption{A spirálmodell: minden fordulat egy fejlettebb termékkel halad át a négy negyeden.}
+  \label{fig:intro-spiral}
+\end{figure}
+
+\Azr{tab:intro-integrated}.~táblázat azt mutatja, hogyan szerveződik a gyakorlatban egy integrált
+tervezési projekt életciklusa: a feltételek (célok, nyersanyagok, telephely, segédanyagok és
+energiahordozók, árak, korlátozások, szoftverek) három egymást követő fázist táplálnak, amelyek
+mindegyike folyamatintegrációt, tervezést és szimulációt egyesít.
+
+\begin{table}[ht]
+\centering
+\small
+\caption{Tevékenységek egy integrált tervezési projekt fázisaiban.}
+\label{tab:intro-integrated}
+\begin{tabularx}{\textwidth}{XXX}
+\toprule
+\textbf{Koncepcionális terv} & \textbf{Előzetes terv} & \textbf{Részletes terv} \\
+\midrule
+technológiai folyamatábra; anyag- és energiamérlegek; energia- és kibocsátási célértékek; oldószerek;
+reakció- és elválasztó rendszerek; biztonság és veszélyek; üzemirányítás; előzetes költségbecslés &
+stacionárius és dinamikus modellek; optimalizálás; hőcserélők; desztillációs rendszerek; hő- és
+energiaellátás; technológiai folyamatábra (PFD); fő készülékek és irányításuk; részletesebb
+költségbecslés &
+rajzok; 3D-modell; segédüzemi rendszerek; vízkezelés; csővezeték- és műszerezési folyamatábra (P\&ID);
+különleges berendezések; technológiai leírások; részletes költségbecslés \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+%======================================================================
+\section{Szisztematikus tervezési módszerek}\label{sec:intro-methods}
+
+A szisztematikus tervezési módszerek három csoportba sorolhatók \citep{biegler1997,dimian2003}.
+\begin{enumerate}
+  \item \textbf{Heurisztikus módszerek}, mindenekelőtt a \emph{hierarchikus} eljárás, amely az
+        összetett feladatot részfeladatokra bontja, és a tervezési döntéseket szintenként hozza meg
+        (\ref{sec:intro-douglas}.~szakasz).
+  \item \textbf{Termodinamikai módszerek}: a \emph{pinch-analízis}, amely a hővisszanyerést az
+        energiafelhasználás optimalizálásából tervezi; a \emph{fázisdiagram-} (maradékgörbe-)
+        \emph{analízis}, amely az elegyek szétválasztását termodinamikai viselkedésükből tervezi; és
+        az \emph{elérhető tartomány} (attainable region) módszere, amely a reakciósebesség-vektorok
+        matematikai elemzéséből szintetizál reaktorhálózatokat.
+  \item \textbf{Optimalizáláson alapuló módszerek}: a \emph{matematikai programozás}, amelyben a
+        szintézisfeladatot egy gazdasági célfüggvény korlátozások melletti optimumának kereséseként
+        fogalmazzuk meg, és a \emph{szuperstruktúra-optimalizálás}, amelyben a sok változatot egyetlen
+        struktúrába ágyazzuk, és a legjobbat e struktúra elemzésével választjuk ki
+        (\ref{ch:repr}., \ref{ch:milp}. és \ref{ch:sim}.~fejezet).
+\end{enumerate}
+
+Egy folyamat tervezését gyakran \emph{hagymaként} szemléltetik (\ref{fig:intro-onion}.~ábra). A
+középpontban a reaktor vagy átalakító alrendszer (R) áll, ezt követi az elválasztó alrendszer (S), a
+hőcserélő-hálózat (H) és a segédüzemek, energiahordozók (U). Az R és az S az anyagmérlegből adódik,
+és megadja a technológiai folyamatábra alapszerkezetét: ez a \emph{folyamatszintézis}. A H és az U
+az energiamérlegen keresztül finomítja a folyamatábrát: ez a \emph{folyamatintegráció}. Kb.\ 1990-ig
+ezeket a rétegeket egymás után tervezték. Az \emph{integrált folyamattervezés} kezdettől fogva a
+környezetet (E) és a szabályozhatóságot, biztonságot (C) is figyelembe veszi.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}
+  \begin{scope}
+    \foreach \r/\c/\t in {2.0/gray!15/U, 1.5/orange!20/H, 1.0/green!20/S, 0.5/blue!25/R}{
+      \fill[\c,draw=black!60] (0,0) circle (\r);
+      \node[font=\bfseries] at (0,\r-0.25) {\t};}
+    \node[lbl] at (0,-2.4) {folyamatszintézis (R, S) és\\folyamatintegráció (H, U)};
+  \end{scope}
+  \begin{scope}[xshift=6.2cm]
+    \fill[gray!15,draw=black!60] (0,0) circle (2.0); \fill[orange!20,draw=black!60] (0,0) circle (1.5);
+    \fill[green!20,draw=black!60] (0,0) circle (1.0); \fill[blue!25,draw=black!60] (0,0) circle (0.5);
+    \foreach \r/\t in {2.0/U,1.5/H,1.0/S,0.5/R} \node[font=\bfseries] at (0,\r-0.25) {\t};
+    \fill[red!25,draw=black!60,opacity=0.85] (-2.0,-2.0) rectangle (-1.25,2.0) node[midway,font=\bfseries,opacity=1]{E};
+    \fill[violet!25,draw=black!60,opacity=0.85] (1.25,-2.0) rectangle (2.0,2.0) node[midway,font=\bfseries,opacity=1]{C};
+    \node[lbl] at (0,-2.4) {integrált folyamattervezés:\\környezet (E), irányítás és biztonság (C)};
+  \end{scope}
+\end{tikzpicture}
+\caption{A folyamattervezés hagymamodellje (balra) és az integrált folyamattervezés (jobbra).
+R: reaktor, S: elválasztás, H: hőcserélő-hálózat, U: segédüzemek és energiahordozók.}
+\label{fig:intro-onion}
+\end{figure}
+
+%======================================================================
+\section{Hierarchikus tervezés és gazdasági potenciál}\label{sec:intro-douglas}
+
+\citet{douglas1988} döntések hierarchiáját javasolta, amelyben minden szint részletekkel egészíti ki
+az előzőt:
+\begin{enumerate}
+  \setcounter{enumi}{-1}
+  \item a feladat megfogalmazása;
+  \item szakaszos, folyamatos vagy diszkrét eseményű folyamat (heurisztikák alapján dönthető el);
+  \item a bemeneti-kimeneti struktúra;
+  \item a visszavezetési (recirkulációs) struktúra;
+  \item az átalakító (reaktor-) alrendszer;
+  \item az elválasztó alrendszer: fázisszétválasztás, gőz-, folyadék- és szilárdanyag-kinyerés;
+  \item a betáplálás előkészítése;
+  \item a termék tisztítása és kiszerelése;
+  \item energia- (és oldószer-) integráció;
+  \item a változatok értékelése.
+\end{enumerate}
+Minden szinten frissítjük a \emph{gazdasági potenciált},
+\begin{equation}\label{eq:intro-ep}
+  EP_i = \begin{cases}
+     \text{a termékek értéke} + \text{a melléktermékek értéke} - \text{a nyersanyagok költsége}, & i = 2,\\
+     EP_{i-1} - \text{az } i\text{. szint megvalósításának költsége}, & i > 2,
+  \end{cases}
+\end{equation}
+és egy változatot elvetünk, amint gazdasági potenciálja negatívvá válik. \Azr{fig:intro-douglas}.~ábra azt mutatja, hogyan fejlődik a folyamatábra a 2--4. szinten. A
+2.~szinten a folyamat fekete doboz betáplálási áramokkal, termékekkel és melléktermékekkel (gáz,
+folyadék, szilárd anyag). A 3.~szinten megjelenik az átalakító és az elválasztó alrendszer, amelyeket
+folyadék-visszavezetés és kompresszoros, lefúvatásos gázvisszavezetés köt össze. A 4.~szinten az
+elválasztó alrendszer fázisszeparátorra, valamint gőz-, folyadék- és szilárdanyag-kinyerő rendszerre
+bomlik.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=0.92,transform shape,every node/.style={font=\scriptsize}]
+  % level 2
+  \node[lbl,font=\footnotesize\bfseries,anchor=west] at (-1.5,1.1) {2. szint: bemeneti-kimeneti struktúra};
+  \node[blk,minimum width=2.6cm,minimum height=0.9cm] (p) at (1.5,0) {folyamat};
+  \node (f) at (-1.2,0) {betáplálás}; \node (pr) at (4.4,0.3) {termékek}; \node (bp) at (4.4,-0.3) {melléktermékek};
+  \draw[arr] (f) -- (p); \draw[arr] (p.east)+(0,0.3) -- (pr); \draw[arr] ($(p.east)+(0,-0.3)$) -- (bp);
+  \node[anchor=west] at (5.4,0) {$EP_2 = $ termékek $+$ melléktermékek $-$ nyersanyagok};
+  % level 3
+  \begin{scope}[yshift=-2.6cm]
+    \node[lbl,font=\footnotesize\bfseries,anchor=west] at (-1.5,1.75) {3. szint: visszavezetési struktúra};
+    \node[blk,minimum height=0.9cm] (r) at (0.9,0) {átalakító\\alrendszer};
+    \node[blk,minimum height=0.9cm] (s) at (4.0,0) {elválasztó\\alrendszer};
+    \node (f3) at (-1.2,0) {betáplálás};
+    \draw[arr] (f3) -- (r); \draw[arr] (r) -- (s);
+    \draw[arr] (s.south) -- ++(0,-0.5) -| node[near start,below]{folyadék-visszavezetés} (r.south);
+    \draw[arr] (s.north) -- ++(0,0.5) -| node[near start,above]{gázvisszavezetés (kompresszor, lefúvatás)} (r.north);
+    \draw[arr] (s.east) -- ++(1.0,0) node[right]{termékek};
+    \node[anchor=west] at (7.0,-0.5) {$EP_3 = EP_2 - $ a 3. szint költsége};
+  \end{scope}
+  % level 4
+  \begin{scope}[yshift=-5.9cm]
+    \node[lbl,font=\footnotesize\bfseries,anchor=west] at (-1.5,1.5) {4. szint: elválasztó alrendszer};
+    \node[blk,minimum height=0.9cm] (r4) at (0.6,0) {átalakítás};
+    \node[blk,minimum height=0.9cm] (ph) at (3.0,0) {fázis-\\szétválasztás};
+    \node[blk,font=\scriptsize] (v) at (5.6,0.9) {gőzkinyerés};
+    \node[blk,font=\scriptsize] (l) at (5.6,0) {folyadékelválasztás};
+    \node[blk,font=\scriptsize] (so) at (5.6,-0.9) {szilárdanyag-elválasztás};
+    \draw[arr] (r4) -- (ph); \draw[arr] (ph) -- (v); \draw[arr] (ph) -- (l); \draw[arr] (ph) -- (so);
+    \foreach \n in {v,l,so} \draw[arr] (\n.east) -- ++(0.6,0);
+    \node[anchor=west] at (7.3,0) {termékek, melléktermékek, oldószer};
+    \draw[arr,dashed] (l.south west) to[bend left=10] node[below,pos=0.7]{visszavezetés} (r4.south);
+    \node[anchor=west] at (7.3,-0.9) {$EP_4 = EP_3 - $ a 4. szint költsége};
+  \end{scope}
+\end{tikzpicture}
+\caption{A technológiai folyamatábra fejlődése Douglas hierarchiájában, a 2--4. szinten.}
+\label{fig:intro-douglas}
+\end{figure}
+
+Az eljárás néhány alapelven nyugszik.
+\begin{enumerate}
+  \item A rendszer terve több absztrakciós szinten készül.
+  \item A tervezés a magasabb absztrakciós szintektől halad az alacsonyabbak felé.
+  \item A tervezési specifikációkat lépésről lépésre finomítjuk és bővítjük.
+  \item A szintek közötti konzisztenciát a korlátozások transzformálása biztosítja: egy szint
+        korlátozásait átadjuk az alacsonyabb szintnek, és hozzávesszük az alacsonyabb szint
+        részletesebb specifikációi által indukált új korlátozásokat.
+  \item A finomítás a dekompozíció és a koordináció elvét követi.
+  \item A terv megvalósítása minden absztrakciós szinten a szintézis--analízis--értékelés ciklust
+        használja.
+  \item Minden szint megvalósítása a következő szint specifikációjául szolgál, ami a szintek közötti
+        felelősséget is rögzíti.
+  \item Minden szint gazdasági potenciálját a (\ref{eq:intro-ep}) egyenlet adja.
+\end{enumerate}
+
+%======================================================================
+\section{Döntések bizonytalanság mellett}\label{sec:intro-decisions}
+
+A tervezési döntéseket azelőtt hozzuk meg, hogy a jövő ismert lenne: az árak, a kereslet és a
+szabályozás megváltozhat. Tekintsünk három döntést ($d_1, d_2, d_3$) és három lehetséges jövőbeli
+helyzetet ($s_1, s_2, s_3$) az alábbi kifizetési táblázattal és a hozzá tartozó sajnálattáblázattal
+(regret), amelynek minden eleme az adott helyzetben legjobb döntéshez képesti veszteség:
+\begin{center}
+\begin{tabular}{c ccc c ccc}
+\toprule
+ & \multicolumn{3}{c}{kifizetés $V_{ij}$} & & \multicolumn{3}{c}{sajnálat $\max_k V_{kj} - V_{ij}$} \\
+\cmidrule(lr){2-4}\cmidrule(lr){6-8}
+ & $s_1$ & $s_2$ & $s_3$ & & $s_1$ & $s_2$ & $s_3$ \\
+\midrule
+$d_1$ & 4 & 4 & $-2$ & & 0 & 1 & 1 \\
+$d_2$ & 0 & 3 & $-1$ & & 4 & 2 & 0 \\
+$d_3$ & 1 & 5 & $-3$ & & 3 & 0 & 2 \\
+\bottomrule
+\end{tabular}
+\end{center}
+Ha a helyzetek valószínűségéről semmit sem tudunk, többféle döntési kritériumot használhatunk.
+\begin{itemize}
+  \item \emph{Optimista} (maximax): azt a döntést választjuk, amelynek a legjobb esete a legjobb,
+        itt $d_3$ (5).
+  \item \emph{Pesszimista} (maximin, Wald): azt a döntést választjuk, amelynek a legrosszabb esete a
+        legjobb, itt $d_2$ ($-1$).
+  \item \emph{Minimax sajnálat} (Savage): azt a döntést választjuk, amelynek legnagyobb sajnálata a
+        legkisebb, itt $d_1$ (legnagyobb sajnálat 1, szemben a 4-gyel és a 3-mal).
+  \item \emph{Elégtelen ok elve} (Laplace, 1825): a helyzeteket egyformán valószínűnek tekintjük, és a
+        legjobb átlagot választjuk, itt $d_1$ (2, szemben a 0,67-dal és az 1-gyel).
+\end{itemize}
+Ha a valószínűségek ismertek, a \emph{várható érték} kritériumát használjuk:
+\begin{equation}
+  E[V(d_i)] = \sum_{j=1}^{N} P(s_j)\,V_{ij}.
+\end{equation}
+A döntési fa (\ref{fig:intro-tree}.~ábra) szemlélteti a számítást: négyzet alakú csomópont jelöli a
+döntést, kör alakú véletlen csomópontok a helyzeteket valószínűségeikkel, a levelekben pedig a
+kifizetések állnak. $P(s) = (0{,}5;\ 0{,}3;\ 0{,}2)$ esetén a várható értékek 2,8, 0,7 és 1,4, tehát
+$d_1$-et választjuk. \Azr{fig:intro-ev}.~ábra megmutatja, mennyire robusztus ez a választás: ahogy
+a kedvezőtlen $s_3$ helyzet valószínűsége nő (a másik kettő arányát megtartva), $d_1$
+$P(s_3) = 0{,}745$-ig marad a legjobb, ezután az óvatos $d_2$ veszi át a helyét. A döntési fák több
+szakaszon keresztül fűzik össze az ilyen választásokat. A kritériumok különböző kockázati attitűdöt
+fejeznek ki, és a tervezőnek meg kell mondania, melyiket használja.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\scriptsize},
+    dec/.style={draw,fill=blue!15,minimum size=5mm},
+    chance/.style={draw,circle,fill=orange!20,minimum size=5mm}]
+  \node[dec] (D) at (0,0) {};
+  \foreach \i/\y/\a/\b/\c/\ev in {1/2.6/4/4/-2/2{,}8, 2/0/0/3/-1/0{,}7, 3/-2.6/1/5/-3/1{,}4}{
+    \node[chance] (C\i) at (3,\y) {};
+    \draw (D) -- node[above,sloped]{$d_\i$} (C\i);
+    \node[below=1pt of C\i,font=\scriptsize\itshape] {$E = \ev$};
+    \node[anchor=west] (L\i1) at (6.5,\y+0.75) {$s_1$: kifizetés $\a$};
+    \node[anchor=west] (L\i2) at (6.5,\y) {$s_2$: kifizetés $\b$};
+    \node[anchor=west] (L\i3) at (6.5,\y-0.75) {$s_3$: kifizetés $\c$};
+    \draw (C\i) -- node[above,sloped]{0,5} (L\i1.west);
+    \draw (C\i) -- node[above,pos=0.8]{0,3} (L\i2.west);
+    \draw (C\i) -- node[below,sloped]{0,2} (L\i3.west);
+  }
+\end{tikzpicture}
+\caption{Döntési fa a kifizetési táblázathoz, $P(s) = (0{,}5;\ 0{,}3;\ 0{,}2)$ mellett. Négyzet:
+döntési csomópont; körök: véletlen csomópontok az egyes döntések várható értékével.}
+\label{fig:intro-tree}
+\end{figure}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.58\textwidth]{ch01/expected_value.pdf}
+  \caption{A három döntés várható kifizetése az $s_3$ helyzet valószínűségének függvényében.}
+  \label{fig:intro-ev}
+\end{figure}
+
+\begin{keypoint}
+A tervezés ismételt analízissel megoldott inverz feladat, a fizikai törvények, az erőforrások, az
+előírások és az idő szabta korlátok között. A korai, koncepcionális döntések rögzítik a költségek
+nagy részét, miközben még kevés pénzt költöttek el, és a becslések még bizonytalanok, ezért ezek
+érdemelnek szisztematikus módszereket: hierarchikus dekompozíciót a gazdasági potenciállal,
+termodinamikai megfontolásokat és optimalizálást, amelyeket a következő fejezetek dolgoznak ki. A
+bizonytalanság melletti döntésekhez kifejezetten meg kell nevezni a kritériumot.
+\end{keypoint}
+
+\section*{Feladatok megoldással}
+\addcontentsline{toc}{section}{Feladatok megoldással}
+
+\begin{exercise}[Döntési kritériumok][exr:intro-decision]
+\Azr{sec:intro-decisions}.~szakasz kifizetési táblázatára (a) ellenőrizze a sajnálattáblázatot és
+a minimax sajnálat szerinti döntést, (b) határozza meg a várható érték szerinti döntést
+$P(s) = (0{,}2;\ 0{,}3;\ 0{,}5)$ valószínűségek mellett!
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} A $d_i$ döntés sajnálata az $s_j$ helyzetben a $j$-edik oszlop legjobb
+kifizetése mínusz $V_{ij}$. Az oszlopmaximumok 4, 5 és $-1$.
+\solstep{Számítás} (a) Sajnálatok: $d_1$: $(4-4;\ 5-4;\ -1+2) = (0;\ 1;\ 1)$; $d_2$: $(4;\ 2;\ 0)$;
+$d_3$: $(3;\ 0;\ 2)$. A legnagyobb sajnálatok 1, 4 és 3, így a minimax sajnálat $d_1$-et választja.
+(b) $E[V(d_1)] = 0{,}2\cdot4 + 0{,}3\cdot4 + 0{,}5\cdot(-2) = 1{,}0$,
+$E[V(d_2)] = 0 + 0{,}9 - 0{,}5 = 0{,}4$, $E[V(d_3)] = 0{,}2 + 1{,}5 - 1{,}5 = 0{,}2$.
+\solstep{Eredmény} A minimax sajnálat és a várható érték is $d_1$-et választja, még akkor is, ha a
+kedvezőtlen $s_3$ helyzet a legvalószínűbb.
+\solstep{Értelmezés} $d_1$ robusztus döntés: egyik helyzetben sem kerül messze a legjobb döntéstől
+(legnagyobb sajnálat 1). Legrosszabb esete ($-2$) rosszabb, mint $d_2$-é, így egy erősen
+kockázatkerülő, maximin kritériumot használó vállalat továbbra is $d_2$-t választaná. A notebook
+megmutatja, hogy $d_1$ marad a várható érték szerinti választás, amíg $P(s_3)$ nem haladja meg a kb.\
+0,75-ot.
+\end{solution}
+
+\begin{exercise}[Etanolüzem hierarchikus tervezése][exr:intro-ethanol]
+Az etanolt etilén direkt hidratálásával állítják elő foszforsavas katalizátoron,
+$\mathrm{C_2H_4 + H_2O \rightarrow C_2H_5OH}$, dietil-éter melléktermék mellett,
+$\mathrm{2\,C_2H_5OH \rightleftharpoons (C_2H_5)_2O + H_2O}$. Az etilénbetáplálás kevés metánt is
+tartalmaz. Alkalmazza Douglas hierarchiájának 1--4. szintjét, és számítsa ki az $EP_2$ gazdasági
+potenciált egy kmol etilénre vonatkoztatva, 95\,\%-os etanolszelektivitás mellett! Az árak: etilén
+0,90~\euro/kg, etanol 1,00~\euro/kg, dietil-éter 1,10~\euro/kg; a víz költsége elhanyagolható.
+\end{exercise}
+\begin{solution}
+\solstep{1. szint} Az etanol tömegtermék (évi több száz kilotonna), messze \azr{sec:intro-methods-general}.~szakasz heurisztikájának szakaszos határa fölött: a folyamat
+folyamatos.
+\solstep{2. szint: bemeneti-kimeneti struktúra} Betáplálás: etilén (metánnal) és víz. Termék: etanol;
+melléktermék: dietil-éter; a metánnak lefúvatással kell távoznia, amely némi etilént is visz
+magával. Egy kmol átalakult etilénre $\sigma$ kmol etanol és $(1-\sigma)/2$ kmol éter keletkezik. A
+28,05, 46,07 és 74,12~kg/kmol moláris tömegekkel
+\begin{equation*}
+  EP_2 = 46{,}07\,\sigma\cdot1{,}00 + 74{,}12\,\tfrac{1-\sigma}{2}\cdot1{,}10 - 28{,}05\cdot0{,}90
+       = 43{,}77 + 2{,}04 - 25{,}25 = 20{,}56~\text{\euro/kmol}
+\end{equation*}
+$\sigma = 0{,}95$ esetén, ami kb.\ 0,47~\euro\ kilogramm etanolonként.
+\solstep{3. szint: visszavezetési struktúra} Az etilén egyensúlyi átmenetenkénti konverziója kicsi
+(kb.\ 5\,\% a szokásos 250--300\,\textdegree C-on és 60--70~bar nyomáson), ezért az el nem reagált
+etilént kompresszorral visszavezetjük, a metánt pedig lefúvatással távolítjuk el. A felesleges vizet
+folyadékként vezetjük vissza (\ref{fig:intro-ethanol}.~ábra).
+\solstep{4. szint: elválasztó alrendszer} Hűtés után egy fázisszeparátor a reaktor kilépő áramát
+gázra (etilén, metán) bontja, amely a visszavezetésbe és a lefúvatásba megy, valamint folyadékra
+(víz, etanol, éter). A folyadékot desztillációval választjuk szét: először egy éterkolonna, majd egy
+etanol--víz kolonna, amely az azeotropot adja; a vizet visszavezetjük.
+\solstep{Értelmezés} $EP_2$ egyértelműen pozitív, tehát a változatot érdemes kidolgozni. Ez azonban
+csak felső korlát: minden további szint költségeket von le (kompresszor, etilénveszteség a
+lefúvatással, kolonnák, gőz), és az átmenetenkénti kis konverzió miatt a 3.~szinten a
+visszavezető kompresszor és a lefúvatási veszteség a döntő költség. A melléktermék itt nem veszteség,
+mert az éter kilogrammonként többet ér az etanolnál; ha nem lehetne eladni, $EP_2$
+$43{,}77 - 25{,}25 = 18{,}5$~\euro/kmol-ra csökkenne.
+\end{solution}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=0.88,transform shape,every node/.style={font=\scriptsize}]
+  \node[blk] (mix) at (0,0) {keverő};
+  \node[blk] (r) at (2.5,0) {reaktor\\(H$_3$PO$_4$, 70 bar)};
+  \node[blk] (f) at (5.4,0) {hűtő és\\fázisszeparátor};
+  \node[blk] (d) at (8.2,-1.3) {desztilláció:\\éterkolonna,\\etanolkolonna};
+  \node[blk,fill=orange!12] (c) at (5.4,1.6) {kompresszor};
+  \draw[arr] (-1.8,0.25) node[left]{etilén (+ CH$_4$)} -- ($(mix.west)+(0,0.25)$);
+  \draw[arr] (-1.8,-0.25) node[left]{víz} -- ($(mix.west)+(0,-0.25)$);
+  \draw[arr] (mix) -- (r); \draw[arr] (r) -- (f);
+  \draw[arr] (f.north) -- node[right]{gáz} (c.south);
+  \draw[arr] (c.west) -| node[near start,above]{etilén-visszavezetés} (mix.north);
+  \draw[arr] (c.east) -- ++(1.0,0) node[right]{lefúvatás};
+  \draw[arr] (f.south) |- node[near start,left]{folyadék} (d.west);
+  \draw[arr] (d.east) -- ++(0.8,0.4) node[right]{etanol (azeotrop)};
+  \draw[arr] (d.east) -- ++(0.8,-0.2) node[right]{dietil-éter};
+  \draw[arr] (d.south) -- ++(0,-0.4) -| node[near start,below]{víz-visszavezetés} (mix.south);
+\end{tikzpicture}
+\caption{A hierarchia 3--4. szintje \azr{exr:intro-ethanol}.~feladat etanolfolyamatára.}
+\label{fig:intro-ethanol}
+\end{figure}
+
+\begin{exercise}[Egy feladat jól definiálttá tétele][exr:intro-welldefined]
+Egy üzemvezető így fogalmaz: ,,Csináljanak valamit az oldószerrel, amit a szennyvízzel elveszítünk.''
+Tegye a feladatot jól definiálttá \azr{sec:intro-steps}.~szakasz négy lépésével!
+\end{exercise}
+\begin{solution}
+\solstep{1. Célok} Az oldószert úgy nyerjük vissza, hogy a teljes éves költség (beruházás plusz
+üzemeltetés mínusz a visszanyert oldószer értéke) minimális legyen; tartsuk be a szennyvíz
+oldószertartalmára vonatkozó kibocsátási határértéket; illeszkedjen a meglévő üzembe; ne jelentsen új
+biztonsági kockázatot. A kibocsátási határérték és a biztonsági követelmény korlátozó feltétel lesz, a
+költség a célfüggvény.
+\solstep{2. Ellenőrző vizsgálatok} Minden változatot ugyanazon információ alapján hasonlítunk össze:
+oldószer-visszanyerés (\%), maradék koncentráció a vízben (mg/L), beruházás (nagyságrendi,
+$\pm40\,\%$) és éves üzemeltetési költség. Csak az ezekhez a vizsgálatokhoz szükséges adatokat
+gyűjtjük; részletes készüléktervezésre még nincs szükség.
+\solstep{3. Kiindulópontok} Adott: a szennyvíz árama és összetétele (ha nem ismert, meg kell mérni),
+az oldószer ára, a kibocsátási határérték, a rendelkezésre álló energiahordozók (gőz, hűtővíz) és a
+szabad terület.
+\solstep{4. A változatok tere} Kidolgozunk egy alapesetet, például a szennyvíz gőzös sztrippelését,
+és rögzítjük a meghozott döntéseket: az elválasztás elve (sztrippelés, desztilláció, extrakció,
+adszorpció, membrán), a víz kezelése a keletkezés helyén vagy a csővégen, és a veszteség csökkentése
+magában a folyamatban. Az egyes döntésekhez tartozó többi lehetőség adja a változatokat; a későbbi
+döntéseket (kolonnatípus, hőintegráció) jövőbeli döntési pontként rögzítjük.
+\solstep{Értelmezés} A homályos kérésből célfüggvénnyel, korlátozásokkal, adott adatokkal és
+meghatározott változathalmazzal rendelkező optimalizálási feladat lett, amely a
+szintézis--analízis--értékelés ciklussal szűrhető. Gyakran a negyedik lépés a legfontosabb: a
+,,csökkentsük a veszteséget a forrásnál'' változatot könnyű elfelejteni, ha rögtön csővégi
+berendezéssel kezdünk.
+\end{solution}
+
+\begin{exercise}[Heurisztikák ellenőrzése modellekkel][exr:intro-heuristics]
+\Azr{sec:intro-methods-general}.~szakasz három heurisztikája: (a) 95\,\%-os konverziónál öt sorba
+kapcsolt kevert tartály egyenértékű egy csőreaktorral; (b) desztillációnál a direkt sorrendet
+részesítsük előnyben; (c) a refluxarány a minimális 1,2--1,3-szorosa legyen. A könyv mely fejezetei
+ellenőrzik ezeket, és mire jutnak?
+\end{exercise}
+\begin{solution}
+\solstep{(a)} A reaktortervezési fejezet kaszkádpéldája (\ref{ex:reac-cascade}.~példa) kiszámítja
+$N$ tartály térfogatát 95\,\%-os konverzióhoz: öt tartályhoz \SI{41}{m^3} kell, szemben a csőreaktor
+\SI{30}{m^3}-ével, tíz tartályhoz még mindig \SI{35}{m^3}. A heurisztika a térfogatra elfogadható
+közelítés, de tartályonkénti fix költséggel a költségoptimum csak két tartály.
+\solstep{(b)} A szimulátoros fejezet BTX-vizsgálata (\ref{ch:sim}.~fejezet) megerősíti a
+heurisztikát: a direkt sorrend 13\,\%-kal olcsóbb, mert az indirekt sorrend első kolonnájában a
+betáplálás nagy részét el kell párologtatni.
+\solstep{(c)} Ugyanez a vizsgálat az első kolonnára $1{,}05R_{\min}$ optimális refluxarányt talál, sok
+tányérral, a jelenlegi gőzárak mellett.
+\solstep{Értelmezés} A heurisztikák annak a kornak és helynek a gazdasági viszonyait hordozzák,
+amelyben megszülettek. Ahol az árak vagy a méretek eltérnek, a modell felváltja őket, ahol a fizika
+dominál, megerősíti.
+\end{solution}
+
+\begin{exercise}[A jobb becslések ára][exr:intro-estimates]
+Egy 3~M\$-os projekt három változatát előzetes becslés szintjéig dolgozzák ki. \Azr{sec:intro-design}.~szakasz táblázata alapján mennyibe kerül ez, és milyen pontosságot kapunk?
+\end{exercise}
+\begin{solution}
+\solstep{Számítás} Egy 1--5~M\$-os projekt előzetes becslése 30--60~k\$, így három becslés
+90--180~k\$, azaz a projekt költségvetésének 3--6\,\%-a, és mindegyik pontossága kb.\ $\pm12\,\%$.
+\solstep{Értelmezés} Ha a változatok költsége kb.\ 12\,\%-nál kevésbé tér el, a becslések nem tudják
+megbízhatóan rangsorolni őket, és a három előzetes becslésre fordított pénz a tervezésre általában
+rendelkezésre álló 5--10\,\% jelentős része. Ez a modellalapú szűrés gazdasági indoka: egy validált
+folyamatmodell és egy költségkorreláció nagyságrendi becslés áráért sok változatot tud rangsorolni,
+így csak a legjobb kettőt-hármat kell részletesen becsülni.
+\end{solution}
+
+\section*{Ajánlott irodalom}
+\addcontentsline{toc}{section}{Ajánlott irodalom}
+\citet{douglas1988} a hierarchikus koncepcionális tervezés klasszikus műve. \citet{biegler1997} a
+szisztematikus, optimalizáláson alapuló módszereket, \citet{dimian2003} az integrált tervezést és
+szimulációt, \citet{dimian2008} pedig számítógépes esettanulmányokat tárgyal. \citet{boulding1956} és
+\citet{wiener1948} a rendszerelmélet klasszikus forrásai; \citet{royce1970} és \citet{boehm1988}
+vezette be a vízesés- és a spirálmodellt.

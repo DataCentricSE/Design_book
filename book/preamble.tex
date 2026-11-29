@@ -49,35 +49,46 @@
 }
 \lstset{style=py}
 
+% ---------------------------------------------------------------- language-dependent labels
+% English defaults; book/preamble_hu.tex defines the Hungarian versions before loading this file.
+\providecommand{\lblObjectives}{Learning objectives}
+\providecommand{\lblNotebook}{Companion notebook}
+\providecommand{\lblKeypoint}{Key point}
+\providecommand{\lblExample}[1]{Example~#1}
+\providecommand{\lblExercise}[1]{Exercise~#1}
+\providecommand{\lblSolution}{Solution}
+\providecommand{\lblDraft}{Draft status}
+\providecommand{\lblSource}{Source material}
+
 % ---------------------------------------------------------------- boxes
 \newtcolorbox{objectives}{colback=MidnightBlue!5,colframe=MidnightBlue!70,
-  title=Learning objectives,fonttitle=\bfseries,breakable}
+  title=\lblObjectives,fonttitle=\bfseries,breakable}
 \newtcolorbox{notebook}[1]{colback=ForestGreen!5,colframe=ForestGreen!70,
-  title=Companion notebook,fonttitle=\bfseries,breakable,
+  title=\lblNotebook,fonttitle=\bfseries,breakable,
   after title={\hfill\texttt{#1}}}
 \newtcolorbox{keypoint}{colback=Goldenrod!8,colframe=Goldenrod!80!black,
-  title=Key point,fonttitle=\bfseries,breakable}
+  title=\lblKeypoint,fonttitle=\bfseries,breakable}
 % usage: \begin{example}[title][label]
 \NewTColorBox[auto counter,number within=chapter,crefname={Example}{Examples}]{example}{O{}o}{colback=white,
   colframe=gray!60,fonttitle=\bfseries,breakable,
-  title={Example~\thetcbcounter\ifstrempty{#1}{}{: #1}},IfValueT={#2}{label={#2}}}
+  title={\lblExample{\thetcbcounter}\ifstrempty{#1}{}{: #1}},IfValueT={#2}{label={#2}}}
 
 % exercises with worked solutions
 % usage: \begin{exercise}[title][label]
 \NewTColorBox[auto counter,number within=chapter,crefname={Exercise}{Exercises}]{exercise}{O{}o}{colback=MidnightBlue!3,
   colframe=MidnightBlue!45,fonttitle=\bfseries,breakable,
-  title={Exercise~\thetcbcounter\ifstrempty{#1}{}{: #1}},IfValueT={#2}{label={#2}}}
+  title={\lblExercise{\thetcbcounter}\ifstrempty{#1}{}{: #1}},IfValueT={#2}{label={#2}}}
 \newtcolorbox{solution}{colback=white,colframe=ForestGreen!55,fonttitle=\bfseries,breakable,
-  title={Solution},enhanced,borderline west={2pt}{0pt}{ForestGreen!55}}
+  title={\lblSolution},enhanced,borderline west={2pt}{0pt}{ForestGreen!55}}
 % steps inside a solution: \solstep{Approach} ... \solstep{Result} ... \solstep{Interpretation}
 \newcommand{\solstep}[1]{\par\smallskip\noindent\textbf{\color{ForestGreen!60!black}#1.}\ }
 
 % ---------------------------------------------------------------- drafting aids
 % \chapterstatus{...} marks chapters that are still an outline.
 \newcommand{\chapterstatus}[1]{%
-  \begin{tcolorbox}[colback=red!4,colframe=red!50!black,title=Draft status,fonttitle=\bfseries]
+  \begin{tcolorbox}[colback=red!4,colframe=red!50!black,title=\lblDraft,fonttitle=\bfseries]
   #1\end{tcolorbox}}
-\newcommand{\source}[1]{\par\noindent{\small\raggedright\color{gray}Source material: #1\par}}
+\newcommand{\source}[1]{\par\noindent{\small\raggedright\color{gray}\lblSource: #1\par}}
 
 % chapter number of a label (kept for Appendix A)
 \newcommand{\xnum}[1]{\ref{#1}}

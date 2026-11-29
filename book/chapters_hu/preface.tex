@@ -1,0 +1,28 @@
+\chapter*{Előszó}
+\addcontentsline{toc}{chapter}{Előszó}
+
+Ez a könyv a Pannon Egyetem \emph{Tervezés: folyamatszintézis és optimalizálás} című MSc-tantárgyához
+készült. A vegyipari folyamatok szisztematikus tervezését és az ehhez szükséges optimalizálási
+módszereket tárgyalja: a tervezés módszertanát, a folyamatváltozatok leírását és számítását, a
+lineáris, egészértékű és nemlineáris programozást, a globális és derivált nélküli optimalizálást, a
+kísérlettervezést, a modellalapú kísérlettervezést, az adatvezérelt (Bayes-) optimalizálást, a
+reaktortervezést, valamint a folyamatstruktúrák kiválasztását folyamatszimulátorral.
+
+Minden fejezet ötvözi az elméletet és a gyakorlatot. Az elméletet vegyipari példákon keresztül
+mutatjuk be, a gyakorlati részt pedig egy kísérő Jupyter notebook adja, amelyben minden példát
+Pythonban oldunk meg. Minden fejezet végén feladatok állnak, részletesen kidolgozott megoldással,
+négy lépésben: megközelítés, számítás, eredmény és értelmezés. A notebookok és a közös
+folyamatmodellek a könyv tárolójában érhetők el:
+\url{https://github.com/DataCentricSE/Design_book}. A könyv ábráit a notebookok állítják elő, így a
+szöveg és a kód mindig összhangban van.
+
+\section*{Hogyan használjuk a könyvet?}
+\Azr{ch:intro}.~fejezet a tervezés módszertanát vezeti be. \Azr{ch:repr}. és \azr{ch:flowsheet}.~fejezet a folyamatváltozatok leírásával és számításával foglalkozik. \Azr{ch:lp}--\ref{ch:milp}.~fejezet a lineáris és vegyes egészértékű programozást tárgyalja a
+dualitással és az érzékenységvizsgálattal együtt, \azr{ch:nlp}. és \azr{ch:global}.~fejezet
+pedig a lokális nemlineáris, a globális és a derivált nélküli optimalizálást. \Azr{ch:doe}--\ref{ch:bo}.~fejezet a modelleket a kísérletekkel kapcsolja össze, és azzal zárul,
+hogyan optimalizáljunk, ha csak egy drága fekete doboz áll rendelkezésre. Az utolsó rész ezeket az
+eszközöket tervezési feladatokra alkalmazza: \azr{ch:reactor}.~fejezet a reaktortervezést és a
+kinetikai paraméterbecslést, \azr{ch:sim}.~fejezet pedig desztillációs sorrendek kiválasztását
+mutatja be szuperstruktúrában, folyamatszimulátorral. \Azr{app:python}.~függelék rövid
+Python-ismétlés, \azr{app:aspen}.~függelék azt mutatja meg, hogyan vezérelhető az Aspen Plus
+Pythonból, \azr{app:glossary}.~függelék pedig angol--magyar szakszójegyzék.
