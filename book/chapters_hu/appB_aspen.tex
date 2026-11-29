@@ -1,0 +1,338 @@
+\chapter{A Python és az Aspen Plus összekapcsolása}\label{app:aspen}
+
+\begin{objectives}
+A függelék feldolgozása után képes lesz
+\begin{itemize}
+  \item Pythonból, a COM-interfészen keresztül megnyitni és futtatni egy Aspen Plus-szimulációt;
+  \item megtalálni a változófában bármely bemeneti vagy kimeneti változót, és olvasni vagy írni azt;
+  \item szkriptből blokkokat és áramokat hozzáadni és eltávolítani;
+  \item olyan robusztus optimalizálási ciklusokat írni, amelyek túlélik a szimulátor hibáit, és nem
+        merítik ki a memóriát;
+  \item egy Aspen Plus-modellt optimalizálóhoz, például az Optunához vagy \azr{ch:global}.~fejezet
+        módszereihez kapcsolni.
+\end{itemize}
+\end{objectives}
+
+\begin{notebook}{src/designopt/aspen.py}
+\Azr{ch:sim}.~fejezetben használt \texttt{AspenSession} és \texttt{AspenColumn} burkolóosztályok.
+Windowst, Aspen Plust és a \texttt{pywin32} csomagot igényelnek, és a könyv fordításakor nem futnak le.
+\end{notebook}
+
+A folyamatszimulátorok kiválóan kiszámítanak egy adott tervet, de beépített optimalizálási eszközeik
+korlátozottak. Egy \emph{Sensitivity} blokk egy vagy két változót tud végigpásztázni, de sok változó teljes
+pásztázása túl sokáig tart, a beépített optimalizáló pedig csak folytonos változókat kezel. A megoldás az,
+hogy a szimulátort egy külső programból vezéreljük: a szimulátor számol, a Python dönti el, melyik tervet
+számolja ki legközelebb (\ref{fig:aspen-loop}.~ábra).
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\scriptsize}]
+  \node[blk,minimum width=3.2cm,minimum height=1.6cm] (py) at (0,0)
+    {\textbf{Python}\\optimalizáló (felsorolás,\\mintakeresés, Optuna)\\gyorsítótár, napló, újraindítás};
+  \node[blk,fill=orange!10,minimum width=3.2cm,minimum height=1.6cm] (as) at (8.6,0)
+    {\textbf{Aspen Plus}\\RadFrac, DSTWU, \dots\\anyagtulajdonság-módszerek\\design specifications};
+  \draw[arr] (py.north east) ++(0,-0.3) -- node[above,align=center] {bemenetek írása (\texttt{NSTAGE}, \texttt{FEED\_STAGE}, \dots)\\\texttt{Engine.Run2()}} ($(as.north west)+(0,-0.3)$);
+  \draw[arr] (as.south west) ++(0,0.3) -- node[below,align=center] {kimenetek olvasása (hőteljesítmények, $R$, tisztaságok)\\vagy ,,sikertelen'' $\Rightarrow$ $+\infty$} ($(py.south east)+(0,0.3)$);
+  \node[lbl] at (4.3,0) {COM\\(pywin32)};
+\end{tikzpicture}
+\caption{Szimulációalapú optimalizálás: az optimalizáló terveket javasol, a szimulátor pedig a
+COM-interfészen keresztül kiértékeli őket.}
+\label{fig:aspen-loop}
+\end{figure}
+
+A szkriptírás előtt állítsuk be a szimulációt a grafikus felületen: komponensek, anyagtulajdonság-módszer,
+betáplálási áramok, blokkok és design specificationök. Futtassuk egyszer kézzel, és győződjünk meg róla,
+hogy konvergál. A szkriptek egy működő modell paramétereit változtatják; nem arra valók, hogy a modellt a
+semmiből felépítsük.
+
+\section{COM-automatizálás pywin32-vel}\label{sec:aspen-com}
+
+Az Aspen Plus objektummodelljét a Microsoft COM-on keresztül teszi elérhetővé. Pythonban a
+\texttt{pywin32} csomag (\texttt{pip install pywin32}) biztosítja a klienst:
+\begin{lstlisting}
+import os
+import win32com.client as win32
+
+os.chdir(r"D:\design\btx")                       # a szimulációs fájl mappája
+aspen = win32.gencache.EnsureDispatch("Apwn.Document")
+aspen.InitFromArchive2(os.path.abspath("btx_direct.bkp"))
+aspen.Visible = True                             # a GUI megjelenítése (False: háttérben fut)
+aspen.SuppressDialogs = True                     # nincsenek a szkriptet blokkoló felugró ablakok
+\end{lstlisting}
+Az \texttt{EnsureDispatch} a legújabb regisztrált verziót indítja el. Egy adott verziót a programazonosítójával
+választhatunk ki, például \texttt{"Apwn.Document.37.0"} a V11-hez (a 33.0 a V8.8, a 35.0 a V9, a 36.0 a
+V10). Ugyanezt az interfészt MATLAB-ból az \texttt{actxserver('Apwn.Document.37.0')} hívással használjuk,
+így a korábbi kurzusok szkriptjei soronként átfordíthatók.
+
+\section{Navigálás a változófában}\label{sec:aspen-tree}
+
+Minden bemenet és eredmény egy fa csomópontja. A fát a GUI-ban a \emph{Customize $\to$ Variable Explorer}
+menüpontban tárhatjuk fel: \emph{Root $\to$ Data $\to$ Streams} vagy \emph{Blocks} $\to$ az áram vagy a
+blokk $\to$ \emph{Input} (az általunk írt értékek) vagy \emph{Output} (az általunk olvasott értékek) $\to$ a
+változó, az ág utolsó szintjéig. Az ott látható útvonal közvetlenül használható:
+\begin{lstlisting}
+node = aspen.Tree.FindNode(r"\Data\Streams\BENZENE\Output\MASSFRAC\MIXED\BENZENE")
+print(node.Value)
+\end{lstlisting}
+Ezzel egyenértékűen a fa az \texttt{Elements} segítségével is bejárható; két segédfüggvény gépelést
+takarít meg:
+\begin{lstlisting}
+def blocks():
+    return aspen.Tree.Elements("Data").Elements("Blocks")
+
+def streams():
+    return aspen.Tree.Elements("Data").Elements("Streams")
+
+p = streams().Elements("S1").Elements("Input").Elements("PRES").Elements("MIXED")
+p.Value = 10                                      # az S1 áram nyomásának írása
+\end{lstlisting}
+Tipikus RadFrac-csomópontok az \texttt{Input\textbackslash NSTAGE} (tányérszám), az
+\texttt{Input\textbackslash FEED\_STAGE\textbackslash<áram>} (betáplálási tányér), az
+\texttt{Output\textbackslash REB\_DUTY} és az \texttt{Output\textbackslash COND\_DUTY}
+(hőteljesítmények), valamint az \texttt{Output\textbackslash MOLE\_RR} (refluxarány). A csomópontnevek
+verziónként eltérhetnek; mindig ellenőrizzük őket a Variable Explorerben. Soha ne kérjünk le nem létező
+csomópontot: a verziótól függően az Aspen összeomolhat. \Azr{fig:aspen-tree}.~ábra a fa egy oszlophoz
+használt részét mutatja.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\scriptsize\ttfamily,anchor=west,inner sep=1.5pt}]
+  \node (n0) at (0.0,-0.0) {Root};
+  \node (n1) at (0.5,-0.42) {Data};
+  \draw[gray] ($(n0.south west)+(0.15,0)$) |- (n1.west);
+  \node (n2) at (1.0,-0.84) {Streams};
+  \draw[gray] ($(n1.south west)+(0.15,0)$) |- (n2.west);
+  \node (n3) at (1.5,-1.26) {FEED};
+  \draw[gray] ($(n2.south west)+(0.15,0)$) |- (n3.west);
+  \node (n4) at (2.0,-1.68) {Input};
+  \draw[gray] ($(n3.south west)+(0.15,0)$) |- (n4.west);
+  \node (n5) at (2.5,-2.1) {TEMP, PRES, FLOW};
+  \draw[gray] ($(n4.south west)+(0.15,0)$) |- (n5.west);
+  \node (n6) at (1.0,-2.52) {Blocks};
+  \draw[gray] ($(n1.south west)+(0.15,0)$) |- (n6.west);
+  \node (n7) at (1.5,-2.94) {B1 (RadFrac)};
+  \draw[gray] ($(n6.south west)+(0.15,0)$) |- (n7.west);
+  \node (n8) at (2.0,-3.36) {Input};
+  \draw[gray] ($(n7.south west)+(0.15,0)$) |- (n8.west);
+  \node (n9) at (2.5,-3.78) {NSTAGE};
+  \draw[gray] ($(n8.south west)+(0.15,0)$) |- (n9.west);
+  \node (n10) at (2.5,-4.2) {FEED\_STAGE\textbackslash FEED};
+  \draw[gray] ($(n8.south west)+(0.15,0)$) |- (n10.west);
+  \node (n11) at (2.0,-4.62) {Output};
+  \draw[gray] ($(n7.south west)+(0.15,0)$) |- (n11.west);
+  \node (n12) at (2.5,-5.04) {REB\_DUTY, COND\_DUTY};
+  \draw[gray] ($(n11.south west)+(0.15,0)$) |- (n12.west);
+  \node (n13) at (2.5,-5.46) {MOLE\_RR};
+  \draw[gray] ($(n11.south west)+(0.15,0)$) |- (n13.west);
+\end{tikzpicture}
+\caption{Egy RadFrac-oszlop változófájának részlete. A
+\texttt{\textbackslash Data\textbackslash Blocks\textbackslash B1\textbackslash Input\textbackslash NSTAGE}
+útvonalat a \texttt{Tree.FindNode} kapja meg.}
+\label{fig:aspen-tree}
+\end{figure}
+
+\section{Szimulációk futtatása és az eredmények kiolvasása}\label{sec:aspen-run}
+
+Az \texttt{Engine.Run2()} indítja a számítást. A szkriptnek meg kell várnia, amíg a motor befejezi a
+futtatást, mielőtt eredményeket olvas, különben elavult értékeket olvas, vagy összeomlik:
+\begin{lstlisting}
+import time
+aspen.Engine.Run2(True)                          # aszinkron futtatás
+while aspen.Engine.IsRunning:
+    time.sleep(0.5)
+duty = aspen.Tree.FindNode(r"\Data\Blocks\B1\Output\REB_DUTY").Value
+\end{lstlisting}
+Minden futtatás után ellenőrizzük, hogy a szimuláció konvergált-e, például a futtatási állapot vagy a blokk
+hibáinak kiolvasásával, és a sikertelen futtatást kezeljük nem megengedett tervként. Optimalizálásban ez
+\azr{ch:global}.~fejezet extrém barrierje: adjunk vissza $+\infty$-t (vagy nagy büntetést), és hagyjuk,
+hogy az optimalizáló továbblépjen. Az eredmények az \texttt{aspen.Save()} hívással menthetők, így a fájl
+újbóli megnyitásakor konvergált állapot áll rendelkezésre.
+
+\section{Blokkok és áramok hozzáadása és eltávolítása}\label{sec:aspen-blocks}
+
+A strukturális változtatások, amelyekre egy szuperstruktúra szkriptből történő feltárásakor van szükség,
+az \texttt{Elements.Add} hívást használják \texttt{"név!TÍPUS"} szintaxissal:
+\begin{lstlisting}
+streams().Elements.Add("S2!MATERIAL")            # áramtípusok: MATERIAL, HEAT, WORK
+blocks().Elements.Add("B1!DSTWU")                # pl. RCSTR, RPlug, DSTWU, RadFrac,
+                                                 # Flash2, Mixer, Heater, Splitter, RYield
+ports = blocks().Elements("B1").Elements("Ports")
+ports.Elements("F(IN)").Elements.Add("S1")       # S1 bekötése B1 betáplálási portjára
+ports.Elements("F(IN)").Elements.Remove("S1")    # leválasztás
+streams().Elements.Remove("S2")                  # az első hívás leválaszt, a második töröl
+\end{lstlisting}
+A gyakorlatban általában robusztusabb a teljes szuperstruktúrát a GUI-ban felépíteni, és az alternatívákat
+be- és kikapcsolni, például a megosztási arányok nullára állításával vagy blokkok deaktiválásával, mint
+optimalizálás közben egységeket hozzáadni és eltávolítani.
+
+\section{Memóriakezelés és robusztusság}\label{sec:aspen-memory}
+
+A hosszú optimalizálási futtatások felszínre hozzák a COM-kapcsolat gyengeségeit:
+\begin{itemize}
+  \item Az Aspen Plus több ezer futtatás során memóriát halmozhat fel. Figyeljük a Feladatkezelőt. Néhány
+        száz kiértékelésenként zárjuk be és indítsuk újra a szimulátort, és minden eredményt tároljunk
+        lemezen, hogy az optimalizálás folytatható legyen:
+\begin{lstlisting}
+aspen.Close()
+aspen.Quit()
+del aspen
+\end{lstlisting}
+  \item Egy nem konvergáló futtatás rossz állapotban hagyhatja a modellt, így a következő futtatás is
+        sikertelen lesz, még egy jó tervvel is. Hiba után inicializáljunk újra (\texttt{aspen.Reinit()}),
+        vagy állítsunk vissza egy konvergált alapesetet.
+  \item A konvergencia a kiindulóponttól függ. A tányérszám nagy lépésű változtatása sikertelen lehet ott,
+        ahol kis lépések sorozata sikeres. A kiértékelések sorba rendezése vagy a legközelebbi konvergált
+        tervből való inicializálás simábbá teszi a célfüggvényt.
+  \item A szimulátor eredményei a konvergenciatoleranciák szintjén zajosak. A véges differenciás
+        gradiensek felerősítik ezt a zajt; ezért a derivált nélküli vagy helyettesítő modellen alapuló
+        módszerek (\ref{ch:global}. és \ref{ch:bo}.~fejezet) gyakran jobb választást jelentenek.
+  \item Tároljuk gyorsítótárban az eredményeket: egy optimalizáló kétszer is kérheti ugyanazt az egész
+        értékű tervet, és egy a tervvel kulcsolt szótár elkerüli a második szimulációt.
+\end{itemize}
+
+\section{Optimalizálás Optunával}\label{sec:aspen-optuna}
+
+Az Optuna (\texttt{pip install optuna}) kényelmes optimalizálási keretrendszer szimulátorokhoz. Kezeli az
+egész értékű, a folytonos és a kategorikus változókat, nyilvántartja az összes próbálkozást, és több
+mintavételezőt kínál, köztük a fastruktúrájú Parzen-becslőt (TPE), a CMA-ES-t és a többcélú feladatokhoz
+az NSGA-II-t. Egy célfüggvény egy \texttt{trial} objektumot kap, paraméterértékeket kér tőle, lefuttatja
+a szimulációt, és visszaadja a célfüggvény értékét:
+\begin{lstlisting}
+import optuna
+
+def objective(trial):
+    N = trial.suggest_int("N", 15, 80)
+    NF = trial.suggest_int("NF", 2, 70)
+    if NF >= N:
+        return float("inf")                       # nem megengedett kombináció
+    return column.evaluate(N, NF)["TAC"]          # egy Aspen-futtatás
+
+sampler = optuna.samplers.TPESampler(seed=0)      # vagy NSGAIISampler(population_size=20)
+study = optuna.create_study(direction="minimize", sampler=sampler)
+study.optimize(objective, n_trials=100, n_jobs=1) # egy Aspen-példány: n_jobs=1
+print(study.best_params, study.best_value)
+\end{lstlisting}
+Több célfüggvény esetén adjuk meg a \texttt{directions=["minimize", "minimize"]} paramétert, adjunk vissza
+egy rendezett n-est, és a Pareto-halmazt a \texttt{study.best\_trials} adja (\ref{ch:global}.~fejezet).
+MATLAB-ban ugyanezt a szerepet az OPTI toolbox NOMAD-megoldója tölti be.
+
+\section{Feladatok megoldással}\label{sec:aspen-exercises}
+
+Ezekhez a feladatokhoz Windows és Aspen Plus kell. A megoldások megadják a kódot és a várható
+viselkedést; \azr{ch:sim}.~fejezet Python-oszlopmodellje Aspen nélkül is ugyanilyen jellegű eredményeket
+ad, és a szkriptek előzetes tesztelésére használható.
+
+\begin{exercise}[A tányérszám pásztázása][exr:aspen-scan]
+Írjon szkriptet, amely megnyit egy RadFrac-szimulációt, a tányérszámot 20-tól 60-ig ötösével változtatja,
+és a visszaforraló hőteljesítményét és a refluxarányt egy pandas DataFrame-ben tárolja! Ábrázolja az
+eredményeket!
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} Egyszer nyissuk meg a fájlt, iteráljunk $N$-en, írjuk az \texttt{NSTAGE} értéket,
+mozgassuk vele a betáplálási tányért (tartsuk nagyjából középen, különben a visszaforraló alá kerülhet),
+futtassunk, várjunk, olvassunk, és futtatásonként tároljunk egy sort.
+\solstep{Számítás}
+\begin{lstlisting}
+rows = []
+for N in range(20, 61, 5):
+    node(r"\Data\Blocks\B1\Input\NSTAGE").Value = N
+    node(r"\Data\Blocks\B1\Input\FEED_STAGE\FEED").Value = N // 2
+    aspen.Engine.Run2(True)
+    while aspen.Engine.IsRunning:
+        time.sleep(0.2)
+    ok = converged()                     # pl. a blokk állapotának kiolvasása
+    rows.append({"N": N,
+                 "Q_reb": node(r"\Data\Blocks\B1\Output\REB_DUTY").Value if ok else np.nan,
+                 "R": node(r"\Data\Blocks\B1\Output\MOLE_RR").Value if ok else np.nan})
+df = pd.DataFrame(rows)
+df.plot(x="N", y=["Q_reb", "R"], subplots=True, marker="o")
+\end{lstlisting}
+\solstep{Eredmény} A desztillátum tisztaságára vonatkozó design specificationnel a refluxarány és a
+hőteljesítmény 20 és nagyjából 35 tányér között meredeken csökken, majd a minimális reflux felé ellaposodik,
+ahogy \azr{fig:sim-stages}.~ábrán; túl kevés tányérral a design specification nem teljesül, és a sor
+\texttt{NaN}.
+\solstep{Értelmezés} A sikertelen futtatást hiányzó értékként kell rögzíteni, nem az utolsó konvergált
+értékként: a hiba utáni kimenetolvasás elavult számokat ad vissza, és csendben elrontja a táblázatot. Ez a
+szimulátorszkriptek leggyakoribb hibája.
+\end{solution}
+
+\begin{exercise}[A betáplálási tányér felsorolása][exr:aspen-enum]
+Bővítse a szkriptet egy, a betáplálási tányéron végigmenő beágyazott ciklussal, és keresse meg felsorolással
+az optimális tervet! Rögzítse a szimulációnkénti futási időt!
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} Belső ciklus $N_F$-en nagyjából $0{,}3N$-től $0{,}7N$-ig; a TAC-ot a
+hőteljesítményekből a \texttt{designopt.column} költségfüggvényével számítjuk; minden futtatást
+\texttt{time.perf\_counter()}-rel mérünk.
+\solstep{Számítás}
+\begin{lstlisting}
+for N in range(20, 61, 5):
+    for NF in range(int(0.3 * N), int(0.7 * N) + 1, 2):
+        t0 = time.perf_counter()
+        r = col.evaluate(N, NF)          # AspenColumn: írás, futtatás, várakozás, olvasás
+        rows.append({"N": N, "NF": NF, "TAC": r["TAC"], "t": time.perf_counter() - t0})
+best = pd.DataFrame(rows).nsmallest(1, "TAC")
+\end{lstlisting}
+\solstep{Eredmény} Nagyjából 100 futtatás. Egy BTX-oszlop RadFrac-futtatása jellemzően 0,5--3~s, így a
+felsorolás néhány percig tart; \azr{ch:sim}.~fejezet Python-modelljével az optimum $N=37$, $N_F = 21$
+(\ref{fig:sim-landscape}.~ábra).
+\solstep{Értelmezés} Két egész értékű változóra a felsorolás megfizethető, és a teljes tájképet megadja,
+ami segít megérteni a feladatot. A nagyon eltérő előző tervből induló futtatások tovább tartanak és
+gyakrabban hiúsulnak meg; ha a belső ciklus $N_F$-en megy végig, az egymást követő tervek hasonlóak
+maradnak.
+\end{solution}
+
+\begin{exercise}[Optuna a felsorolás helyett][exr:aspen-optuna]
+Cserélje le a felsorolást egy 50 próbálkozásos Optuna-vizsgálatra, és hasonlítsa össze a szükséges
+szimulációk számát!
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} \Azr{sec:aspen-optuna}.~szakasz célfüggvényét használjuk
+\texttt{AspenColumn.evaluate}-tel és TPE-mintavételezővel; megszámoljuk a szimulációkat, és a legjobb TAC-ot
+összevetjük a felsorolással.
+\solstep{Számítás} \texttt{study.optimize(objective, n\_trials=50)}; ezután a
+\texttt{study.trials\_dataframe()} minden próbálkozást kilistáz.
+\solstep{Eredmény} A Python-modellel a TPE nagyjából 70 szimulációval éri el a felsorolás optimumát, szemben
+a rács 178-ával (\ref{ch:sim}.~fejezet); 50 próbálkozással jellemzően az optimum 1\,\%-án belül végez.
+\solstep{Értelmezés} A megtakarítás a változók számával nő, mert a rács exponenciálisan nő, a
+mintavételező nem. A nem megengedett próbálkozások ($+\infty$ visszatérési értékkel) is egy szimulációba
+kerülnek; ha az $N_F < N$ feltételt büntetés helyett a keresési térben írjuk elő, elkerüljük a
+próbálkozások pazarlását.
+\end{solution}
+
+\begin{exercise}[Gyorsítótár és újraindítás][exr:aspen-cache]
+Egészítse ki a szkriptet gyorsítótárral és az Aspen 200 futtatásonkénti újraindításával!
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} Tartsunk egy a tervvel kulcsolt szótárat; számoljuk a valódi szimulációkat; minden
+200. után zárjuk be és nyissuk meg újra a munkamenetet; a gyorsítótárat írjuk lemezre, hogy egy összeomlott
+vizsgálat folytatható legyen.
+\solstep{Számítás}
+\begin{lstlisting}
+cache, n_runs = {}, 0
+def evaluate(N, NF):
+    global session, col, n_runs
+    if (N, NF) in cache:
+        return cache[(N, NF)]
+    if n_runs and n_runs % 200 == 0:
+        session.close()                               # az Aspen memóriájának felszabadítása
+        session = AspenSession("btx_direct.bkp", visible=False)
+        col = AspenColumn(session, block="B1", feed_stream="F", cost=column_cost)
+    r = col.evaluate(N, NF); n_runs += 1
+    cache[(N, NF)] = r
+    pd.DataFrame([{"N": k[0], "NF": k[1], **v} for k, v in cache.items()]).to_csv("cache.csv")
+    return r
+\end{lstlisting}
+\solstep{Eredmény} Az ismételt tervek nem kerülnek semmibe; a memóriahasználat korlátos marad; egy
+megszakított futtatás a \texttt{cache.csv} fájlból indul újra.
+\solstep{Értelmezés} Az egész értékű optimalizálók gyakran visszatérnek korábbi tervekhez (az Optuna TPE-je
+az optimum közelében ismételten ugyanazt az egész számpárt javasolja), így egy gyorsítótár a szimulációk
+20--40\,\%-át megtakaríthatja. Az újraindítási intervallum kompromisszum a memória növekedése és az Aspen
+több másodperces indulási ideje között.
+\end{solution}
+
+\section*{Ajánlott irodalom}
+\addcontentsline{toc}{section}{Ajánlott irodalom}
+Az Aspen Plus automatizálási interfészről szóló dokumentációja teljes egészében leírja az objektummodellt.
+\citet{audet2017} a szimulátorokkal használt módszerek mögötti feketedoboz-optimalizálás elméletét
+tárgyalja.

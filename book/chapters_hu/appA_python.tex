@@ -1,0 +1,227 @@
+\chapter{Python folyamatmérnököknek}\label{app:python}
+
+\begin{objectives}
+A függelék feldolgozása után képes lesz
+\begin{itemize}
+  \item Python-környezetet beállítani a kísérő notebookokhoz;
+  \item NumPy-tömböket és pandas-táblázatokat használni mérnöki számításokhoz;
+  \item eredményeket ábrázolni a Matplotlibbel;
+  \item algebrai egyenleteket, közönséges differenciálegyenleteket és optimalizálási feladatokat megoldani
+        a SciPyvel;
+  \item kiválasztani a könyv optimalizálási feladataihoz megfelelő könyvtárat.
+\end{itemize}
+\end{objectives}
+
+\begin{notebook}{notebooks/appA\_python.ipynb}
+Gőznyomások, forrpontok és flash-számítás benzol--toluol elegyre, szakaszos reaktor
+\texttt{solve\_ivp}-vel, és a szakaszidő optimalizálása.
+\end{notebook}
+
+Ez a függelék tömör referencia azoknak az olvasóknak, akik tudnak programozni, például MATLAB-ban, de még
+nem ismerik a tudományos Python-eszközkészletet. Nem Python-tanfolyam; jó oktatóanyagokat a végén
+sorolunk fel.
+
+\section{A környezet beállítása}\label{sec:py-setup}
+
+A notebookokhoz Python 3.10 vagy újabb verzió és a kísérő tárhely \texttt{requirements.txt} fájljában
+felsorolt csomagok kellenek. Egy virtuális környezet elválasztja ezeket más projektektől:
+\begin{lstlisting}[language=bash]
+git clone https://github.com/DataCentricSE/Design_book.git
+cd Design_book
+python -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+jupyter lab
+\end{lstlisting}
+Az Anaconda-disztribúció vagy a Jupyter-bővítménnyel ellátott VS Code ugyanígy megfelel. Minden notebook
+ugyanazzal a beállító cellával kezdődik: importálja a NumPyt, a pandast és a Matplotlibet, a
+\texttt{src} mappát hozzáadja a keresési úthoz, hogy a \texttt{designopt} közös modelljei importálhatók
+legyenek, és megadja az ábrák mentési mappáját. A notebookok ezektől a modellektől eltekintve önállóak, és
+a \texttt{src} feltöltése után Google Colabban is megnyithatók.
+
+\section{A NumPy és a SciPy alapjai}\label{sec:py-numpy}
+
+A NumPy-tömbök a MATLAB-mátrixok megfelelői, három különbséggel, amelyek a kezdők hibáinak többségét
+okozzák: az indexelés 0-tól indul, a szeletek nem tartalmazzák a végpontot (\texttt{x[0:3]} három elemű),
+és a \texttt{*} elemenkénti művelet; a mátrixszorzás jele \texttt{@}. A teljes tömbökön végzett
+műveletek helyettesítik a ciklusokat:
+\begin{lstlisting}
+antoine = {"benzene": (6.90565, 1211.033, 220.790),
+           "toluene": (6.95464, 1344.800, 219.482)}
+psat = lambda c, T: 10 ** (antoine[c][0] - antoine[c][1] / (antoine[c][2] + T))
+T = np.linspace(80, 111, 7)        # hét hőmérséklet egyszerre
+p_B = psat("benzene", T)           # hét gőznyomás, ciklus nélkül
+\end{lstlisting}
+A pandas címkézett táblázatokkal (\texttt{DataFrame}) egészíti ki ezt, amelyek kísérleti tervekhez,
+paraméterpásztázások eredményeihez és Excel- vagy CSV-fájlok beolvasásához (\texttt{pd.read\_excel},
+\texttt{pd.read\_csv}) kényelmesek. A SciPy a numerikus algoritmusokat adja: \texttt{scipy.optimize}
+(gyökkeresés, minimalizálás, lineáris és vegyes egészértékű programozás, legkisebb négyzetek),
+\texttt{scipy.integrate} (differenciálegyenletek, numerikus integrálás), \texttt{scipy.linalg},
+\texttt{scipy.stats} és \texttt{scipy.interpolate}.
+
+\section{Ábrázolás a Matplotlibbel}\label{sec:py-plot}
+
+Az objektumorientált interfész teljes kontrollt ad, és a könyv végig ezt használja:
+\begin{lstlisting}
+fig, ax = plt.subplots(figsize=(5, 3.5))
+ax.plot(x, T_bubble, label="forrpont")
+ax.plot(y, T_bubble, label="harmatpont")
+ax.set_xlabel("benzol móltörtje"); ax.set_ylabel("T [C]")
+ax.legend(); fig.tight_layout()
+fig.savefig("txy.pdf")             # vektorgrafika LaTeX-hez
+\end{lstlisting}
+A dokumentumokba szánt ábrákat PDF-ként mentsük, amely bármilyen méretben éles marad.
+\Azr{fig:py-txy}.~ábrát a notebook így állította elő.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.8\textwidth]{appA/txy.pdf}
+  \caption{A benzol--toluol elegy $T$--$x$--$y$ és $x$--$y$ diagramja \SI{760}{mmHg} nyomáson (ideális
+  elegy, Antoine-féle gőznyomások).}
+  \label{fig:py-txy}
+\end{figure}
+
+\section{Differenciálegyenletek és algebrai egyenletek megoldása}\label{sec:py-solve}
+
+\paragraph{Egyetlen egyenlet.} A \texttt{brentq(f, a, b)} egy közrefogó intervallumban keres gyököt, és
+soha nem hibázik, ha $f(a)$ és $f(b)$ ellentétes előjelű. Egy ekvimoláris benzol--toluol elegy
+forrpontja, $\sum_i x_ip_i^\circ(T) = P$, \SI{92.1}{\celsius}.
+
+\paragraph{Egyenletrendszerek.} Az \texttt{fsolve(F, x0)} egy kezdőértékből oldja meg az
+$\vect F(\vect x) = \vect 0$ egyenletrendszert (a MATLAB \texttt{fsolve} megfelelője); a
+\texttt{scipy.optimize.root} több módszert kínál. Egy \SI{95}{\celsius}-os izoterm flash
+Rachford--Rice-egyenlete az ekvimoláris elegyre 0,431 gőzhányadot ad.
+
+\paragraph{Közönséges differenciálegyenletek.} A \texttt{solve\_ivp(rhs, (t0, tf), y0)} a
+$\dot{\vect y} = \vect f(t, \vect y)$ egyenletet integrálja; a jobb oldal szignatúrája
+\texttt{rhs(t, y)}, az idő az első, mint a MATLAB \texttt{ode45} függvényében. Merev rendszerekhez
+használjunk \texttt{method="LSODA"} vagy \texttt{"BDF"} beállítást, szigorú toleranciát
+(\texttt{rtol=1e-8}), ha a megoldást deriváljuk vagy optimalizálón belül használjuk, és
+\texttt{dense\_output=True} beállítást, ha a megoldást tetszőleges időpontban ki akarjuk értékelni. Az
+A $\to$ B $\to$ C reakciókra $k_1 = 0{,}5$ és $k_2 = \SI{0.2}{h^{-1}}$ mellett B koncentrációja
+\SI{3.05}{h} után maximális, összhangban a $\ln(k_1/k_2)/(k_1-k_2)$ analitikus értékkel.
+
+\section{A könyvben használt optimalizálási könyvtárak}\label{sec:py-opt}
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{lXl}
+\toprule
+Feladat & Függvény vagy csomag & Fejezet \\
+\midrule
+LP & \texttt{scipy.optimize.linprog} (HiGHS) & \xnum{ch:lp}, \xnum{ch:duality} \\
+MILP & \texttt{scipy.optimize.milp} (HiGHS); nagyobb modellekhez Pyomo vagy PuLP & \xnum{ch:milp} \\
+NLP, lokális & \texttt{minimize} (\texttt{SLSQP}, \texttt{trust-constr}, \texttt{BFGS},
+             \texttt{Nelder-Mead}), \texttt{minimize\_scalar} & \xnum{ch:nlp} \\
+Legkisebb négyzetek & \texttt{least\_squares}, \texttt{curve\_fit} & \xnum{ch:nlp}, \xnum{ch:reactor} \\
+Globális, derivált nélküli & \texttt{differential\_evolution}, \texttt{designopt.metaheuristics},
+             Optuna, NOMAD (\texttt{PyNomadBBO}) & \xnum{ch:global}, \xnum{ch:sim} \\
+Kísérlettervezés & \texttt{pyDOE3}, \texttt{scipy.stats.qmc}, \texttt{statsmodels} &
+             \xnum{ch:doe}, \xnum{ch:mbdoe} \\
+Helyettesítő modellek, BO & \texttt{scikit-learn} Gauss-folyamatok, \texttt{designopt.bayesopt} &
+             \xnum{ch:bo} \\
+Gráfok & \texttt{networkx} & \xnum{ch:repr} \\
+\bottomrule
+\end{tabularx}
+\end{center}
+A SciPy két konvenciója különös figyelmet érdemel. Minden megoldó minimalizál, így a maximalizálást a
+célfüggvény ellentettjének minimalizálásaként írjuk fel. A \texttt{minimize} egyenlőtlenségi korlátozásai
+$c(\vect x)\ge0$ alakúak, ellentétes előjellel, mint a szövegben használt $g(\vect x)\le0$ konvenció.
+
+\section{Feladatok megoldással}\label{sec:py-exercises}
+
+A megoldások a kísérő notebook utolsó részében vannak.
+
+\begin{exercise}[Harmatpont][exr:py-dew]
+Számítsa ki a benzol--toluol elegy harmatponti hőmérsékletét \SI{760}{mmHg} nyomáson a gőzösszetétel
+függvényében \texttt{brentq}-val!
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} A harmatpontban a gőz telített, és kialakul az első folyadékcsepp:
+$\sum_i y_iP/p_i^\circ(T) = 1$, azaz az $x_i = y_iP/p_i^\circ$ folyadékmóltörtek összege egy. Ez egyetlen
+egyenlet $T$-re, amelyet a tiszta komponensek forráspontjai fognak közre.
+\solstep{Számítás}
+\begin{lstlisting}
+def T_dew(yB):
+    f = lambda T: yB*P/psat("benzene", T) + (1-yB)*P/psat("toluene", T) - 1
+    return brentq(f, 60, 130)
+\end{lstlisting}
+\solstep{Eredmény} $y_B = 0$; 0,25; 0,5; 0,75; 1 esetén a harmatpontok 110,6, 105,2, 98,8, 90,8 és
+\SI{80.1}{\celsius}; az azonos összetételű folyadékok forrpontjai 110,6, 100,2, 92,1, 85,6 és
+\SI{80.1}{\celsius}.
+\solstep{Értelmezés} A harmatgörbe a tiszta komponensek kivételével a forrgörbe felett van; a köztük lévő
+rés \azr{fig:py-txy}.~ábra kétfázisú tartománya. A \texttt{brentq} itt nem hibázhat, mert a függvény a két
+forráspont között előjelet vált: a közrefogás a robusztus választás minden olyan egyetlen egyenletre,
+amelynek intervalluma ismert.
+\end{solution}
+
+\begin{exercise}[A differenciálegyenlet-megoldó megválasztása][exr:py-lsoda]
+Integrálja az A $\to$ B $\to$ C szakaszos reaktort \texttt{method="LSODA"} beállítással, és hasonlítsa
+össze a jobboldal-kiértékelések számát (\texttt{sol.nfev}) az alapértelmezett módszerével! Ismételje meg
+$k_2 = \SI{1000}{h^{-1}}$ értékkel!
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} A \texttt{solve\_ivp}-t azonos toleranciákkal (\texttt{rtol=1e-8},
+\texttt{atol=1e-10}) és különböző módszerekkel futtatjuk, és összehasonlítjuk az \texttt{nfev} értékét.
+\solstep{Számítás} Az RK45-nek 506, az LSODA-nak 189, a BDF-nek 380, a Radau-nak 1744 kiértékelés kell;
+mind hat számjegyre ugyanazokat a végső koncentrációkat adja. $k_2 = \SI{1000}{h^{-1}}$ esetén az
+RK45-nek 42\,434, az LSODA-nak 519 kiértékelés kell.
+\solstep{Eredmény} Az LSODA az eredeti feladaton 2,7-szer, a merev feladaton 80-szor olcsóbb.
+\solstep{Értelmezés} $k_2 = 1000$ esetén a rendszer időállandói \SI{2}{h} és \SI{3.6}{s}: a rendszer
+merev. Egy explicit módszernek, például az RK45-nek a stabilitás miatt a gyors időállandó alatt kell
+tartania a lépésközt, még jóval azután is, hogy a gyors tranziens lecsengett. Az LSODA felismeri a
+merevséget, és implicit módszerre vált. Optimalizálón vagy becslőn belül, ahol a modellt több ezerszer
+oldjuk meg, a megfelelő megoldó több időt takaríthat meg, mint bármely más intézkedés.
+\end{solution}
+
+\begin{exercise}[Optimális CSTR-tartózkodási idő][exr:py-cstr]
+Keresse meg azt a tartózkodási időt, amely maximalizálja B kilépő koncentrációját egy CSTR-ben az
+A $\to$ B $\to$ C reakciókra ($k_1 = 0{,}5$, $k_2 = \SI{0.2}{h^{-1}}$, $c_{A0} = \SI{1}{mol/L}$), és
+vesse össze a szakaszidővel!
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} A stacionárius mérlegekből $c_B = k_1\tau c_{A0}/[(1+k_1\tau)(1+k_2\tau)]$;
+maximalizáljuk úgy, hogy a \texttt{minimize}-t $-c_B$-re alkalmazzuk, és ellenőrizzük a
+$\tau^* = 1/\sqrt{k_1k_2}$ értékkel.
+\solstep{Számítás} A \texttt{minimize} $\tau^* = \SI{3.162}{h}$-t (analitikusan 3,162) és
+$c_{B,\max} = \SI{0.375}{mol/L}$-t ad. A szakaszos reaktor $t^* = \SI{3.054}{h}$-nál
+$c_{B,\max} = \SI{0.543}{mol/L}$-t ér el.
+\solstep{Eredmény} Hasonló idők, de a CSTR 31\,\%-kal kevesebb B-t ad.
+\solstep{Értelmezés} Ez \azr{ch:reactor}.~fejezetben tárgyalt mechanizmus: a szakaszos reaktor (és a PFR)
+időben elválasztja A-t és B-t, a CSTR összekeveri őket. A feladat azt a konvenciót is mutatja, hogy a
+SciPy csak minimalizál, így a maximumot az ellentett minimumaként találjuk meg.
+\end{solution}
+
+\begin{exercise}[MATLAB-ról Pythonra][exr:py-matlab]
+Fordítsa le Pythonra a következő MATLAB flash-számítást:
+\begin{lstlisting}[language=Matlab]
+z = [0.5 0.5]; T = 95; P = 760;
+K = psat(T) / P;
+rr = @(v) sum(z .* (K - 1) ./ (1 + v * (K - 1)));
+v = fzero(rr, [0 1]);
+x = z ./ (1 + v * (K - 1));  y = K .* x;
+\end{lstlisting}
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} A \texttt{.*} és \texttt{./} elemenkénti operátorokból NumPy-tömbökön
+\texttt{*} és \texttt{/} lesz; a névtelen függvényekből \texttt{lambda}; a közrefogó intervallummal
+hívott \texttt{fzero}-ból \texttt{brentq}.
+\solstep{Számítás}
+\begin{lstlisting}
+z = np.array([0.5, 0.5]); T = 95.0; P = 760.0
+K = np.array([psat("benzene", T), psat("toluene", T)]) / P
+rr = lambda v: np.sum(z * (K - 1) / (1 + v * (K - 1)))
+v = brentq(rr, 0, 1)
+x = z / (1 + v * (K - 1)); y = K * x
+\end{lstlisting}
+\solstep{Eredmény} $V/F = 0{,}431$, $\vect x = (0{,}405; 0{,}596)$, $\vect y = (0{,}626; 0{,}374)$, ahogy
+\azr{sec:py-solve}.~szakaszban.
+\solstep{Értelmezés} A fordítás szinte soronként történik. A buktatók máshol vannak: az indexelés 0-tól
+indul, a \texttt{*} NumPy-tömbökön elemenkénti (a mátrixszorzat \texttt{@}), és egy szelet, például
+\texttt{x[0:2]}, nem tartalmazza a végpontját.
+\end{solution}
+
+\section*{Ajánlott irodalom}
+\addcontentsline{toc}{section}{Ajánlott irodalom}
+A NumPy, a SciPy, a pandas és a Matplotlib hivatalos oktatóanyagai kiváló kiindulópontok. A SciPy
+dokumentációja a könyvben használt minden megoldót leír a beállításaival és hivatkozásaival együtt.
