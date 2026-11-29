@@ -332,11 +332,24 @@ tartományon, kiegészítve azonos keretű többindításos BFGS-sel és Nelder-
 módszer nyer most, és miért?
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} Minden módszer 1000 kiértékelést kap, módszerenként 20 futással. A lokális
-módszereket a keret elfogyásáig véletlen pontokból indítjuk újra, és a BFGS véges differenciás
-gradiens-kiértékelései is a keretből fogynak. Feljegyezzük a végső érték mediánját és az $f<10^{-4}$
-eléréséhez szükséges kiértékeléseket.
+\solstep{Modell} Tesztfeladat: a Rosenbrock-függvény egy téglán,
+\begin{equation*}
+  \min\; f(x_1, x_2) = 100\,(x_2 - x_1^2)^2 + (1 - x_1)^2 \quad\text{f.h.}\quad
+  -2\le x_1, x_2\le2,
+\end{equation*}
+egyetlen $f = 0$ minimummal az $(1;\ 1)$ pontban, egy keskeny, görbült völgy végén. Minden módszer
+1000 függvénykiértékelésnyi keretet és 20 független futást kap. A GA és a PSO 20 egyeddel 50
+generáción át fut, a DE dimenziónként 10-es populációval. A lokális módszereket (a véges differenciás
+gradiensű BFGS-t, amelynek gradiens-kiértékelései is a keretből fogynak, és a Nelder--Mead-módszert)
+a keret elfogyásáig véletlen pontokból indítjuk újra. Feljegyezzük a végső érték mediánját és az
+$f<10^{-4}$ eléréséhez szükséges kiértékeléseket.
 \solstep{Számítás}
+\begin{lstlisting}
+rb = lambda x: 100 * (x[1] - x[0]**2)**2 + (1 - x[0])**2
+runs = {"PSO": [pso(rb, [(-2, 2)] * 2, n_particles=20, n_iter=50,
+                     seed=s)["hist"] for s in range(20)],
+        "BFGS": [run_local(rb, s, "BFGS", budget=1000) for s in range(20)], ...}
+\end{lstlisting}
 \begin{center}
 \begin{tabular}{lccc}
 \toprule
@@ -378,12 +391,30 @@ Vizsgálja meg a $w$, $c_1$ és $c_2$ PSO-paraméterek hatását a sikerarányra
 részecskével és 1000 kiértékeléssel!
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} Futtassuk a PSO-t 50-szer $w\in\{0{,}4; 0{,}7; 0{,}9\}$ és
-$(c_1, c_2)\in\{(1{,}5;1{,}5), (2{,}5;0{,}5), (0{,}5;2{,}5)\}$ minden kombinációjára, és számoljuk meg
-az $f<0{,}01$-et elérő futásokat.
-\solstep{Számítás} A sikerarányokat \azr{fig:glob-psoparam}.~ábra mutatja. $w = 0{,}4$ és $0{,}7$
-esetén a kiegyensúlyozott beállítás 74--76\,\%-ot, a kognitív hangsúlyú 60--66\,\%-ot, a szociális
-hangsúlyú 46--52\,\%-ot ad. $w = 0{,}9$ esetén szinte egyetlen futás sem sikeres.
+\solstep{Modell} Tesztfeladat: a Rastrigin-függvény,
+\begin{equation*}
+  \min\; f(\vect x) = 20 + \sum_{i=1}^2\bigl[x_i^2 - 10\cos(2\pi x_i)\bigr], \qquad
+  -5{,}12\le x_i\le5{,}12,
+\end{equation*}
+a globális $f = 0$ minimummal az origóban és körülötte lokális minimumok szabályos rácsával. A PSO
+minden részecskét a $\vect v_i\leftarrow w\vect v_i + c_1\vect r_1\odot(\vect p_i - \vect x_i) +
+c_2\vect r_2\odot(\vect g - \vect x_i)$, $\vect x_i\leftarrow\vect x_i + \vect v_i$ szabállyal mozgat
+(\ref{sec:glob-pso}.~szakasz); a vizsgált paraméterek a $w$ tehetetlenség és a $c_1$ kognitív és
+$c_2$ szociális együttható. A kísérlet: 20 részecske, 50 iteráció (1000 kiértékelés), 50 futás a
+$w\in\{0{,}4;\ 0{,}7;\ 0{,}9\}$ és $(c_1, c_2)\in\{(1{,}5;\ 1{,}5), (2{,}5;\ 0{,}5),
+(0{,}5;\ 2{,}5)\}$ értékek mind a kilenc kombinációjára. Egy futás sikeres, ha eléri az $f<0{,}01$
+értéket.
+\solstep{Számítás}
+\begin{lstlisting}
+for w in (0.4, 0.7, 0.9):
+    for c1, c2 in ((1.5, 1.5), (2.5, 0.5), (0.5, 2.5)):
+        ok = [pso(rastrigin, bounds, n_particles=20, n_iter=50, w=w, c1=c1, c2=c2,
+                  seed=s)["f"] < 0.01 for s in range(50)]
+        print(w, c1, c2, np.mean(ok))
+\end{lstlisting}
+A sikerarányokat \azr{fig:glob-psoparam}.~ábra mutatja. $w = 0{,}4$ és $0{,}7$ esetén a
+kiegyensúlyozott beállítás 74--76\,\%-ot, a kognitív hangsúlyú 60--66\,\%-ot, a szociális hangsúlyú
+46--52\,\%-ot ad. $w = 0{,}9$ esetén szinte egyetlen futás sem sikeres.
 \solstep{Eredmény} A kiegyensúlyozott, $c_1 = c_2 = 1{,}5$ együtthatók 0,4 és 0,7 közötti $w$-vel
 működnek a legjobban. A nagy tehetetlenség kudarcot vall, a domináns szociális tag rosszabb a
 domináns kognitív tagnál.
@@ -408,15 +439,30 @@ Indítsa \azr{ex:glob-ps}.~példa mintakeresését a nem megengedett $\tau = \SI
 $T = \SI{360}{K}$, $r = 1{,}2$ pontból! Mi történik, és hogyan módosítható a módszer?
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} Először az extrém barrieres változatot futtatjuk. Ezután kétfázisú módszert
-próbálunk: az 1. fázis a $\max(0; 0{,}95 - S_C)$ feltételsértést minimalizálja, amíg megengedett pontot
-nem talál, a 2. fázis innen futtatja az extrém barrieres keresést.
-\solstep{Számítás} A kezdőpontban $S_C = 0{,}22$. Extrém barrierrel minden lekérdezési pont $+\infty$
-értéket kap, egyetlen lépést sem fogadunk el, és a háló 85 kiértékelés után minimumára zsugorodik,
-egyetlen megengedett pont nélkül. Az 1. fázis 117 kiértékelés után eléri a megengedett
-$(\SI{1}{min}; \SI{335}{K}; 2{,}2)$ pontot $S_C = 0{,}988$ értékkel. A 2. fázis véletlen lekérdezési
-irányokkal 229 kiértékelés után a $(\SI{11.4}{min}; \SI{325.0}{K}; 1{,}01)$ pontban ér véget 0,199
-fedezettel.
+\solstep{Modell} \Azr{ex:glob-ps}.~példa feltételes CSTR-feladata, fekete dobozként kezelve:
+\begin{gather*}
+  \max\;\Phi(\tau, T, r)\quad\text{f.h.}\quad S_C(\tau, T, r) = \frac{c_C}{c_C + c_D}\ge0{,}95,\\
+  1\le\tau\le60,\quad 320\le T\le370,\quad 1\le r\le3,
+\end{gather*}
+a $\Phi = c_C/c_{A0} - 0{,}2(r - 1) - 0{,}005\tau$ fedezettel és \azr{sec:doe-case}.~szakasz
+stacionárius koncentrációival ($c_D = \tau k_2c_C$). Az extrém barrier minden nem megengedett pontban
+$+\infty$-re cseréli a célfüggvényt: $f_\Omega(\vect x) = -\Phi(\vect x)$, ha $S_C\ge0{,}95$,
+egyébként $+\infty$. A kétfázisú változat először a $v(\vect x) = \max(0;\ 0{,}95 - S_C)$
+feltételsértést minimalizálja, és az első megengedett pontban megáll (1. fázis), majd innen
+$f_\Omega$-t minimalizálja (2. fázis).
+\solstep{Számítás}
+\begin{lstlisting}
+blackbox = lambda x: np.inf if m.selectivity_C(*x) < 0.95 else -m.margin(*x)
+viol = lambda x: max(0.0, 0.95 - m.selectivity_C(*x))
+p1 = pattern_search(lambda x: viol(x) if viol(x) > 0 else -1.0, x0, bounds)
+p2 = pattern_search(blackbox, p1["x"], bounds, directions="random")
+\end{lstlisting}
+A $(\SI{30}{min};\ \SI{360}{K};\ 1{,}2)$ kezdőpontban $S_C = 0{,}22$. Extrém barrierrel minden
+lekérdezési pont $+\infty$ értéket kap, egyetlen lépést sem fogadunk el, és a háló 85 kiértékelés után
+minimumára zsugorodik, egyetlen megengedett pont nélkül. Az 1. fázis 117 kiértékelés után eléri a
+megengedett $(\SI{1}{min};\ \SI{335}{K};\ 2{,}2)$ pontot $S_C = 0{,}988$ értékkel. A 2. fázis véletlen
+lekérdezési irányokkal 229 kiértékelés után a $(\SI{11.4}{min};\ \SI{325.0}{K};\ 1{,}01)$ pontban ér
+véget 0,199 fedezettel.
 \solstep{Eredmény} Az extrém barrierhez megengedett kezdőpont kell, mert nem tud különbséget tenni
 egy majdnem megengedett és egy reménytelen pont között. A kétfázisú módszer összesen 346
 kiértékeléssel eléri a 0,199-et, a 0,2001-es referenciaértéktől 0,5\,\%-on belül.
@@ -431,9 +477,23 @@ lépésről lépésre szigorítja a küszöböt. Ugyanez a megközelítés műk�
 Számítsa ki a CSTR fedezetének és szelektivitásának Pareto-frontját $\varepsilon$-korlát módszerrel!
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} Maximalizáljuk a fedezetet a skálázott változók szerint $S_C\ge\varepsilon$
-mellett, $\varepsilon$ 0,70 és 0,98 közötti értékeire, minden futást az előző megoldásból indítva.
-\solstep{Számítás}
+\solstep{Modell} \Azr{sec:doe-case}.~szakasz CSTR-jének két célja, a $\Phi(\tau, T, r)$ fedezet és
+az $S_C = c_C/(c_C + c_D)$ szelektivitás, mindkettő maximalizálandó az $1\le\tau\le60$~min,
+$320\le T\le370$~K, $1\le r\le3$ tartományon. Az $\varepsilon$-korlát módszer a második célt
+feltétellé alakítja, és minden $\varepsilon$ szintre egycélú NLP-t old meg:
+\begin{equation*}
+  \max_{\tau, T, r}\;\Phi(\tau, T, r)\quad\text{f.h.}\quad S_C(\tau, T, r)\ge\varepsilon,\quad
+  \text{korlátok},\qquad \varepsilon = 0{,}70;\ 0{,}75;\ \dots;\ 0{,}98 .
+\end{equation*}
+\solstep{Számítás} SLSQP a $[0;\ 1]$-re skálázott változókon, minden futást az előző megoldásból
+indítva:
+\begin{lstlisting}
+to_x = lambda u: lo + u * (hi - lo)
+for e in eps:
+    r = minimize(lambda u: -m.margin(*to_x(u)), u, method="SLSQP", bounds=[(0, 1)] * 3,
+                 constraints=[{"type": "ineq", "fun": lambda u: m.selectivity_C(*to_x(u)) - e}])
+    u = r.x
+\end{lstlisting}
 \begin{center}
 \begin{tabular}{cccccc}
 \toprule
@@ -470,12 +530,29 @@ Használjon \azr{ex:glob-fedbatch}.~példában tíz (és húsz) betáplálási i
 az optimális stratégia alakja?
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} Ismételjük meg az SLSQP-optimalizálást $N = 10$ és $N = 20$ szakaszonként
-állandó intervallummal, egyenletes betáplálásból indulva.
-\solstep{Számítás} Mindhárom paraméterezés $n_C = \SI{0.9295}{kmol}$-t ér el, szemben az egyenletes
-betáplálás \SI{0.80}{kmol}-jával. 30, 55, illetve 106 szimuláció kell hozzájuk. Tíz intervallummal a
-hányadok egyenletesen nőnek 1\,\%-ról 34\,\%-ra; húsznál az első tizenöt intervallum egyenként kb.\
-2\,\%-ot, az utolsó öt 4--23\,\%-ot kap (\ref{fig:glob-fedN}.~ábra).
+\solstep{Modell} \Azr{ex:glob-fedbatch}.~példa rátáplálásos reaktora. Állapot: a $V$ térfogat
+[m$^3$] és a $c_A, c_B, c_C, c_D$ koncentrációk [mol/L]; $r_1 = k_1c_Ac_B$, $r_2 = k_2c_Cc_B$,
+$k_1 = 0{,}5$ és $k_2 = 0{,}3$~L/(mol\,h); B betáplálása $c_{B,f} = 4$~mol/L koncentrációval,
+$F(t)$ sebességgel, $D = F/V$ hígítással:
+\begin{gather*}
+  \dot V = F,\quad \dot c_A = -r_1 - Dc_A,\quad \dot c_B = -r_1 - r_2 + D(c_{B,f} - c_B),\\
+  \dot c_C = r_1 - r_2 - Dc_C,\quad \dot c_D = r_2 - Dc_D,
+\end{gather*}
+$V = 1$~m$^3$, $c_A = 2$~mol/L kezdőállapotból, B, C és D nélkül. Döntési változók: az 1~m$^3$ B
+oldatnak a 10~órás sarzs $N$ egyenlő intervallumában betáplált $w_1,\dots,w_N\ge0$,
+$\sum_jw_j = 1$ hányadai, így a $j$-edik intervallumban $F = w_j\cdot1/(10/N)$~m$^3$/h. A cél C
+mennyisége a végén: $\max\,n_C = V(10)\,c_C(10)$ [kmol].
+\solstep{Számítás} A differenciálegyenleteket intervallumonként \texttt{solve\_ivp}-vel integráljuk,
+az SLSQP pedig az egyenletes betáplálásból indulva optimalizálja a hányadokat $N = 5$, 10 és 20
+mellett:
+\begin{lstlisting}
+nC = lambda w: (lambda y: y[0] * y[3])(simulate(w / w.sum()))
+r = minimize(lambda w: -nC(w), np.ones(N) / N, method="SLSQP", bounds=[(0.01, 1)] * N)
+\end{lstlisting}
+Mindhárom paraméterezés $n_C = \SI{0.9295}{kmol}$-t ér el, szemben az egyenletes betáplálás
+\SI{0.80}{kmol}-jával. 30, 55, illetve 106 szimuláció kell hozzájuk. Tíz intervallummal a hányadok
+egyenletesen nőnek 1\,\%-ról 34\,\%-ra; húsznál az első tizenöt intervallum egyenként kb.\ 2\,\%-ot,
+az utolsó öt 4--23\,\%-ot kap (\ref{fig:glob-fedN}.~ábra).
 \solstep{Eredmény} Az alak ugyanaz, kevés betáplálás kezdetben és rámpa az utolsó órákban, de a
 részletek eltérnek, és C mennyisége nem javul.
 \solstep{Értelmezés} A célfüggvény nagyon lapos a korai betáplálás eloszlására nézve: az számít, hogy

@@ -440,10 +440,10 @@ optimumot?
 \begin{solution}
 \solstep{Modell} Döntési változók: \azr{sec:doe-case}.~szakasz CSTR-jének $\tau$ tartózkodási ideje
 [min], $T$ hőmérséklete [K] és $r = c_{B0}/c_{A0}$ betáplálási aránya. A cél a fedezet:
-\begin{equation*}
-  \max\;\Phi(\tau, T, r) = \frac{c_C}{c_{A0}} - 0{,}2\,(r - 1) - 0{,}005\,\tau
-  \quad\text{f.h.}\quad 1\le\tau\le60,\quad 320\le T\le370,\quad 1\le r\le3,
-\end{equation*}
+\begin{gather*}
+  \max\;\Phi(\tau, T, r) = \frac{c_C}{c_{A0}} - 0{,}2\,(r - 1) - 0{,}005\,\tau\\
+  \text{f.h.}\quad 1\le\tau\le60,\quad 320\le T\le370,\quad 1\le r\le3,
+\end{gather*}
 ahol $c_C$ a stacionárius mérlegekből adódik, $c_{A0} = 1$~mol/L és $c_{B0} = rc_{A0}$ mellett:
 \begin{gather*}
   c_{A0} - c_A = \tau k_1c_Ac_B,\qquad c_B = c_{B0} - (c_{A0} - c_A),\qquad
