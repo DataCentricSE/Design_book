@@ -9,13 +9,14 @@
 \newcommand{\lblSolution}{Megoldás}
 \newcommand{\lblDraft}{Készültség}
 \newcommand{\lblSource}{Forrásanyag}
-\IfFileExists{magyar.ldf}{\usepackage[magyar]{babel}\def\huBabel{1}}{}
+% babel ini-alapú magyar nyelvi modul (elválasztás, feliratok, dátum). A régi magyar.ldf-et
+% szándékosan nem töltjük be: átírja a \newlabel-t, és Overleafen a hivatkozások ??-t adtak.
+\usepackage{babel}
+\babelprovide[import,main]{hungarian}
 \input{book/preamble}
 \usepackage{refcount}
 \usepackage{etoolbox}
-\ifdefined\huBabel
-  \usetikzlibrary{babel}
-\else
+\iftrue
   \renewcommand{\contentsname}{Tartalomjegyzék}
   \renewcommand{\figurename}{ábra}
   \renewcommand{\tablename}{táblázat}
