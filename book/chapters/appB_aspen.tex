@@ -227,10 +227,15 @@ steps of 5, and stores the reboiler duty and the reflux ratio in a pandas DataFr
 results.
 \end{exercise}
 \begin{solution}
-\solstep{Approach} Open the file once, loop over $N$, write \texttt{NSTAGE}, move the feed stage
-with it (keep it at about the middle, otherwise it may lie below the reboiler), run, wait, read,
-and store one row per run.
-\solstep{Calculation}
+\solstep{Model} A one-dimensional parameter scan, not an optimisation. Input: the number of stages
+$N\in\{20, 25, \dots, 60\}$ (9 runs) of RadFrac block B1, with the feed stage moved along,
+$N_F = \lfloor N/2\rfloor$, so that it never lies below the reboiler. The purity is held by a
+design specification, which makes the reflux ratio an output: $R(N)$ is the smallest reflux that meets
+the specification with $N$ stages. Outputs per run: reboiler duty $Q_{\mathrm{reb}}(N)$ and $R(N)$,
+or a missing value if the run does not converge. Expected shape from the shortcut model of
+\cref{exr:sim-shortcut}: $N > N_{\min} = 13.8$ is needed, and $R\to R_{\min} = 1.46$ as $N$ grows.
+\solstep{Calculation} Open the file once, loop over $N$, write \texttt{NSTAGE} and the feed stage,
+run, wait, read, and store one row per run:
 \begin{lstlisting}
 rows = []
 for N in range(20, 61, 5):
@@ -260,10 +265,17 @@ Extend the script with a nested loop over the feed stage and find the optimal de
 enumeration. Record the run time per simulation.
 \end{exercise}
 \begin{solution}
-\solstep{Approach} An inner loop over $N_F$ from about $0.3N$ to $0.7N$; compute the TAC from the
-duties with the cost function of \texttt{designopt.column}; time each run with
-\texttt{time.perf\_counter()}.
-\solstep{Calculation}
+\solstep{Model} The integer problem of \cref{exr:sim-steam}, solved by complete enumeration on a
+grid:
+\begin{gather*}
+  \min_{N, N_F}\ \mathrm{TAC}(N, N_F)\quad\text{s.t.}\\
+  N\in\{20, 25, \dots, 60\},\quad
+  N_F\in\{\lfloor0.3N\rfloor, \lfloor0.3N\rfloor + 2, \dots\}\le0.7N,
+\end{gather*}
+with the TAC of \texttt{designopt.column} (annualised shell, trays and exchangers plus steam and
+cooling water) computed from the simulated $R$, $Q_{\mathrm{reb}}$ and $Q_{\mathrm{cond}}$; a failed
+run gives $\mathrm{TAC} = +\infty$. The grid has 81 points, hence 81 simulations. The wall-clock time of each run is recorded.
+\solstep{Calculation} An inner loop over $N_F$, timed with \texttt{time.perf\_counter()}:
 \begin{lstlisting}
 for N in range(20, 61, 5):
     for NF in range(int(0.3 * N), int(0.7 * N) + 1, 2):
@@ -272,7 +284,7 @@ for N in range(20, 61, 5):
         rows.append({"N": N, "NF": NF, "TAC": r["TAC"], "t": time.perf_counter() - t0})
 best = pd.DataFrame(rows).nsmallest(1, "TAC")
 \end{lstlisting}
-\solstep{Result} About 100 runs. A RadFrac run of a BTX column takes typically 0.5--3~s, so the
+\solstep{Result} 81 runs. A RadFrac run of a BTX column takes typically 0.5--3~s, so the
 enumeration takes a few minutes; with the Python model of \cref{ch:sim} the optimum is $N=37$,
 $N_F = 21$ (\cref{fig:sim-landscape}).
 \solstep{Interpretation} Enumeration is affordable for two integer variables and gives the whole
@@ -286,10 +298,22 @@ Replace the enumeration by an Optuna study with 50 trials and compare the number
 needed.
 \end{exercise}
 \begin{solution}
-\solstep{Approach} Use the objective of \cref{sec:aspen-optuna} with \texttt{AspenColumn.evaluate}
-and the TPE sampler; count the simulations and compare the best TAC with the enumeration.
-\solstep{Calculation} \texttt{study.optimize(objective, n\_trials=50)}; then
-\texttt{study.trials\_dataframe()} lists every trial.
+\solstep{Model} The same problem as \cref{exr:aspen-enum}, $\min\mathrm{TAC}(N, N_F)$, now on the
+integer box $15\le N\le80$, $2\le N_F\le70$ of \cref{sec:aspen-optuna} with the constraint $N_F < N$
+(otherwise $+\infty$). The TPE sampler proposes one design per trial from a model of good and bad
+previous trials; budget 50 trials, one Aspen instance (\texttt{n\_jobs=1}). Compared quantities:
+the best TAC and the number of simulations needed to reach the enumeration optimum.
+\solstep{Calculation}
+\begin{lstlisting}
+def objective(trial):
+    N = trial.suggest_int("N", 15, 80)
+    NF = trial.suggest_int("NF", 2, 70)
+    return col.evaluate(N, NF)["TAC"] if NF < N else float("inf")
+study = optuna.create_study(direction="minimize",
+                            sampler=optuna.samplers.TPESampler(seed=0))
+study.optimize(objective, n_trials=50)
+df = study.trials_dataframe()            # every trial with its parameters and TAC
+\end{lstlisting}
 \solstep{Result} With the Python model TPE reaches the enumeration optimum in about 70
 simulations against 178 for the grid (\cref{ch:sim}); with 50 trials it typically ends within 1\,\%
 of the optimum.
@@ -303,8 +327,12 @@ trials.
 Add a cache and a restart of Aspen every 200 runs to your script.
 \end{exercise}
 \begin{solution}
-\solstep{Approach} Keep a dictionary keyed by the design; count real simulations; close and
-reopen the session every 200 of them; write the cache to disk so that a crashed study can resume.
+\solstep{Model} A wrapper around the expensive function $\mathrm{TAC}(N, N_F)$ with three rules:
+(1) memoisation, a dictionary keyed by the integer design $(N, N_F)$, so a design is simulated at
+most once; (2) a restart of the Aspen session after every 200 real simulations, to bound the
+memory growth of a long session; (3) persistence, the cache is written to \texttt{cache.csv} after
+every new result, so that an interrupted study can resume. The number of simulations is then the
+number of \emph{distinct} designs, not the number of calls.
 \solstep{Calculation}
 \begin{lstlisting}
 cache, n_runs = {}, 0

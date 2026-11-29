@@ -137,10 +137,23 @@ Számítsa ki a benzol--toluol elegy harmatponti hőmérsékletét \SI{760}{mmHg
 függvényében \texttt{brentq}-val!
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} A harmatpontban a gőz telített, és kialakul az első folyadékcsepp:
-$\sum_i y_iP/p_i^\circ(T) = 1$, azaz az $x_i = y_iP/p_i^\circ$ folyadékmóltörtek összege egy. Ez egyetlen
-egyenlet $T$-re, amelyet a tiszta komponensek forráspontjai fognak közre.
-\solstep{Számítás}
+\solstep{Modell} A benzol (B) és a toluol (T) ideális (Raoult-) gőz--folyadék egyensúlya $P = 760$~mmHg
+nyomáson, \azr{sec:py-numpy}.~szakasz Antoine-féle gőznyomásaival:
+\begin{gather*}
+  \log_{10}p_B^\circ = 6{,}90565 - \frac{1211{,}033}{220{,}790 + T},\\
+  \log_{10}p_T^\circ = 6{,}95464 - \frac{1344{,}800}{219{,}482 + T},\\
+  (p\ \text{mmHg-ben},\ T\
+  \si{\celsius}\text{-ban}).
+\end{gather*}
+A harmatpontban az $y_B$ összetételű gőz telített, és kialakul az első folyadékcsepp; ennek
+$x_i = y_iP/p_i^\circ(T)$ móltörtjeinek összege egy. Ismeretlen: $T$; egyenlet:
+\begin{equation*}
+  f(T) = \frac{y_BP}{p_B^\circ(T)} + \frac{(1 - y_B)P}{p_T^\circ(T)} - 1 = 0,\qquad
+  80{,}1\le T\le110{,}6\ \si{\celsius},
+\end{equation*}
+amelyet a tiszta komponensek forráspontjai fognak közre ($f$ előjelet vált közöttük).
+\solstep{Számítás} $y_B = 0{,}5$ esetén a gyök $T = \SI{98.8}{\celsius}$: itt $p_B^\circ = 1306$ és
+$p_T^\circ = 536$~mmHg, és $0{,}5\cdot760/1306 + 0{,}5\cdot760/536 = 0{,}291 + 0{,}709 = 1$.
 \begin{lstlisting}
 def T_dew(yB):
     f = lambda T: yB*P/psat("benzene", T) + (1-yB)*P/psat("toluene", T) - 1
@@ -161,9 +174,23 @@ Integrálja az A $\to$ B $\to$ C szakaszos reaktort \texttt{method="LSODA"} beá
 $k_2 = \SI{1000}{h^{-1}}$ értékkel!
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} A \texttt{solve\_ivp}-t azonos toleranciákkal (\texttt{rtol=1e-8},
-\texttt{atol=1e-10}) és különböző módszerekkel futtatjuk, és összehasonlítjuk az \texttt{nfev} értékét.
-\solstep{Számítás} Az RK45-nek 506, az LSODA-nak 189, a BDF-nek 380, a Radau-nak 1744 kiértékelés kell;
+\solstep{Modell} Izoterm szakaszos reaktor elsőrendű A $\to$ B $\to$ C reakciókkal:
+\begin{equation*}
+  \frac{\mathrm dc_A}{\mathrm dt} = -k_1c_A,\quad \frac{\mathrm dc_B}{\mathrm dt} = k_1c_A - k_2c_B,
+  \quad \frac{\mathrm dc_C}{\mathrm dt} = k_2c_B,\qquad \vect c(0) = (1; 0; 0)\ \mathrm{mol/L},
+\end{equation*}
+a $0\le t\le20$~h intervallumon, $k_1 = 0{,}5$~h$^{-1}$, $k_2 = 0{,}2$ vagy 1000~h$^{-1}$. A
+Jacobi-mátrix sajátértékei $-k_1$, $-k_2$ és 0, így az időállandók $1/k_1 = 2$~h és $1/k_2 = 5$~h,
+illetve $10^{-3}$~h $= 3{,}6$~s; arányuk, a második esetben 500, a merevség mértéke. A megoldó költségét
+a jobboldal-kiértékelések \texttt{nfev} számával mérjük \texttt{rtol=1e-8}, \texttt{atol=1e-10} mellett.
+\solstep{Számítás}
+\begin{lstlisting}
+rhs = lambda t, c, k1=0.5, k2=0.2: [-k1*c[0], k1*c[0] - k2*c[1], k2*c[1]]
+for method in ["RK45", "LSODA", "BDF", "Radau"]:
+    s = solve_ivp(rhs, (0, 20), [1, 0, 0], method=method, rtol=1e-8, atol=1e-10)
+    print(method, s.nfev, s.y[:, -1])
+\end{lstlisting}
+Az RK45-nek 506, az LSODA-nak 189, a BDF-nek 380, a Radau-nak 1744 kiértékelés kell;
 mind hat számjegyre ugyanazokat a végső koncentrációkat adja. $k_2 = \SI{1000}{h^{-1}}$ esetén az
 RK45-nek 42\,434, az LSODA-nak 519 kiértékelés kell.
 \solstep{Eredmény} Az LSODA az eredeti feladaton 2,7-szer, a merev feladaton 80-szor olcsóbb.
@@ -180,12 +207,23 @@ A $\to$ B $\to$ C reakciókra ($k_1 = 0{,}5$, $k_2 = \SI{0.2}{h^{-1}}$, $c_{A0} 
 vesse össze a szakaszidővel!
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} A stacionárius mérlegekből $c_B = k_1\tau c_{A0}/[(1+k_1\tau)(1+k_2\tau)]$;
-maximalizáljuk úgy, hogy a \texttt{minimize}-t $-c_B$-re alkalmazzuk, és ellenőrizzük a
-$\tau^* = 1/\sqrt{k_1k_2}$ értékkel.
-\solstep{Számítás} A \texttt{minimize} $\tau^* = \SI{3.162}{h}$-t (analitikusan 3,162) és
-$c_{B,\max} = \SI{0.375}{mol/L}$-t ad. A szakaszos reaktor $t^* = \SI{3.054}{h}$-nál
-$c_{B,\max} = \SI{0.543}{mol/L}$-t ér el.
+\solstep{Modell} Döntési változó a $\tau$ tartózkodási idő [h]. Stacionárius CSTR-mérlegek az A $\to$ B
+$\to$ C reakciókra, $k_1 = 0{,}5$, $k_2 = 0{,}2$~h$^{-1}$, $c_{A0} = 1$~mol/L:
+\begin{equation*}
+  c_{A0} - c_A = k_1\tau c_A,\quad c_B = k_1\tau c_A - k_2\tau c_B\ \Rightarrow\
+  \max_{\tau > 0}\ c_B(\tau) = \frac{k_1\tau\,c_{A0}}{(1 + k_1\tau)(1 + k_2\tau)} .
+\end{equation*}
+Analitikus optimum ($\mathrm dc_B/\mathrm d\tau = 0$): $\tau^* = 1/\sqrt{k_1k_2}$. Összehasonlításként
+a szakaszos reaktorban $c_B(t) = \frac{k_1c_{A0}}{k_2 - k_1}(e^{-k_1t} - e^{-k_2t})$, maximuma
+$t^* = \ln(k_1/k_2)/(k_1 - k_2)$-nél. A SciPy csak minimalizál, ezért $-c_B$-t minimalizáljuk.
+\solstep{Számítás} Behelyettesítve: $\tau^* = 1/\sqrt{0{,}5\cdot0{,}2} = 3{,}162$~h és
+$c_B(\tau^*) = 1{,}581/[(2{,}581)(1{,}632)] = 0{,}375$~mol/L; szakaszos: $t^* = \ln2{,}5/0{,}3 =
+3{,}054$~h és $c_B(t^*) = \frac{0{,}5}{-0{,}3}(e^{-1{,}527} - e^{-0{,}611}) = 0{,}543$~mol/L.
+\begin{lstlisting}
+cB = lambda tau: k1 * tau * cA0 / ((1 + k1 * tau) * (1 + k2 * tau))
+res = minimize(lambda v: -cB(v[0]), x0=[1.0], bounds=[(0.01, 50)])
+print(res.x, -res.fun, 1 / np.sqrt(k1 * k2))       # 3.162, 0.375, 3.162
+\end{lstlisting}
 \solstep{Eredmény} Hasonló idők, de a CSTR 31\,\%-kal kevesebb B-t ad.
 \solstep{Értelmezés} Ez \azr{ch:reactor}.~fejezetben tárgyalt mechanizmus: a szakaszos reaktor (és a PFR)
 időben elválasztja A-t és B-t, a CSTR összekeveri őket. A feladat azt a konvenciót is mutatja, hogy a
@@ -203,10 +241,21 @@ x = z ./ (1 + v * (K - 1));  y = K .* x;
 \end{lstlisting}
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} A \texttt{.*} és \texttt{./} elemenkénti operátorokból NumPy-tömbökön
-\texttt{*} és \texttt{/} lesz; a névtelen függvényekből \texttt{lambda}; a közrefogó intervallummal
-hívott \texttt{fzero}-ból \texttt{brentq}.
-\solstep{Számítás}
+\solstep{Modell} Ekvimoláris benzol--toluol betáplálás, $\vect z = (0{,}5; 0{,}5)$, izoterm flash-e
+\SI{95}{\celsius}-on és 760~mmHg nyomáson. Egyensúlyi arányok: $K_i = p_i^\circ(95)/P$; ismeretlen a
+$v = V/F$ gőzhányad, a Rachford--Rice-egyenletből:
+\begin{equation*}
+  g(v) = \sum_i\frac{z_i(K_i - 1)}{1 + v(K_i - 1)} = 0,\qquad 0\le v\le1,
+\end{equation*}
+majd $x_i = z_i/[1 + v(K_i - 1)]$ és $y_i = K_ix_i$. Fordítási szabályok: a \texttt{.*} és \texttt{./}
+operátorokból NumPy-tömbökön \texttt{*} és \texttt{/} lesz, a névtelen függvényekből \texttt{lambda}, a
+közrefogó intervallummal hívott \texttt{fzero}-ból \texttt{brentq}.
+\solstep{Számítás} $p_B^\circ(95) = 1176{,}8$ és $p_T^\circ(95) = 476{,}9$~mmHg, így $\vect K =
+(1{,}548; 0{,}627)$ és
+\begin{equation*}
+  g(v) = \frac{0{,}5\cdot0{,}548}{1 + 0{,}548v} + \frac{0{,}5\cdot(-0{,}373)}{1 - 0{,}373v} = 0
+  \ \Rightarrow\ v = 0{,}431 .
+\end{equation*}
 \begin{lstlisting}
 z = np.array([0.5, 0.5]); T = 95.0; P = 760.0
 K = np.array([psat("benzene", T), psat("toluene", T)]) / P
@@ -214,7 +263,7 @@ rr = lambda v: np.sum(z * (K - 1) / (1 + v * (K - 1)))
 v = brentq(rr, 0, 1)
 x = z / (1 + v * (K - 1)); y = K * x
 \end{lstlisting}
-\solstep{Eredmény} $V/F = 0{,}431$, $\vect x = (0{,}405; 0{,}596)$, $\vect y = (0{,}626; 0{,}374)$, ahogy
+\solstep{Eredmény} $V/F = 0{,}431$, $\vect x = (0{,}404; 0{,}596)$, $\vect y = (0{,}626; 0{,}374)$, ahogy
 \azr{sec:py-solve}.~szakaszban.
 \solstep{Értelmezés} A fordítás szinte soronként történik. A buktatók máshol vannak: az indexelés 0-tól
 indul, a \texttt{*} NumPy-tömbökön elemenkénti (a mátrixszorzat \texttt{@}), és egy szelet, például
@@ -227,9 +276,16 @@ $t = 30$-ig explicit Euler-módszerrel 0,5, 5, 10, 15 és 30 lépésközzel, és
 $y = 65 + 25e^{-0{,}05t}$ analitikus megoldással!
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} $y_{i+1} = y_i + \Delta t\,f(y_i)$ ciklusban; a $t = 30$-beli hibát a pontos
-70,578 értékkel vetjük össze.
-\solstep{Számítás}
+\solstep{Modell} Newton-féle hűlés: $\mathrm dy/\mathrm dt = f(y) = -0{,}05(y - 65)$, $y(0) = 90$, a
+pontos megoldás $y(t) = 65 + 25e^{-0{,}05t}$, így $y(30) = 65 + 25e^{-1{,}5} = 70{,}578$. Az explicit
+Euler-módszer
+\begin{equation*}
+  y_{i+1} = y_i + \Delta t\,f(y_i) = 65 + (1 - 0{,}05\Delta t)(y_i - 65)
+  \ \Rightarrow\ y(30) \approx 65 + 25\,(1 - 0{,}05\Delta t)^{30/\Delta t}
+\end{equation*}
+$\Delta t = 0{,}5; 5; 10; 15; 30$ lépésközzel; a hiba $y_{\mathrm{Euler}}(30) - 70{,}578$.
+\solstep{Számítás} Például $\Delta t = 30$: egy lépés, a szorzó $1 - 0{,}05\cdot30 = -0{,}5$, így
+$y(30) = 65 + 25\cdot(-0{,}5) = 52{,}50$; $\Delta t = 10$: $65 + 25\cdot0{,}5^3 = 68{,}13$.
 \begin{lstlisting}
 y, t = 90.0, 0.0
 while t < 30 - 1e-9:
@@ -252,9 +308,23 @@ $(-8;\ 8;\ 27)$ pontból $t = 40$-ig, majd ismételje meg $10^{-8}$-nal megvált
 Mikor válik el egymástól a két megoldás?
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} \texttt{solve\_ivp} \texttt{rtol=1e-10}, \texttt{atol=1e-12} és
-\texttt{dense\_output=True} beállítással; a két trajektóriát közös időpontokban hasonlítjuk össze.
-\solstep{Számítás} A két megoldás távolsága $t = 5$-nél $10^{-6}$, $t = 10$-nél $5\cdot10^{-5}$,
+\solstep{Modell} A Lorenz-rendszer $\sigma = 10$, $\rho = 28$, $\beta = 8/3$ paraméterekkel:
+\begin{equation*}
+  \dot x = 10(y - x),\qquad \dot y = x(28 - z) - y,\qquad \dot z = xy - \tfrac83z,
+\end{equation*}
+kétszer integrálva a $0\le t\le40$ intervallumon: $\vect u_0 = (-8;\ 8;\ 27)$-ből és $\vect u_0 +
+(10^{-8}; 0; 0)$-ból. Az eltávolodást a közös időpontokbeli $d(t) = \lVert\vect u^{(1)}(t) -
+\vect u^{(2)}(t)\rVert$ euklideszi távolság méri; a megoldó hibájának jóval $10^{-8}$ alatt kell
+maradnia, ezért \texttt{rtol=1e-10}, \texttt{atol=1e-12}.
+\solstep{Számítás}
+\begin{lstlisting}
+lorenz = lambda t, u: [10*(u[1] - u[0]), u[0]*(28 - u[2]) - u[1], u[0]*u[1] - 8/3*u[2]]
+opts = dict(rtol=1e-10, atol=1e-12, dense_output=True)
+s1 = solve_ivp(lorenz, (0, 40), [-8, 8, 27], **opts)
+s2 = solve_ivp(lorenz, (0, 40), [-8 + 1e-8, 8, 27], **opts)
+t = np.linspace(0, 40, 4001); d = np.linalg.norm(s1.sol(t) - s2.sol(t), axis=0)
+\end{lstlisting}
+A két megoldás távolsága $t = 5$-nél $10^{-6}$, $t = 10$-nél $5\cdot10^{-5}$,
 $t = 20$-nál 0,23, $t = 30$-nál 14, ami már magának az attraktornak a mérete.
 \solstep{Eredmény} A megoldások $t\approx15$-ig rajzpontossággal egyeznek, $t\approx25$ után nincs
 közük egymáshoz.

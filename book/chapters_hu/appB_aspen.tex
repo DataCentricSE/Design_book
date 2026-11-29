@@ -228,10 +228,15 @@ ad, és a szkriptek előzetes tesztelésére használható.
 eredményeket!
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} Egyszer nyissuk meg a fájlt, iteráljunk $N$-en, írjuk az \texttt{NSTAGE} értéket,
-mozgassuk vele a betáplálási tányért (tartsuk nagyjából középen, különben a visszaforraló alá kerülhet),
-futtassunk, várjunk, olvassunk, és futtatásonként tároljunk egy sort.
-\solstep{Számítás}
+\solstep{Modell} Egydimenziós paraméterpásztázás, nem optimalizálás. Bemenet: a B1 RadFrac-blokk
+$N\in\{20, 25, \dots, 60\}$ tányérszáma (9 futtatás), a betáplálási tányért vele együtt mozgatva,
+$N_F = \lfloor N/2\rfloor$, hogy sose kerüljön a visszaforraló alá. A tisztaságot tervezési előírás
+tartja, így a refluxarány kimenet: $R(N)$ az a legkisebb reflux, amellyel $N$ tányérral az előírás
+teljesül. Kimenetek futtatásonként: a $Q_{\mathrm{reb}}(N)$ visszaforraló-hőteljesítmény és $R(N)$, vagy
+hiányzó érték, ha a futtatás nem konvergál. \Azr{exr:sim-shortcut}.~feladat közelítő modelljéből
+várható alak: $N > N_{\min} = 13{,}8$ kell, és $N$ növelésével $R\to R_{\min} = 1{,}46$.
+\solstep{Számítás} Egyszer nyissuk meg a fájlt, iteráljunk $N$-en, írjuk az \texttt{NSTAGE} értéket és a
+betáplálási tányért, futtassunk, várjunk, olvassunk, és futtatásonként tároljunk egy sort:
 \begin{lstlisting}
 rows = []
 for N in range(20, 61, 5):
@@ -261,10 +266,17 @@ Bővítse a szkriptet egy, a betáplálási tányéron végigmenő beágyazott c
 az optimális tervet! Rögzítse a szimulációnkénti futási időt!
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} Belső ciklus $N_F$-en nagyjából $0{,}3N$-től $0{,}7N$-ig; a TAC-ot a
-hőteljesítményekből a \texttt{designopt.column} költségfüggvényével számítjuk; minden futtatást
-\texttt{time.perf\_counter()}-rel mérünk.
-\solstep{Számítás}
+\solstep{Modell} \Azr{exr:sim-steam}.~feladat egészértékű problémája, teljes felsorolással egy rácson:
+\begin{gather*}
+  \min_{N, N_F}\ \mathrm{TAC}(N, N_F)\quad\text{f.h.}\\
+  N\in\{20, 25, \dots, 60\},\quad
+  N_F\in\{\lfloor0{,}3N\rfloor, \lfloor0{,}3N\rfloor + 2, \dots\}\le0{,}7N,
+\end{gather*}
+a \texttt{designopt.column} TAC-jával (évesített köpeny, tányérok és hőcserélők, plusz gőz és hűtővíz),
+amelyet a szimulált $R$, $Q_{\mathrm{reb}}$ és $Q_{\mathrm{cond}}$ értékekből számítunk; a sikertelen
+futtatás $\mathrm{TAC} = +\infty$ értéket ad. A rácsnak 81 pontja van, tehát 81 szimuláció kell. Minden
+futtatás valós idejét rögzítjük.
+\solstep{Számítás} Belső ciklus $N_F$-en, \texttt{time.perf\_counter()}-rel mérve:
 \begin{lstlisting}
 for N in range(20, 61, 5):
     for NF in range(int(0.3 * N), int(0.7 * N) + 1, 2):
@@ -273,7 +285,7 @@ for N in range(20, 61, 5):
         rows.append({"N": N, "NF": NF, "TAC": r["TAC"], "t": time.perf_counter() - t0})
 best = pd.DataFrame(rows).nsmallest(1, "TAC")
 \end{lstlisting}
-\solstep{Eredmény} Nagyjából 100 futtatás. Egy BTX-oszlop RadFrac-futtatása jellemzően 0,5--3~s, így a
+\solstep{Eredmény} 81 futtatás. Egy BTX-oszlop RadFrac-futtatása jellemzően 0,5--3~s, így a
 felsorolás néhány percig tart; \azr{ch:sim}.~fejezet Python-modelljével az optimum $N=37$, $N_F = 21$
 (\ref{fig:sim-landscape}.~ábra).
 \solstep{Értelmezés} Két egész értékű változóra a felsorolás megfizethető, és a teljes tájképet megadja,
@@ -287,11 +299,23 @@ Cserélje le a felsorolást egy 50 próbálkozásos Optuna-vizsgálatra, és has
 szimulációk számát!
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} \Azr{sec:aspen-optuna}.~szakasz célfüggvényét használjuk
-\texttt{AspenColumn.evaluate}-tel és TPE-mintavételezővel; megszámoljuk a szimulációkat, és a legjobb TAC-ot
-összevetjük a felsorolással.
-\solstep{Számítás} \texttt{study.optimize(objective, n\_trials=50)}; ezután a
-\texttt{study.trials\_dataframe()} minden próbálkozást kilistáz.
+\solstep{Modell} Ugyanaz a feladat, mint \azr{exr:aspen-enum}.~feladatban, $\min\mathrm{TAC}(N, N_F)$,
+most \azr{sec:aspen-optuna}.~szakasz $15\le N\le80$, $2\le N_F\le70$ egész téglatestjén, $N_F < N$
+feltétellel (különben $+\infty$). A TPE-mintavételező próbálkozásonként egy tervet javasol a korábbi jó
+és rossz próbálkozások modellje alapján; keret: 50 próbálkozás, egyetlen Aspen-példány
+(\texttt{n\_jobs=1}). Összehasonlított mennyiségek: a legjobb TAC és a felsorolás optimumának eléréséhez
+szükséges szimulációk száma.
+\solstep{Számítás}
+\begin{lstlisting}
+def objective(trial):
+    N = trial.suggest_int("N", 15, 80)
+    NF = trial.suggest_int("NF", 2, 70)
+    return col.evaluate(N, NF)["TAC"] if NF < N else float("inf")
+study = optuna.create_study(direction="minimize",
+                            sampler=optuna.samplers.TPESampler(seed=0))
+study.optimize(objective, n_trials=50)
+df = study.trials_dataframe()            # minden probalkozas parameterekkel es TAC-cal
+\end{lstlisting}
 \solstep{Eredmény} A Python-modellel a TPE nagyjából 70 szimulációval éri el a felsorolás optimumát, szemben
 a rács 178-ával (\ref{ch:sim}.~fejezet); 50 próbálkozással jellemzően az optimum 1\,\%-án belül végez.
 \solstep{Értelmezés} A megtakarítás a változók számával nő, mert a rács exponenciálisan nő, a
@@ -304,9 +328,12 @@ próbálkozások pazarlását.
 Egészítse ki a szkriptet gyorsítótárral és az Aspen 200 futtatásonkénti újraindításával!
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} Tartsunk egy a tervvel kulcsolt szótárat; számoljuk a valódi szimulációkat; minden
-200. után zárjuk be és nyissuk meg újra a munkamenetet; a gyorsítótárat írjuk lemezre, hogy egy összeomlott
-vizsgálat folytatható legyen.
+\solstep{Modell} Burkoló függvény a drága $\mathrm{TAC}(N, N_F)$ körül, három szabállyal: (1) memoizálás,
+az $(N, N_F)$ egész tervvel kulcsolt szótár, így egy tervet legfeljebb egyszer szimulálunk; (2) az
+Aspen-munkamenet újraindítása minden 200 valódi szimuláció után, hogy egy hosszú munkamenet
+memóriahasználata korlátos maradjon; (3) tartósság: a gyorsítótárat minden új eredmény után a
+\texttt{cache.csv} fájlba írjuk, így egy megszakadt vizsgálat folytatható. A szimulációk száma így a
+\emph{különböző} tervek száma, nem a hívásoké.
 \solstep{Számítás}
 \begin{lstlisting}
 cache, n_runs = {}, 0

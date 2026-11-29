@@ -135,10 +135,23 @@ Compute the dew-point temperature of benzene--toluene at \SI{760}{mmHg} as a fun
 composition with \texttt{brentq}.
 \end{exercise}
 \begin{solution}
-\solstep{Approach} At the dew point the vapour is saturated and the first drop of liquid forms:
-$\sum_i y_iP/p_i^\circ(T) = 1$, i.e.\ the liquid mole fractions $x_i = y_iP/p_i^\circ$ sum to one.
-This is one equation in $T$, bracketed by the boiling points of the pure components.
-\solstep{Calculation}
+\solstep{Model} Ideal (Raoult) vapour--liquid equilibrium of benzene (B) and toluene (T) at $P =
+760$~mmHg, with the Antoine vapour pressures of \cref{sec:py-numpy},
+\begin{gather*}
+  \log_{10}p_B^\circ = 6.90565 - \frac{1211.033}{220.790 + T},\\
+  \log_{10}p_T^\circ = 6.95464 - \frac{1344.800}{219.482 + T},\\
+  (p\ \text{in mmHg},\ T\
+  \text{in}\ \si{\celsius}).
+\end{gather*}
+At the dew point the vapour of composition $y_B$ is saturated and the first drop of liquid forms; its
+mole fractions $x_i = y_iP/p_i^\circ(T)$ must sum to one. Unknown: $T$; equation:
+\begin{equation*}
+  f(T) = \frac{y_BP}{p_B^\circ(T)} + \frac{(1 - y_B)P}{p_T^\circ(T)} - 1 = 0,\qquad
+  80.1\le T\le110.6\ \si{\celsius},
+\end{equation*}
+bracketed by the boiling points of the pure components ($f$ changes sign between them).
+\solstep{Calculation} For $y_B = 0.5$ the root is $T = \SI{98.8}{\celsius}$: there $p_B^\circ =
+1306$ and $p_T^\circ = 536$~mmHg, and $0.5\cdot760/1306 + 0.5\cdot760/536 = 0.291 + 0.709 = 1$.
 \begin{lstlisting}
 def T_dew(yB):
     f = lambda T: yB*P/psat("benzene", T) + (1-yB)*P/psat("toluene", T) - 1
@@ -159,13 +172,28 @@ right-hand-side evaluations (\texttt{sol.nfev}) with the default method. Repeat 
 \SI{1000}{h^{-1}}$.
 \end{exercise}
 \begin{solution}
-\solstep{Approach} Run \texttt{solve\_ivp} with the same tolerances (\texttt{rtol=1e-8},
-\texttt{atol=1e-10}) and different methods, and compare \texttt{nfev}.
-\solstep{Calculation} RK45 needs 506 evaluations, LSODA 189, BDF 380 and Radau 1744; all give the
-same final concentrations to six digits. With $k_2 = \SI{1000}{h^{-1}}$ RK45 needs 42\,434
-evaluations and LSODA 519.
-\solstep{Result} LSODA is 2.7 times cheaper on the original problem and 80 times cheaper on the
-stiff one.
+\solstep{Model} Isothermal batch reactor with A $\to$ B $\to$ C, first order:
+\begin{equation*}
+  \frac{\mathrm dc_A}{\mathrm dt} = -k_1c_A,\quad \frac{\mathrm dc_B}{\mathrm dt} = k_1c_A - k_2c_B,
+  \quad \frac{\mathrm dc_C}{\mathrm dt} = k_2c_B,\qquad \vect c(0) = (1, 0, 0)\ \mathrm{mol/L},
+\end{equation*}
+on $0\le t\le20$~h with $k_1 = 0.5$~h$^{-1}$ and $k_2 = 0.2$ or 1000~h$^{-1}$. The Jacobian has the
+eigenvalues $-k_1$, $-k_2$ and 0, so the time constants are $1/k_1 = 2$~h and $1/k_2 = 5$~h or
+$10^{-3}$~h $= 3.6$~s; their ratio, 500 in the second case, measures the stiffness. The cost of a
+solver is measured by the number of right-hand-side evaluations \texttt{nfev} at
+\texttt{rtol=1e-8}, \texttt{atol=1e-10}.
+\solstep{Calculation}
+\begin{lstlisting}
+rhs = lambda t, c, k1=0.5, k2=0.2: [-k1*c[0], k1*c[0] - k2*c[1], k2*c[1]]
+for method in ["RK45", "LSODA", "BDF", "Radau"]:
+    s = solve_ivp(rhs, (0, 20), [1, 0, 0], method=method, rtol=1e-8, atol=1e-10)
+    print(method, s.nfev, s.y[:, -1])
+\end{lstlisting}
+RK45 needs 506 evaluations, LSODA 189, BDF 380 and Radau 1744; all give the same final
+concentrations to six digits. With $k_2 = \SI{1000}{h^{-1}}$ RK45 needs 42\,434 evaluations and LSODA
+519.
+\solstep{Result} LSODA is 2.7 times cheaper on the original problem ($506/189$) and 80 times cheaper
+on the stiff one ($42\,434/519$).
 \solstep{Interpretation} With $k_2 = 1000$ the system has time constants of \SI{2}{h} and
 \SI{3.6}{s}: it is stiff. An explicit method such as RK45 must keep its step below the fast time
 constant for stability long after the fast transient has died out. LSODA detects stiffness and
@@ -179,12 +207,25 @@ A $\to$ B $\to$ C ($k_1 = 0.5$, $k_2 = \SI{0.2}{h^{-1}}$, $c_{A0} = \SI{1}{mol/L
 with the batch time.
 \end{exercise}
 \begin{solution}
-\solstep{Approach} The steady-state balances give $c_B = k_1\tau c_{A0}/[(1+k_1\tau)(1+k_2\tau)]$;
-maximise it with \texttt{minimize} applied to $-c_B$, and check against $\tau^* = 1/\sqrt{k_1k_2}$.
-\solstep{Calculation} \texttt{minimize} returns $\tau^* = \SI{3.162}{h}$ (analytic 3.162) and
-$c_{B,\max} = \SI{0.375}{mol/L}$. The batch reactor reaches $c_{B,\max} = \SI{0.543}{mol/L}$ at
-$t^* = \SI{3.054}{h}$.
-\solstep{Result} Similar times, but the CSTR gives 31\,\% less B.
+\solstep{Model} Decision variable: the residence time $\tau$ [h]. Steady-state CSTR balances for A
+$\to$ B $\to$ C with $k_1 = 0.5$, $k_2 = 0.2$~h$^{-1}$, $c_{A0} = 1$~mol/L:
+\begin{equation*}
+  c_{A0} - c_A = k_1\tau c_A,\quad c_B = k_1\tau c_A - k_2\tau c_B\ \Rightarrow\
+  \max_{\tau > 0}\ c_B(\tau) = \frac{k_1\tau\,c_{A0}}{(1 + k_1\tau)(1 + k_2\tau)} .
+\end{equation*}
+Analytic optimum ($\mathrm dc_B/\mathrm d\tau = 0$): $\tau^* = 1/\sqrt{k_1k_2}$. For comparison, the
+batch reactor has $c_B(t) = \frac{k_1c_{A0}}{k_2 - k_1}(e^{-k_1t} - e^{-k_2t})$ with the maximum at
+$t^* = \ln(k_1/k_2)/(k_1 - k_2)$. SciPy only minimises, so $-c_B$ is minimised.
+\solstep{Calculation} Substituting: $\tau^* = 1/\sqrt{0.5\cdot0.2} = 3.162$~h and
+$c_B(\tau^*) = 1.581/[(2.581)(1.632)] = 0.375$~mol/L; batch: $t^* = \ln2.5/0.3 = 3.054$~h and
+$c_B(t^*) = \frac{0.5}{-0.3}(e^{-1.527} - e^{-0.611}) = 0.543$~mol/L.
+\begin{lstlisting}
+cB = lambda tau: k1 * tau * cA0 / ((1 + k1 * tau) * (1 + k2 * tau))
+res = minimize(lambda v: -cB(v[0]), x0=[1.0], bounds=[(0.01, 50)])
+print(res.x, -res.fun, 1 / np.sqrt(k1 * k2))       # 3.162, 0.375, 3.162
+\end{lstlisting}
+\solstep{Result} Similar times (3.16 and 3.05~h), but the CSTR gives 31\,\% less B ($1 -
+0.375/0.543$).
 \solstep{Interpretation} This is the mechanism discussed in \cref{ch:reactor}: the batch reactor
 (and the PFR) keeps A and B apart in time, the CSTR mixes them. The exercise also shows the
 convention that SciPy only minimises, so a maximum is found as the minimum of the negative.
@@ -201,10 +242,21 @@ x = z ./ (1 + v * (K - 1));  y = K .* x;
 \end{lstlisting}
 \end{exercise}
 \begin{solution}
-\solstep{Approach} Element-wise operators \texttt{.*} and \texttt{./} become \texttt{*} and
-\texttt{/} on NumPy arrays; anonymous functions become \texttt{lambda}; \texttt{fzero} with a
-bracket becomes \texttt{brentq}.
-\solstep{Calculation}
+\solstep{Model} Isothermal flash of an equimolar benzene--toluene feed, $\vect z = (0.5, 0.5)$, at
+\SI{95}{\celsius} and 760~mmHg. Equilibrium ratios $K_i = p_i^\circ(95)/P$; unknown: the vapour
+fraction $v = V/F$, from the Rachford--Rice equation
+\begin{equation*}
+  g(v) = \sum_i\frac{z_i(K_i - 1)}{1 + v(K_i - 1)} = 0,\qquad 0\le v\le1,
+\end{equation*}
+then $x_i = z_i/[1 + v(K_i - 1)]$ and $y_i = K_ix_i$. Translation rules: \texttt{.*} and
+\texttt{./} become \texttt{*} and \texttt{/} on NumPy arrays, anonymous functions become
+\texttt{lambda}, \texttt{fzero} with a bracket becomes \texttt{brentq}.
+\solstep{Calculation} $p_B^\circ(95) = 1176.8$ and $p_T^\circ(95) = 476.9$~mmHg, so $\vect K =
+(1.548, 0.627)$ and
+\begin{equation*}
+  g(v) = \frac{0.5\cdot0.548}{1 + 0.548v} + \frac{0.5\cdot(-0.373)}{1 - 0.373v} = 0
+  \ \Rightarrow\ v = 0.431 .
+\end{equation*}
 \begin{lstlisting}
 z = np.array([0.5, 0.5]); T = 95.0; P = 760.0
 K = np.array([psat("benzene", T), psat("toluene", T)]) / P
@@ -212,7 +264,7 @@ rr = lambda v: np.sum(z * (K - 1) / (1 + v * (K - 1)))
 v = brentq(rr, 0, 1)
 x = z / (1 + v * (K - 1)); y = K * x
 \end{lstlisting}
-\solstep{Result} $V/F = 0.431$, $\vect x = (0.405, 0.596)$, $\vect y = (0.626, 0.374)$, as in
+\solstep{Result} $V/F = 0.431$, $\vect x = (0.404, 0.596)$, $\vect y = (0.626, 0.374)$, as in
 \cref{sec:py-solve}.
 \solstep{Interpretation} The translation is almost line by line. The pitfalls are elsewhere:
 indexing starts at 0, \texttt{*} on NumPy arrays is element-wise (matrix product is \texttt{@}),
@@ -225,9 +277,16 @@ $t = 30$ with the explicit Euler method and step sizes 0.5, 5, 10, 15 and 30, an
 analytic solution $y = 65 + 25e^{-0.05t}$.
 \end{exercise}
 \begin{solution}
-\solstep{Approach} $y_{i+1} = y_i + \Delta t\,f(y_i)$ in a loop; the error at $t = 30$ is compared
-with the exact value 70.578.
-\solstep{Calculation}
+\solstep{Model} Newton cooling, $\mathrm dy/\mathrm dt = f(y) = -0.05(y - 65)$, $y(0) = 90$, with the
+exact solution $y(t) = 65 + 25e^{-0.05t}$, so $y(30) = 65 + 25e^{-1.5} = 70.578$. The explicit Euler
+method
+\begin{equation*}
+  y_{i+1} = y_i + \Delta t\,f(y_i) = 65 + (1 - 0.05\Delta t)(y_i - 65)
+  \ \Rightarrow\ y(30) \approx 65 + 25\,(1 - 0.05\Delta t)^{30/\Delta t}
+\end{equation*}
+is applied with $\Delta t = 0.5, 5, 10, 15, 30$; the error is $y_{\mathrm{Euler}}(30) - 70.578$.
+\solstep{Calculation} For example, $\Delta t = 30$: one step, factor $1 - 0.05\cdot30 = -0.5$, so
+$y(30) = 65 + 25\cdot(-0.5) = 52.50$; $\Delta t = 10$: $65 + 25\cdot0.5^3 = 68.13$.
 \begin{lstlisting}
 y, t = 90.0, 0.0
 while t < 30 - 1e-9:
@@ -250,17 +309,31 @@ Integrate $\dot x = 10(y - x)$, $\dot y = x(28 - z) - y$, $\dot z = xy - 8z/3$ f
 $t = 40$, and repeat with $x(0)$ changed by $10^{-8}$. When do the two solutions separate?
 \end{exercise}
 \begin{solution}
-\solstep{Approach} \texttt{solve\_ivp} with \texttt{rtol=1e-10}, \texttt{atol=1e-12} and
-\texttt{dense\_output=True}; compare the two trajectories at common times.
-\solstep{Calculation} The distance between the solutions is $10^{-6}$ at $t = 5$,
-$5\cdot10^{-5}$ at $t = 10$, 0.23 at $t = 20$ and 14 at $t = 30$, the size of the attractor itself.
+\solstep{Model} The Lorenz system with $\sigma = 10$, $\rho = 28$, $\beta = 8/3$,
+\begin{equation*}
+  \dot x = 10(y - x),\qquad \dot y = x(28 - z) - y,\qquad \dot z = xy - \tfrac83z,
+\end{equation*}
+integrated twice on $0\le t\le40$: from $\vect u_0 = (-8, 8, 27)$ and from $\vect u_0 + (10^{-8}, 0,
+0)$. The separation is measured by the Euclidean distance $d(t) = \lVert\vect u^{(1)}(t) -
+\vect u^{(2)}(t)\rVert$ at common times; the solver error must stay far below $10^{-8}$, hence
+\texttt{rtol=1e-10}, \texttt{atol=1e-12}.
+\solstep{Calculation}
+\begin{lstlisting}
+lorenz = lambda t, u: [10*(u[1] - u[0]), u[0]*(28 - u[2]) - u[1], u[0]*u[1] - 8/3*u[2]]
+opts = dict(rtol=1e-10, atol=1e-12, dense_output=True)
+s1 = solve_ivp(lorenz, (0, 40), [-8, 8, 27], **opts)
+s2 = solve_ivp(lorenz, (0, 40), [-8 + 1e-8, 8, 27], **opts)
+t = np.linspace(0, 40, 4001); d = np.linalg.norm(s1.sol(t) - s2.sol(t), axis=0)
+\end{lstlisting}
+The distance between the solutions is $10^{-6}$ at $t = 5$, $5\cdot10^{-5}$ at $t = 10$, 0.23 at
+$t = 20$ and 14 at $t = 30$, the size of the attractor itself.
 \solstep{Result} The solutions agree to the plotting accuracy up to $t\approx15$ and are unrelated
 after $t\approx25$.
 \solstep{Interpretation} The Lorenz system is chaotic: small differences grow exponentially, here by
-roughly an order of magnitude every 2.5--3 time units. No tolerance can make a long-term prediction exact,
-because the initial state is never known to $10^{-8}$. For process models the lesson is milder but
-real: before trusting a simulation, check how sensitive the result is to the initial conditions and
-the solver settings.
+roughly an order of magnitude every 2.5--3 time units. No tolerance can make a long-term prediction
+exact, because the initial state is never known to $10^{-8}$. For process models the lesson is
+milder but real: before trusting a simulation, check how sensitive the result is to the initial
+conditions and the solver settings.
 \end{solution}
 
 \section*{Further reading}
