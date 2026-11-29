@@ -335,12 +335,28 @@ Solve \cref{ex:nlp-kkt} without $g_2$. Which point is optimal, and what is $\mu_
 graphically.
 \end{exercise}
 \begin{solution}
-\solstep{Approach} The unconstrained minimum $(2,1)$ violates $g_1$, so $g_1$ must be active:
-$x_2 = x_1^2$. Stationarity then gives two equations for $x_1$ and $\mu_1$.
-\solstep{Calculation} $2(x_1-2) + 2\mu_1x_1 = 0$ and $2(x_2-1) - \mu_1 = 0$. With $x_2 = x_1^2$
-the second gives $\mu_1 = 2(x_1^2-1)$; substituting into the first gives $2x_1^3 - x_1 - 2 = 0$,
-whose real root is $x_1 = 1.1654$. Hence $\vect x^* = (1.1654, 1.3581)$, $f^* = 0.8248$ and
-$\mu_1 = 0.716 > 0$. SLSQP returns the same point.
+\solstep{Model} Two continuous variables, a convex quadratic objective and one nonlinear
+inequality:
+\begin{equation*}
+  \min\; f = (x_1-2)^2 + (x_2-1)^2 \quad\text{s.t.}\quad g_1 = x_1^2 - x_2\le0 .
+\end{equation*}
+The KKT conditions are stationarity of the Lagrangian $L = f + \mu_1g_1$,
+$\nabla f + \mu_1\nabla g_1 = \vect 0$, feasibility $g_1\le0$, $\mu_1\ge0$, and complementarity
+$\mu_1g_1 = 0$.
+\solstep{Calculation} The unconstrained minimum $(2,1)$ violates $g_1$ ($4 - 1 > 0$), so $g_1$ must
+be active: $x_2 = x_1^2$. Stationarity reads
+\begin{equation*}
+  2(x_1-2) + 2\mu_1x_1 = 0, \qquad 2(x_2-1) - \mu_1 = 0 .
+\end{equation*}
+With $x_2 = x_1^2$ the second gives $\mu_1 = 2(x_1^2-1)$; substituting into the first gives
+$2x_1 - 4 + 4x_1^3 - 4x_1 = 0$, i.e.\ $2x_1^3 - x_1 - 2 = 0$, whose real root is $x_1 = 1.1654$.
+Hence $\vect x^* = (1.1654, 1.3581)$, $f^* = 0.8248$ and $\mu_1 = 2(1.3581 - 1) = 0.716 > 0$.
+SLSQP returns the same point:
+\begin{lstlisting}
+f = lambda x: (x[0] - 2)**2 + (x[1] - 1)**2
+r = minimize(f, [0, 0], method="SLSQP",
+             constraints=[{"type": "ineq", "fun": lambda x: x[1] - x[0]**2}])  # -g1 >= 0
+\end{lstlisting}
 \solstep{Result} The optimum moves along the parabola from $(1,1)$ to $(1.165, 1.358)$, and the
 objective falls from 1 to 0.825. In \cref{fig:nlp-kkt} this is the point where a contour circle
 around $(2,1)$ touches the parabola.
@@ -355,13 +371,20 @@ Use the multiplier of \cref{ex:nlp-kkt} to predict the change of $f^*$ when $g_2
 $x_1 + x_2\le2.1$. Check by re-solving. What happens for $x_1+x_2\le2.5$?
 \end{exercise}
 \begin{solution}
-\solstep{Approach} Relaxing $g_2\le0$ to $g_2\le\varepsilon$ changes the optimum by about
-$-\mu_2\varepsilon$, with $\mu_2 = 2/3$.
-\solstep{Calculation}
+\solstep{Model} The problem of \cref{ex:nlp-kkt} with the right-hand side of $g_2$ as a parameter
+$b$:
+\begin{equation*}
+  \min\; (x_1-2)^2 + (x_2-1)^2 \quad\text{s.t.}\quad x_1^2 - x_2\le0,\quad x_1 + x_2\le b .
+\end{equation*}
+At $b = 2$ the optimum is $(1,1)$, $f^* = 1$, with multipliers $\mu_1 = \mu_2 = 2/3$. The
+multiplier is the derivative of the optimal value with respect to the right-hand side,
+$\mathrm df^*/\mathrm db = -\mu_2$, so $\Delta f^*\approx-\mu_2(b - 2)$.
+\solstep{Calculation} Prediction and re-solution (SLSQP with the constraint
+$b - x_1 - x_2\ge0$):
 \begin{center}
 \begin{tabular}{lrrr}
 \toprule
-right-hand side & predicted $\Delta f^*$ & re-solved $\Delta f^*$ & new $\vect x^*$ \\
+$b$ & predicted $\Delta f^* = -\tfrac23(b-2)$ & re-solved $\Delta f^*$ & new $\vect x^*$ \\
 \midrule
 2.01 & $-0.0067$ & $-0.0066$ & (1.003, 1.007) \\
 2.1 & $-0.0667$ & $-0.0604$ & (1.033, 1.067) \\
@@ -372,7 +395,7 @@ right-hand side & predicted $\Delta f^*$ & re-solved $\Delta f^*$ & new $\vect x
 \solstep{Result} For 2.1 the prediction is $-0.067$, and re-solving gives $-0.060$. For small
 changes the agreement is excellent; for 2.5 the prediction is wrong by a factor of two.
 \solstep{Interpretation} The multiplier is a derivative. It is exact only in the limit, and the
-error grows with the curvature of $f^*(\varepsilon)$. Beyond $x_1+x_2 = 2.52$, the constraint becomes
+error grows with the curvature of $f^*(b)$. Beyond $x_1+x_2 = 2.52$, the constraint becomes
 inactive (\cref{exr:nlp-oneactive}) and relaxing it further gains nothing. As in LP
 (\cref{ch:duality}), a multiplier should always be quoted together with the range in which it is
 meaningful.
@@ -383,19 +406,26 @@ How many evaluations does golden-section search need to reduce an interval of le
 $\varepsilon$? Check your formula on \cref{ex:nlp-golden} with $\varepsilon = 10^{-6}$.
 \end{exercise}
 \begin{solution}
-\solstep{Approach} The first iteration costs two evaluations, every further one costs one and
-shrinks the interval by $\rho = 0.618$.
-\solstep{Calculation} After $k$ reductions the length is $\rho^kL_0\le\varepsilon$, so
-$k = \lceil\ln(\varepsilon/L_0)/\ln\rho\rceil$ and $n = 2 + k$. With $L_0 = 99$: for
-$\varepsilon = 10^{-3}$, $k = 24$ and $n = 26$; for $\varepsilon = 10^{-6}$, $k = 39$ and $n = 41$.
-The implementation in the notebook needs exactly 26 and 41 evaluations.
+\solstep{Model} A one-variable search on an interval $[a,b]$ of length $L_0$. Golden-section
+search keeps two interior points at the fractions $1-\rho$ and $\rho$ of the interval,
+$\rho = (\sqrt5-1)/2 = 0.618$; each iteration drops the part beyond the worse point, so the new
+interval is $\rho$ times the old one, and one of the old interior points is reused. In
+\cref{ex:nlp-golden} the yield of C is maximised over $\tau\in[1,100]$~min, so $L_0 = 99$~min.
+\solstep{Calculation} The first iteration costs two evaluations, every further one costs one. After
+$k$ reductions the length is $\rho^kL_0$, and the search stops when $\rho^kL_0\le\varepsilon$:
+\begin{equation*}
+  k = \left\lceil\frac{\ln(\varepsilon/L_0)}{\ln\rho}\right\rceil, \qquad n = 2 + k .
+\end{equation*}
+With $L_0 = 99$: for $\varepsilon = 10^{-3}$, $k = \lceil\ln(1.01\cdot10^{-5})/\ln0.618\rceil =
+\lceil23.9\rceil = 24$ and $n = 26$; for $\varepsilon = 10^{-6}$, $k = \lceil38.3\rceil = 39$ and
+$n = 41$. The implementation in the notebook needs exactly 26 and 41 evaluations.
 \solstep{Result} $n = 2 + \lceil\ln(\varepsilon/L_0)/\ln0.618\rceil$, which is 41 for
 $\varepsilon = 10^{-6}$.
 \solstep{Interpretation} Every additional decimal digit of accuracy costs
-$\ln10/\ln(1/0.618)\approx4.8$ evaluations, whatever the function. That is linear convergence. Brent's
-method uses the smoothness of the function and converges superlinearly near the optimum, which
-is why it needed only 14 evaluations in \cref{ex:nlp-golden}. For a yield, three or four digits
-of $\tau$ are more than the model accuracy justifies.
+$\ln10/\ln(1/0.618)\approx4.8$ evaluations, whatever the function. That is linear convergence.
+Brent's method uses the smoothness of the function and converges superlinearly near the optimum,
+which is why it needed only 14 evaluations in \cref{ex:nlp-golden}. For a yield, three or four
+digits of $\tau$ are more than the model accuracy justifies.
 \end{solution}
 
 \begin{exercise}[The effect of scaling][exr:nlp-scaling]
@@ -404,11 +434,33 @@ tolerances and the same eight starting points. Does SLSQP still find the optimum
 starting points?
 \end{exercise}
 \begin{solution}
-\solstep{Approach} Optimise directly over $(\tau, T, r)$ with bounds, and compare the result and
-the number of function evaluations with the scaled runs.
-\solstep{Calculation} The scaled runs reach $\Phi = 0.2781$ from all eight starts with 29--43
-evaluations. The unscaled runs need 60--132 evaluations. Seven reach the optimum, but one stops at
-$\tau = 16.3$~min, $T = 336.7$~K, $r = 1.27$ with $\Phi = 0.2763$.
+\solstep{Model} Decision variables: residence time $\tau$ [min], temperature $T$ [K] and feed ratio
+$r = c_{B0}/c_{A0}$ of the CSTR of \cref{sec:doe-case}. The objective is the margin
+\begin{equation*}
+  \max\;\Phi(\tau, T, r) = \frac{c_C}{c_{A0}} - 0.2\,(r - 1) - 0.005\,\tau
+  \quad\text{s.t.}\quad 1\le\tau\le60,\quad 320\le T\le370,\quad 1\le r\le3,
+\end{equation*}
+where $c_C$ follows from the steady-state balances, with $c_{A0} = 1$~mol/L and
+$c_{B0} = rc_{A0}$:
+\begin{gather*}
+  c_{A0} - c_A = \tau k_1c_Ac_B,\qquad c_B = c_{B0} - (c_{A0} - c_A),\qquad
+  c_C = \frac{c_{A0} - c_A}{1 + \tau k_2},\\
+  k_i = k_{i,\mathrm{ref}}\,e^{-\frac{E_i}{R}\left(\frac1T - \frac1{340}\right)},
+\end{gather*}
+$k_{1,\mathrm{ref}} = 0.10$~L/(mol\,min), $k_{2,\mathrm{ref}} = 0.02$~min$^{-1}$, $E_1 = 50$ and
+$E_2 = 90$~kJ/mol. In \cref{sec:nlp-cstr} the optimiser works on scaled variables
+$u_i = (x_i - l_i)/(h_i - l_i)\in[0,1]$, $l_i$ and $h_i$ being the bounds; here it works on
+$(\tau, T, r)$ directly.
+\solstep{Calculation}
+\begin{lstlisting}
+m = CSTRModel()
+for x0 in starts:                          # the same eight random starting points
+    r = minimize(lambda x: -m.margin(*x), x0, method="SLSQP",
+                 bounds=[(1, 60), (320, 370), (1, 3)])
+\end{lstlisting}
+The scaled runs reach $\Phi = 0.2781$ from all eight starts with 29--43 evaluations. The unscaled
+runs need 60--132 evaluations. Seven reach the optimum, but one stops at $\tau = 16.3$~min,
+$T = 336.7$~K, $r = 1.27$ with $\Phi = 0.2763$.
 \solstep{Result} Without scaling, SLSQP is two to three times slower, and one run in eight stops
 early, 0.7\,\% below the optimum.
 \solstep{Interpretation} The early stop lies on the ridge of \cref{fig:nlp-ridge}, where the
@@ -424,11 +476,25 @@ Fit the population data from 1790 to 1950 only and predict 2000. Compare the pre
 with the standard errors.
 \end{exercise}
 \begin{solution}
-\solstep{Approach} Repeat the least-squares fit on the first 17 points, propagate the parameter
-covariance to the prediction, $\sigma_P^2 = \nabla_pP\T\mat C\,\nabla_pP$, and compare with the
-census.
-\solstep{Calculation} The fit gives $K = 200\pm6$ million, $r = 0.0308\pm0.0008$~1/year and
-$t_0 = 1916\pm2$. The prediction for 2000 is $186\pm4$ million; the census gave 281.4 million.
+\solstep{Model} The logistic model of \cref{ex:nlp-logistic}, $P(t;\vect p) = K/(1 +
+e^{-r(t - t_0)})$, with parameters $\vect p = (K, r, t_0)$ [million, 1/year, year], fitted by
+nonlinear least squares to the census populations $P_i$ of 1790, 1800, \dots, 1950 (17 points:
+3.9, 5.3, 7.2, 9.6, 12.9, 17.1, 23.2, 31.4, 38.6, 50.2, 62.9, 76.0, 92.0, 105.7, 122.8, 131.7 and
+150.7 million):
+\begin{equation*}
+  \min_{\vect p}\;\sum_{i=1}^{17}\bigl[P(t_i;\vect p) - P_i\bigr]^2 .
+\end{equation*}
+The parameter covariance is $\mat C = s^2(\mat J\T\mat J)^{-1}$ with the Jacobian $\mat J$ of the
+residuals and $s^2 = \sum\text{res}^2/(17 - 3)$; the standard error of a prediction is
+$\sigma_P = \sqrt{\nabla_{\vect p}P\T\mat C\,\nabla_{\vect p}P}$.
+\solstep{Calculation}
+\begin{lstlisting}
+fit = least_squares(lambda p: model(p, year) - pop, x0=[300, 0.02, 1950])
+J = fit.jac; s2 = (fit.fun**2).sum() / (len(pop) - 3); C = s2 * np.linalg.inv(J.T @ J)
+\end{lstlisting}
+The fit gives $K = 200\pm6$ million, $r = 0.0308\pm0.0008$~1/year and $t_0 = 1916\pm2$. The
+prediction for 2000 is $P = 200/(1 + e^{-0.0308\cdot84}) = 186\pm4$ million; the census gave
+281.4 million.
 \solstep{Result} The prediction is 95 million too low, about 25 standard errors
 (\cref{fig:nlp-extrap}).
 \solstep{Interpretation} The 1950 data were well described by a logistic curve that was
@@ -451,14 +517,27 @@ needed. The same holds for kinetic models extrapolated to new temperatures.
 Minimise $f = x_1^2 + x_2^2 + x_3^2$ subject to $x_1 + x_2 + 3x_3 = 2$ and $5x_1 + 2x_2 + x_3 = 5$.
 \end{exercise}
 \begin{solution}
-\solstep{Approach} Form the Lagrange function
-$L = x_1^2 + x_2^2 + x_3^2 + \mu_1(x_1 + x_2 + 3x_3 - 2) + \mu_2(5x_1 + 2x_2 + x_3 - 5)$ and set its
-five partial derivatives to zero. Because $f$ is quadratic and the constraints are linear, this is a
-linear system.
-\solstep{Calculation} $2x_1 + \mu_1 + 5\mu_2 = 0$, $2x_2 + \mu_1 + 2\mu_2 = 0$,
-$2x_3 + 3\mu_1 + \mu_2 = 0$ and the two constraints give
-$\vect x^* = (0.8043, 0.3478, 0.2826)$, $\vect\mu^* = (-0.0870, -0.3043)$, $f^* = 0.8478$. The
-Hessian of $f$ is $2\mat I$, positive definite.
+\solstep{Model} Three continuous variables, a convex quadratic objective and two linear equality
+constraints:
+\begin{equation*}
+  \min\; f = x_1^2 + x_2^2 + x_3^2 \quad\text{s.t.}\quad h_1 = x_1 + x_2 + 3x_3 - 2 = 0,\quad
+  h_2 = 5x_1 + 2x_2 + x_3 - 5 = 0 .
+\end{equation*}
+With one multiplier per equality, the Lagrange function is
+$L = x_1^2 + x_2^2 + x_3^2 + \mu_1(x_1 + x_2 + 3x_3 - 2) + \mu_2(5x_1 + 2x_2 + x_3 - 5)$, and the
+candidates satisfy $\nabla L = \vect 0$ with respect to $x_1, x_2, x_3, \mu_1, \mu_2$.
+\solstep{Calculation} The five partial derivatives give a linear system, because $f$ is quadratic and
+the constraints are linear:
+\begin{equation*}
+  2x_1 + \mu_1 + 5\mu_2 = 0,\quad 2x_2 + \mu_1 + 2\mu_2 = 0,\quad 2x_3 + 3\mu_1 + \mu_2 = 0,\quad
+  h_1 = 0,\quad h_2 = 0 .
+\end{equation*}
+\begin{lstlisting}
+A = [[2, 0, 0, 1, 5], [0, 2, 0, 1, 2], [0, 0, 2, 3, 1], [1, 1, 3, 0, 0], [5, 2, 1, 0, 0]]
+x1, x2, x3, mu1, mu2 = np.linalg.solve(A, [0, 0, 0, 2, 5])
+\end{lstlisting}
+The solution is $\vect x^* = (0.8043, 0.3478, 0.2826)$, $\vect\mu^* = (-0.0870, -0.3043)$ and
+$f^* = 0.8478$. The Hessian of $f$ is $2\mat I$, positive definite.
 \solstep{Result} The stationary point is the global minimum, $f^* = 0.848$.
 \solstep{Interpretation} Geometrically, $\vect x^*$ is the point of the line where the two planes
 intersect that is closest to the origin, and $\nabla f = 2\vect x^*$ is a combination of the two
@@ -473,13 +552,25 @@ A company spends 10\,000~\$ on advertising. A minute of television costs 3000~\$
 $f = -2x^2 - y^2 + xy + 8x + 3y$ (in $10^3$~\$). How should the budget be split?
 \end{exercise}
 \begin{solution}
-\solstep{Approach} Maximise $f$ subject to $3x + y = 10$ with a Lagrange multiplier, then check the
-second-order condition on the constraint line.
-\solstep{Calculation} $\partial L/\partial x = -4x + y + 8 - 3\mu = 0$,
-$\partial L/\partial y = -2y + x + 3 - \mu = 0$, $3x + y = 10$ give $x = 2.464$, $y = 2.607$,
-$\mu = 0.25$ and $f = 15.02$. Along the constraint, $\vect d = (1, -3)$, and
-$\vect d\T\mat H\vect d = -28 < 0$, so the point is a maximum. Without the budget, the maximum would
-be at $(2.714, 2.857)$ with $f = 15.14$, costing 11\,000~\$.
+\solstep{Model} Decision variables: $x$, minutes of television, and $y$, minutes of radio
+advertising. The objective is the revenue [$10^3$~\$], and the whole budget of 10\,000~\$ is spent
+(3000~\$ per minute of television, 1000~\$ per minute of radio):
+\begin{equation*}
+  \max\; f = -2x^2 - y^2 + xy + 8x + 3y \quad\text{s.t.}\quad 3x + y = 10 .
+\end{equation*}
+Lagrange function: $L = -2x^2 - y^2 + xy + 8x + 3y - \mu(3x + y - 10)$.
+\solstep{Calculation} Stationarity and the constraint give a linear system:
+\begin{equation*}
+  \frac{\partial L}{\partial x} = -4x + y + 8 - 3\mu = 0,\quad
+  \frac{\partial L}{\partial y} = -2y + x + 3 - \mu = 0,\quad 3x + y = 10,
+\end{equation*}
+whose solution is $x = 2.464$, $y = 2.607$, $\mu = 0.25$, with
+$f = -2\cdot2.464^2 - 2.607^2 + 2.464\cdot2.607 + 8\cdot2.464 + 3\cdot2.607 = 15.02$. Along the
+constraint the feasible direction is $\vect d = (1, -3)$, and with the Hessian
+$\mat H = \left[\begin{smallmatrix}-4&1\\1&-2\end{smallmatrix}\right]$,
+$\vect d\T\mat H\vect d = -4 - 6 - 18 = -28 < 0$, so the point is a maximum. Without the budget,
+$\nabla f = \vect 0$ gives $(2.714, 2.857)$ with $f = 15.14$, costing
+$3\cdot2.714 + 2.857 = 11$ thousand dollars.
 \solstep{Result} 2.46 minutes of television and 2.61 minutes of radio; revenue 15\,018~\$.
 \solstep{Interpretation} The multiplier $\mu = 0.25$ says that one more thousand dollars of budget
 would raise the revenue by about 250~\$, so near the optimum advertising barely pays for itself. The
@@ -492,14 +583,23 @@ Find and classify the stationary points of (a) $f = 1/x + 1/y + xy$ ($x, y > 0$)
 (b) $f = x^3 - 3xy + y^3$, and (c) $f = xy + yz + zx$ subject to $x + y + z = 3$.
 \end{exercise}
 \begin{solution}
-\solstep{Approach} Set the gradient (or the gradient of the Lagrange function) to zero, then look at
-the eigenvalues of the Hessian; for (c) use the Hessian projected on the constraint plane.
-\solstep{Calculation} (a) $-1/x^2 + y = 0$, $-1/y^2 + x = 0$ give $x = y = 1$; the Hessian
-$\left[\begin{smallmatrix}2&1\\1&2\end{smallmatrix}\right]$ has eigenvalues 3 and 1. (b) $3x^2 = 3y$ and
-$3y^2 = 3x$ give $(0,0)$ and $(1,1)$; the Hessians have eigenvalues $\pm3$ and 9, 3. (c)
-$y + z = x + z = x + y = \mu$ gives $x = y = z = 1$, $f = 3$; the Hessian
-$\left[\begin{smallmatrix}0&1&1\\1&0&1\\1&1&0\end{smallmatrix}\right]$ is indefinite, but projected on the plane
-$x + y + z = 3$ its eigenvalues are $-1$ and $-3$.
+\solstep{Model} Three problems: (a) $\min f = 1/x + 1/y + xy$ on $x, y > 0$; (b) the stationary
+points of $f = x^3 - 3xy + y^3$ on $\mathbb R^2$; (c) $\operatorname{opt} f = xy + yz + zx$ subject
+to $h = x + y + z - 3 = 0$. A stationary point satisfies $\nabla f = \vect 0$ (in (c)
+$\nabla f = \mu\nabla h$); it is classified by the eigenvalues of the Hessian, in (c) by those of the
+Hessian restricted to the constraint plane, i.e.\ to the directions $\vect d$ with
+$\nabla h\T\vect d = 0$.
+\solstep{Calculation} (a) $\partial f/\partial x = -1/x^2 + y = 0$ and $\partial f/\partial y =
+-1/y^2 + x = 0$ give $y = 1/x^2$ and $x = x^4$, so $x = y = 1$; the Hessian
+$\left[\begin{smallmatrix}2/x^3&1\\1&2/y^3\end{smallmatrix}\right] =
+\left[\begin{smallmatrix}2&1\\1&2\end{smallmatrix}\right]$ has eigenvalues 3 and 1. (b) $3x^2 = 3y$ and
+$3y^2 = 3x$ give $x^4 = x$, so $(0,0)$ and $(1,1)$; the Hessian
+$\left[\begin{smallmatrix}6x&-3\\-3&6y\end{smallmatrix}\right]$ has eigenvalues $\pm3$ at $(0,0)$ and
+9, 3 at $(1,1)$. (c) $y + z = x + z = x + y = \mu$ gives $x = y = z = 1$, $f = 3$; the Hessian
+$\mat H = \left[\begin{smallmatrix}0&1&1\\1&0&1\\1&1&0\end{smallmatrix}\right]$ is indefinite
+(eigenvalues 2, $-1$, $-1$). On the constraint plane, however, only directions with
+$d_1 + d_2 + d_3 = 0$ are allowed, and for these $\mat H\vect d = (d_2 + d_3, d_1 + d_3, d_1 + d_2)
+= -\vect d$: the restricted Hessian is $-\mat I$, with the eigenvalue $-1$ twice.
 \solstep{Result} (a) Minimum at $(1,1)$, $f = 3$. (b) Saddle point at $(0,0)$, minimum at $(1,1)$
 with $f = -1$. (c) Constrained maximum at $(1,1,1)$, $f = 3$.
 \solstep{Interpretation} The gradient condition only finds candidates; the curvature decides. Case
@@ -513,14 +613,21 @@ dichotomous search ($\delta = 10^{-4}$) and with the golden-section search. (b) 
 method to $f(x) = x^2 + 2x - 2$ and to $f(x, y) = x^2 - 2xy + 2y^2 + 10$.
 \end{exercise}
 \begin{solution}
-\solstep{Approach} The dichotomous search evaluates two points $\delta$ apart around the midpoint and
-halves the interval with two evaluations; the golden-section search reuses one point per step.
-Newton's method takes $\vect x_{k+1} = \vect x_k - \mat H^{-1}\nabla f$.
-\solstep{Calculation} (a) Dichotomous search: 28 evaluations, $x^* = 0.8334$; golden section: 22
-evaluations, $x^* = 0.8335$; exact $x^* = 5/6$, $f^* = 4.917$. (b) $f' = 2x + 2$, $f'' = 2$: from any
-start one step lands on $x^* = -1$. For the two-variable function
-$\nabla f = (2x - 2y, -2x + 4y)$, $\mat H = \left[\begin{smallmatrix}2&-2\\-2&4\end{smallmatrix}\right]$ (positive
-definite): one step from any start gives $(0,0)$, $f^* = 10$.
+\solstep{Model} (a) A one-variable problem, $\min f(x) = 3x^2 - 5x + 7$ on $[-5, 5]$, to be
+narrowed to a final interval of length $10^{-3}$. (b) Unconstrained minimisation of
+$f(x) = x^2 + 2x - 2$ and of $f(x, y) = x^2 - 2xy + 2y^2 + 10$ by Newton's method,
+$\vect x_{k+1} = \vect x_k - \mat H(\vect x_k)^{-1}\nabla f(\vect x_k)$.
+\solstep{Calculation} (a) The dichotomous search evaluates $f$ at $m\pm\delta/2$ around the midpoint
+$m$ and keeps the half on the better side: two evaluations per halving. Starting from $L_0 = 10$,
+$k$ halvings give about $L_0/2^k$, so $k = 14$ halvings ($10/2^{14} = 6\cdot10^{-4}$) and 28
+evaluations. The golden-section search shrinks the interval by 0.618 per evaluation and needs
+$2 + \lceil\ln(10^{-4})/\ln0.618\rceil = 2 + 20 = 22$ evaluations. They return $x^* = 0.8334$ and
+0.8335; the exact minimum is $f'(x) = 6x - 5 = 0$, $x^* = 5/6$, $f^* = 4.917$.
+(b) For $f = x^2 + 2x - 2$: $f' = 2x + 2$, $f'' = 2$, so $x_1 = x_0 - (2x_0 + 2)/2 = -1$ from any
+start. For the two-variable function $\nabla f = (2x - 2y, -2x + 4y)$ and
+$\mat H = \left[\begin{smallmatrix}2&-2\\-2&4\end{smallmatrix}\right]$ (positive definite, eigenvalues
+$3\pm\sqrt5$): one step $\vect x_1 = \vect x_0 - \mat H^{-1}\nabla f(\vect x_0)$ gives $(0,0)$ from
+any start, $f^* = 10$.
 \solstep{Result} Golden section needs about 20\,\% fewer evaluations than the dichotomous search;
 Newton's method solves a quadratic in one step.
 \solstep{Interpretation} Each golden-section step costs one evaluation and shrinks the interval by
@@ -536,13 +643,26 @@ The world population was 2.56, 3.04, 3.71, 4.45, 5.28, 6.08, 6.85 and 7.58 billi
 a logistic model to the data up to 2020 and compare their predictions for 2050.
 \end{exercise}
 \begin{solution}
-\solstep{Approach} Exponential: linear regression of $\ln P$ on $t$. Logistic:
-$P = K/(1 + e^{-r(t - t_0)})$ by \texttt{least\_squares} from $(K, r, t_0) = (12, 0.03, 2000)$,
-as in \cref{ex:nlp-logistic}.
-\solstep{Calculation} Exponential: growth rate 1.59\,\%/year, prediction for 2050 13.0 billion.
+\solstep{Model} Data: world population $P_i$ [billion] in $t_i$ = 1950, 1960, \dots, 2020: 2.56,
+3.04, 3.71, 4.45, 5.28, 6.08, 6.85 and 7.58. Two models are fitted by least squares,
+$\min_{\vect p}\sum_i[P(t_i;\vect p) - P_i]^2$:
+\begin{equation*}
+  \text{exponential: } P = P_0e^{g(t - 1950)}, \qquad
+  \text{logistic: } P = \frac{K}{1 + e^{-r(t - t_0)}} .
+\end{equation*}
+The exponential model becomes linear after taking logarithms, $\ln P = \ln P_0 + g(t - 1950)$, and
+is fitted by linear regression; the logistic one is nonlinear in $(K, r, t_0)$.
+\solstep{Calculation}
+\begin{lstlisting}
+g, lnP0 = np.polyfit(t - 1950, np.log(P), 1)
+fit = least_squares(lambda p: p[0] / (1 + np.exp(-p[1] * (t - p[2]))) - P,
+                    x0=[12, 0.03, 2000])
+\end{lstlisting}
+Exponential: growth rate $g = 1.59$\,\%/year, prediction for 2050 $P_0e^{100g} = 13.0$ billion.
 Logistic: $K = 11.6\pm0.5$ billion, $r = 0.0276\pm0.0010$~1/year, $t_0 = 1997\pm3$, root-mean-square
-residual 0.033 billion; prediction for 2050 9.44 billion. Fitted to all eleven points, including the
-projections, the logistic model gives $K = 11.4\pm0.1$ billion.
+residual 0.033 billion; prediction for 2050 $K/(1 + e^{-r(2050 - t_0)}) = 9.44$ billion. Fitted
+to all eleven points, including the projections 8.25, 8.85 and 9.35 billion for 2030--2050, the
+logistic model gives $K = 11.4\pm0.1$ billion.
 \solstep{Result} The logistic model predicts 9.4 billion for 2050, within 1\,\% of the UN
 projection; the exponential model predicts 13.0 billion.
 \solstep{Interpretation} Both models fit the past reasonably, but only the logistic one has the right

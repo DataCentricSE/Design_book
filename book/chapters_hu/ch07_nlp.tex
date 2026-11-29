@@ -340,14 +340,30 @@ Oldja meg \azr{ex:nlp-kkt}.~példát $g_2$ nélkül! Melyik pont optimális, és
 Ellenőrizze grafikusan!
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} A feltétel nélküli $(2;1)$ minimum sérti $g_1$-et, így $g_1$-nek aktívnak kell
-lennie: $x_2 = x_1^2$. A stacionaritás ekkor két egyenletet ad $x_1$-re és $\mu_1$-re.
-\solstep{Számítás} $2(x_1-2) + 2\mu_1x_1 = 0$ és $2(x_2-1) - \mu_1 = 0$. $x_2 = x_1^2$-tel a második
-$\mu_1 = 2(x_1^2-1)$-et adja; az elsőbe helyettesítve $2x_1^3 - x_1 - 2 = 0$, amelynek valós gyöke
-$x_1 = 1{,}1654$. Így $\vect x^* = (1{,}1654; 1{,}3581)$, $f^* = 0{,}8248$ és
-$\mu_1 = 0{,}716 > 0$. Az SLSQP ugyanezt a pontot adja.
-\solstep{Eredmény} Az optimum a parabola mentén $(1;1)$-ből $(1{,}165; 1{,}358)$-ba mozdul, a
-célfüggvény 1-ről 0,825-re csökken. \Azr{fig:nlp-kkt}.~ábrán ez az a pont, ahol egy $(2;1)$ körüli
+\solstep{Modell} Két folytonos változó, konvex kvadratikus célfüggvény és egy nemlineáris
+egyenlőtlenség:
+\begin{equation*}
+  \min\; f = (x_1-2)^2 + (x_2-1)^2 \quad\text{f.h.}\quad g_1 = x_1^2 - x_2\le0 .
+\end{equation*}
+A KKT-feltételek: a Lagrange-függvény, $L = f + \mu_1g_1$ stacionaritása,
+$\nabla f + \mu_1\nabla g_1 = \vect 0$, a megengedettség, $g_1\le0$, $\mu_1\ge0$, és a
+komplementaritás, $\mu_1g_1 = 0$.
+\solstep{Számítás} A feltétel nélküli $(2;\ 1)$ minimum sérti $g_1$-et ($4 - 1 > 0$), így $g_1$-nek
+aktívnak kell lennie: $x_2 = x_1^2$. A stacionaritás:
+\begin{equation*}
+  2(x_1-2) + 2\mu_1x_1 = 0, \qquad 2(x_2-1) - \mu_1 = 0 .
+\end{equation*}
+$x_2 = x_1^2$-tel a második $\mu_1 = 2(x_1^2-1)$-et adja; az elsőbe helyettesítve
+$2x_1 - 4 + 4x_1^3 - 4x_1 = 0$, azaz $2x_1^3 - x_1 - 2 = 0$, amelynek valós gyöke $x_1 = 1{,}1654$.
+Így $\vect x^* = (1{,}1654;\ 1{,}3581)$, $f^* = 0{,}8248$ és $\mu_1 = 2(1{,}3581 - 1) = 0{,}716 > 0$.
+Az SLSQP ugyanezt a pontot adja:
+\begin{lstlisting}
+f = lambda x: (x[0] - 2)**2 + (x[1] - 1)**2
+r = minimize(f, [0, 0], method="SLSQP",
+             constraints=[{"type": "ineq", "fun": lambda x: x[1] - x[0]**2}])  # -g1 >= 0
+\end{lstlisting}
+\solstep{Eredmény} Az optimum a parabola mentén $(1;\ 1)$-ből $(1{,}165;\ 1{,}358)$-ba mozdul, a
+célfüggvény 1-ről 0,825-re csökken. \Azr{fig:nlp-kkt}.~ábrán ez az a pont, ahol egy $(2;\ 1)$ körüli
 szintvonal-kör érinti a parabolát.
 \solstep{Értelmezés} Az új pontban $x_1 + x_2 = 2{,}52$: pontosan abban a tartományban van, amelyet
 $g_2$ levágott. Egy aktív feltétel esetén $-\nabla f$ párhuzamos $\nabla g_1$-gyel, így a szintvonal
@@ -360,13 +376,18 @@ megoldást.
 $x_1 + x_2\le2{,}1$-re lazítjuk! Ellenőrizze újramegoldással! Mi történik $x_1+x_2\le2{,}5$ esetén?
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} A $g_2\le0$ feltétel $g_2\le\varepsilon$-ra lazítása az optimumot kb.\
-$-\mu_2\varepsilon$-nal változtatja meg, ahol $\mu_2 = 2/3$.
-\solstep{Számítás}
+\solstep{Modell} \Azr{ex:nlp-kkt}.~példa feladata, $g_2$ jobb oldalát $b$ paraméterként kezelve:
+\begin{equation*}
+  \min\; (x_1-2)^2 + (x_2-1)^2 \quad\text{f.h.}\quad x_1^2 - x_2\le0,\quad x_1 + x_2\le b .
+\end{equation*}
+$b = 2$ mellett az optimum $(1;\ 1)$, $f^* = 1$, a multiplikátorok $\mu_1 = \mu_2 = 2/3$. A
+multiplikátor az optimális érték jobb oldal szerinti deriváltja, $\mathrm df^*/\mathrm db = -\mu_2$,
+így $\Delta f^*\approx-\mu_2(b - 2)$.
+\solstep{Számítás} Becslés és újramegoldás (SLSQP a $b - x_1 - x_2\ge0$ feltétellel):
 \begin{center}
 \begin{tabular}{lrrr}
 \toprule
-jobb oldal & becsült $\Delta f^*$ & újramegoldott $\Delta f^*$ & új $\vect x^*$ \\
+$b$ & becsült $\Delta f^* = -\tfrac23(b-2)$ & újramegoldott $\Delta f^*$ & új $\vect x^*$ \\
 \midrule
 2,01 & $-0{,}0067$ & $-0{,}0066$ & (1,003; 1,007) \\
 2,1 & $-0{,}0667$ & $-0{,}0604$ & (1,033; 1,067) \\
@@ -376,7 +397,7 @@ jobb oldal & becsült $\Delta f^*$ & újramegoldott $\Delta f^*$ & új $\vect x^
 \end{center}
 \solstep{Eredmény} 2,1-re a becslés $-0{,}067$, az újramegoldás $-0{,}060$-at ad. Kis változásokra az
 egyezés kiváló; 2,5-re a becslés kétszeresen téved.
-\solstep{Értelmezés} A multiplikátor derivált. Csak határértékben pontos, és a hiba $f^*(\varepsilon)$
+\solstep{Értelmezés} A multiplikátor derivált. Csak határértékben pontos, és a hiba $f^*(b)$
 görbületével nő. $x_1+x_2 = 2{,}52$ fölött a feltétel inaktívvá válik (\ref{exr:nlp-oneactive}.~feladat),
 és további lazítása semmit sem hoz. Ahogy az LP-ben (\ref{ch:duality}.~fejezet), egy multiplikátort
 mindig azzal a tartománnyal együtt kell megadni, amelyben értelmes.
@@ -388,17 +409,26 @@ $\varepsilon$-ra szűkítsen? Ellenőrizze a képletet \azr{ex:nlp-golden}.~pél
 $\varepsilon = 10^{-6}$ mellett!
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} Az első iteráció két kiértékelésbe kerül, minden további egybe, és
-$\rho = 0{,}618$-szorosára szűkíti az intervallumot.
-\solstep{Számítás} $k$ szűkítés után a hossz $\rho^kL_0\le\varepsilon$, így
-$k = \lceil\ln(\varepsilon/L_0)/\ln\rho\rceil$ és $n = 2 + k$. $L_0 = 99$ esetén:
-$\varepsilon = 10^{-3}$-ra $k = 24$ és $n = 26$; $\varepsilon = 10^{-6}$-ra $k = 39$ és $n = 41$. A
-notebookbeli megvalósításnak pontosan 26, illetve 41 kiértékelés kell.
+\solstep{Modell} Egyváltozós keresés egy $L_0$ hosszú $[a;\ b]$ intervallumon. Az aranymetszéses
+keresés két belső pontot tart az intervallum $1-\rho$ és $\rho$ hányadánál,
+$\rho = (\sqrt5-1)/2 = 0{,}618$; minden iteráció elhagyja a rosszabb pont túloldali részét, így az új
+intervallum a réginek $\rho$-szorosa, és a régi belső pontok egyikét újra felhasználja.
+\Azr{ex:nlp-golden}.~példában C kitermelését maximalizáljuk $\tau\in[1;\ 100]$~min felett, így
+$L_0 = 99$~min.
+\solstep{Számítás} Az első iteráció két kiértékelésbe kerül, minden további egybe. $k$ szűkítés után
+a hossz $\rho^kL_0$, és a keresés akkor áll meg, ha $\rho^kL_0\le\varepsilon$:
+\begin{equation*}
+  k = \left\lceil\frac{\ln(\varepsilon/L_0)}{\ln\rho}\right\rceil, \qquad n = 2 + k .
+\end{equation*}
+$L_0 = 99$ esetén: $\varepsilon = 10^{-3}$-ra $k = \lceil\ln(1{,}01\cdot10^{-5})/\ln0{,}618\rceil =
+\lceil23{,}9\rceil = 24$ és $n = 26$; $\varepsilon = 10^{-6}$-ra $k = \lceil38{,}3\rceil = 39$ és
+$n = 41$. A notebookbeli megvalósításnak pontosan 26, illetve 41 kiértékelés kell.
 \solstep{Eredmény} $n = 2 + \lceil\ln(\varepsilon/L_0)/\ln0{,}618\rceil$, ami
 $\varepsilon = 10^{-6}$-ra 41.
 \solstep{Értelmezés} Minden további tizedesjegy pontosság $\ln10/\ln(1/0{,}618)\approx4{,}8$
 kiértékelésbe kerül, bármilyen is a függvény. Ez lineáris konvergencia. Brent módszere kihasználja a
-függvény simaságát, és az optimum közelében szuperlineárisan konvergál; ezért kellett \azr{ex:nlp-golden}.~példában csak 14 kiértékelés. Egy kitermelésnél $\tau$ három-négy jegye már
+függvény simaságát, és az optimum közelében szuperlineárisan konvergál; ezért kellett
+\azr{ex:nlp-golden}.~példában csak 14 kiértékelés. Egy kitermelésnél $\tau$ három-négy jegye már
 több, mint amennyit a modell pontossága indokol.
 \end{solution}
 
@@ -408,19 +438,39 @@ toleranciájú SLSQP-vel, ugyanabból a nyolc kezdőpontból! Minden kezdőpontb
 optimumot?
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} Optimalizáljunk közvetlenül $(\tau, T, r)$ szerint korlátokkal, és hasonlítsuk
-össze az eredményt és a függvénykiértékelések számát a skálázott futásokkal.
-\solstep{Számítás} A skálázott futások mind a nyolc kezdőpontból elérik a $\Phi = 0{,}2781$ értéket
-29--43 kiértékeléssel. A skálázatlan futásoknak 60--132 kiértékelés kell. Hét eléri az optimumot,
-de egy megáll a $\tau = 16{,}3$~min, $T = 336{,}7$~K, $r = 1{,}27$ pontban $\Phi = 0{,}2763$
-értékkel.
+\solstep{Modell} Döntési változók: \azr{sec:doe-case}.~szakasz CSTR-jének $\tau$ tartózkodási ideje
+[min], $T$ hőmérséklete [K] és $r = c_{B0}/c_{A0}$ betáplálási aránya. A cél a fedezet:
+\begin{equation*}
+  \max\;\Phi(\tau, T, r) = \frac{c_C}{c_{A0}} - 0{,}2\,(r - 1) - 0{,}005\,\tau
+  \quad\text{f.h.}\quad 1\le\tau\le60,\quad 320\le T\le370,\quad 1\le r\le3,
+\end{equation*}
+ahol $c_C$ a stacionárius mérlegekből adódik, $c_{A0} = 1$~mol/L és $c_{B0} = rc_{A0}$ mellett:
+\begin{gather*}
+  c_{A0} - c_A = \tau k_1c_Ac_B,\qquad c_B = c_{B0} - (c_{A0} - c_A),\qquad
+  c_C = \frac{c_{A0} - c_A}{1 + \tau k_2},\\
+  k_i = k_{i,\mathrm{ref}}\,e^{-\frac{E_i}{R}\left(\frac1T - \frac1{340}\right)},
+\end{gather*}
+$k_{1,\mathrm{ref}} = 0{,}10$~L/(mol\,min), $k_{2,\mathrm{ref}} = 0{,}02$~min$^{-1}$, $E_1 = 50$ és
+$E_2 = 90$~kJ/mol. \Azr{sec:nlp-cstr}.~szakaszban az optimalizáló skálázott változókkal dolgozik,
+$u_i = (x_i - l_i)/(h_i - l_i)\in[0;\ 1]$, ahol $l_i$ és $h_i$ a korlátok; itt közvetlenül
+$(\tau, T, r)$-rel.
+\solstep{Számítás}
+\begin{lstlisting}
+m = CSTRModel()
+for x0 in starts:                          # ugyanaz a nyolc veletlen kezdopont
+    r = minimize(lambda x: -m.margin(*x), x0, method="SLSQP",
+                 bounds=[(1, 60), (320, 370), (1, 3)])
+\end{lstlisting}
+A skálázott futások mind a nyolc kezdőpontból elérik a $\Phi = 0{,}2781$ értéket 29--43
+kiértékeléssel. A skálázatlan futásoknak 60--132 kiértékelés kell. Hét eléri az optimumot, de egy
+megáll a $\tau = 16{,}3$~min, $T = 336{,}7$~K, $r = 1{,}27$ pontban $\Phi = 0{,}2763$ értékkel.
 \solstep{Eredmény} Skálázás nélkül az SLSQP két-háromszor lassabb, és nyolc futásból egy idő előtt,
 0,7\,\%-kal az optimum alatt megáll.
 \solstep{Értelmezés} A korai megállás \azr{fig:nlp-ridge}.~ábra gerincén van, ahol a fedezet nagyon
 lapos. Skálázatlan változókban az 1~K-es és az $r$-ben vett 1-es lépést egyformán nagynak tekintjük,
 noha az egyik $T$ tartományának 2\,\%-a, a másik $r$ tartományának 50\,\%-a. A kvázi-Newton
 Hesse-mátrix rosszul kondicionált, a gerinc menti lépések aprók, és az $f$ változására vonatkozó
-leállási teszt az optimum elérése előtt teljesül. Ha minden változót $[0,1]$-re skálázunk, az egy
+leállási teszt az optimum elérése előtt teljesül. Ha minden változót $[0;\ 1]$-re skálázunk, az egy
 sornyi kód, és megszünteti a problémát.
 \end{solution}
 
@@ -429,12 +479,25 @@ Illessze a népességi adatokat csak 1790 és 1950 között, és jelezze előre 
 az előrejelzés hibáját a standard hibákkal!
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} Ismételjük meg a legkisebb négyzetes illesztést az első 17 ponton, terjesszük
-ki a paraméter-kovarianciát az előrejelzésre, $\sigma_P^2 = \nabla_pP\T\mat C\,\nabla_pP$, és vessük
-össze a népszámlálással.
-\solstep{Számítás} Az illesztés $K = 200\pm6$ milliót, $r = 0{,}0308\pm0{,}0008$~1/évet és
-$t_0 = 1916\pm2$-t ad. A 2000-re adott előrejelzés $186\pm4$ millió; a népszámlálás 281,4 milliót
-adott.
+\solstep{Modell} \Azr{ex:nlp-logistic}.~példa logisztikus modellje,
+$P(t;\vect p) = K/(1 + e^{-r(t - t_0)})$, $\vect p = (K, r, t_0)$ [millió, 1/év, év]
+paraméterekkel, nemlineáris legkisebb négyzetes illesztéssel az 1790, 1800, \dots, 1950-es
+népszámlálási $P_i$ adatokra (17 pont: 3,9, 5,3, 7,2, 9,6, 12,9, 17,1, 23,2, 31,4, 38,6, 50,2, 62,9,
+76,0, 92,0, 105,7, 122,8, 131,7 és 150,7 millió):
+\begin{equation*}
+  \min_{\vect p}\;\sum_{i=1}^{17}\bigl[P(t_i;\vect p) - P_i\bigr]^2 .
+\end{equation*}
+A paraméter-kovariancia $\mat C = s^2(\mat J\T\mat J)^{-1}$, ahol $\mat J$ a maradékok
+Jacobi-mátrixa és $s^2 = \sum\text{maradék}^2/(17 - 3)$; egy előrejelzés standard hibája
+$\sigma_P = \sqrt{\nabla_{\vect p}P\T\mat C\,\nabla_{\vect p}P}$.
+\solstep{Számítás}
+\begin{lstlisting}
+fit = least_squares(lambda p: model(p, year) - pop, x0=[300, 0.02, 1950])
+J = fit.jac; s2 = (fit.fun**2).sum() / (len(pop) - 3); C = s2 * np.linalg.inv(J.T @ J)
+\end{lstlisting}
+Az illesztés $K = 200\pm6$ milliót, $r = 0{,}0308\pm0{,}0008$~1/évet és $t_0 = 1916\pm2$-t ad. A
+2000-re adott előrejelzés $P = 200/(1 + e^{-0{,}0308\cdot84}) = 186\pm4$ millió; a népszámlálás
+281,4 milliót adott.
 \solstep{Eredmény} Az előrejelzés 95 millióval, kb.\ 25 standard hibával túl alacsony
 (\ref{fig:nlp-extrap}.~ábra).
 \solstep{Értelmezés} Az 1950-ig terjedő adatokat jól leírta egy 200 millió körül telítődő logisztikus
@@ -459,14 +522,27 @@ Minimalizálja az $f = x_1^2 + x_2^2 + x_3^2$ függvényt az $x_1 + x_2 + 3x_3 =
 $5x_1 + 2x_2 + x_3 = 5$ feltétel mellett!
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} Felírjuk a Lagrange-függvényt,
-$L = x_1^2 + x_2^2 + x_3^2 + \mu_1(x_1 + x_2 + 3x_3 - 2) + \mu_2(5x_1 + 2x_2 + x_3 - 5)$, és öt
-parciális deriváltját nullával tesszük egyenlővé. Mivel $f$ kvadratikus, a feltételek pedig
-lineárisak, lineáris egyenletrendszert kapunk.
-\solstep{Számítás} A $2x_1 + \mu_1 + 5\mu_2 = 0$, $2x_2 + \mu_1 + 2\mu_2 = 0$,
-$2x_3 + 3\mu_1 + \mu_2 = 0$ egyenletekből és a két feltételből
-$\vect x^* = (0{,}8043;\ 0{,}3478;\ 0{,}2826)$, $\vect\mu^* = (-0{,}0870;\ -0{,}3043)$,
-$f^* = 0{,}8478$. Az $f$ Hesse-mátrixa $2\mat I$, pozitív definit.
+\solstep{Modell} Három folytonos változó, konvex kvadratikus célfüggvény és két lineáris
+egyenlőségi feltétel:
+\begin{equation*}
+  \min\; f = x_1^2 + x_2^2 + x_3^2 \quad\text{f.h.}\quad h_1 = x_1 + x_2 + 3x_3 - 2 = 0,\quad
+  h_2 = 5x_1 + 2x_2 + x_3 - 5 = 0 .
+\end{equation*}
+Egyenlőségenként egy multiplikátorral a Lagrange-függvény
+$L = x_1^2 + x_2^2 + x_3^2 + \mu_1(x_1 + x_2 + 3x_3 - 2) + \mu_2(5x_1 + 2x_2 + x_3 - 5)$, a jelöltek
+pedig kielégítik a $\nabla L = \vect 0$ feltételt $x_1, x_2, x_3, \mu_1, \mu_2$ szerint.
+\solstep{Számítás} Az öt parciális derivált lineáris egyenletrendszert ad, mert $f$ kvadratikus, a
+feltételek pedig lineárisak:
+\begin{equation*}
+  2x_1 + \mu_1 + 5\mu_2 = 0,\quad 2x_2 + \mu_1 + 2\mu_2 = 0,\quad 2x_3 + 3\mu_1 + \mu_2 = 0,\quad
+  h_1 = 0,\quad h_2 = 0 .
+\end{equation*}
+\begin{lstlisting}
+A = [[2, 0, 0, 1, 5], [0, 2, 0, 1, 2], [0, 0, 2, 3, 1], [1, 1, 3, 0, 0], [5, 2, 1, 0, 0]]
+x1, x2, x3, mu1, mu2 = np.linalg.solve(A, [0, 0, 0, 2, 5])
+\end{lstlisting}
+A megoldás $\vect x^* = (0{,}8043;\ 0{,}3478;\ 0{,}2826)$, $\vect\mu^* = (-0{,}0870;\ -0{,}3043)$ és
+$f^* = 0{,}8478$. $f$ Hesse-mátrixa $2\mat I$, pozitív definit.
 \solstep{Eredmény} A stacionárius pont a globális minimum, $f^* = 0{,}848$.
 \solstep{Értelmezés} Geometriailag $\vect x^*$ a két sík metszésvonalának az origóhoz legközelebbi
 pontja, és $\nabla f = 2\vect x^*$ a két síknormális lineáris kombinációja. Mivel $f$ konvex, a
@@ -481,13 +557,25 @@ reklám 1000~\$-ba kerül. $x$ perc televíziós és $y$ perc rádiós reklám m
 $f = -2x^2 - y^2 + xy + 8x + 3y$ ($10^3$~\$-ban). Hogyan ossza fel a költségvetést!
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} Maximalizáljuk $f$-et a $3x + y = 10$ feltétel mellett Lagrange-multiplikátorral,
-majd ellenőrizzük a másodrendű feltételt a feltételi egyenes mentén.
-\solstep{Számítás} A $\partial L/\partial x = -4x + y + 8 - 3\mu = 0$,
-$\partial L/\partial y = -2y + x + 3 - \mu = 0$ és $3x + y = 10$ egyenletekből $x = 2{,}464$,
-$y = 2{,}607$, $\mu = 0{,}25$ és $f = 15{,}02$. A feltétel mentén $\vect d = (1;\ -3)$, és
-$\vect d\T\mat H\vect d = -28 < 0$, tehát a pont maximum. Költségvetési korlát nélkül a maximum
-$(2{,}714;\ 2{,}857)$-ben volna, $f = 15{,}14$ értékkel, 11\,000~\$ költséggel.
+\solstep{Modell} Döntési változók: $x$, a televíziós, és $y$, a rádiós reklám percben. A cél a
+bevétel [$10^3$~\$], és a teljes 10\,000~\$-os keretet elköltjük (televízióban 3000~\$, rádióban
+1000~\$ percenként):
+\begin{equation*}
+  \max\; f = -2x^2 - y^2 + xy + 8x + 3y \quad\text{f.h.}\quad 3x + y = 10 .
+\end{equation*}
+A Lagrange-függvény: $L = -2x^2 - y^2 + xy + 8x + 3y - \mu(3x + y - 10)$.
+\solstep{Számítás} A stacionaritás és a feltétel lineáris egyenletrendszert ad:
+\begin{equation*}
+  \frac{\partial L}{\partial x} = -4x + y + 8 - 3\mu = 0,\quad
+  \frac{\partial L}{\partial y} = -2y + x + 3 - \mu = 0,\quad 3x + y = 10,
+\end{equation*}
+amelynek megoldása $x = 2{,}464$, $y = 2{,}607$, $\mu = 0{,}25$, és
+$f = -2\cdot2{,}464^2 - 2{,}607^2 + 2{,}464\cdot2{,}607 + 8\cdot2{,}464 + 3\cdot2{,}607 = 15{,}02$. A
+feltétel mentén a megengedett irány $\vect d = (1;\ -3)$, és a
+$\mat H = \left[\begin{smallmatrix}-4&1\\1&-2\end{smallmatrix}\right]$ Hesse-mátrixszal
+$\vect d\T\mat H\vect d = -4 - 6 - 18 = -28 < 0$, tehát a pont maximum. A keret nélkül
+$\nabla f = \vect 0$ a $(2{,}714;\ 2{,}857)$ pontot adja $f = 15{,}14$ értékkel,
+$3\cdot2{,}714 + 2{,}857 = 11$ ezer dollár költséggel.
 \solstep{Eredmény} 2,46 perc televíziós és 2,61 perc rádiós reklám; a bevétel 15\,018~\$.
 \solstep{Értelmezés} A $\mu = 0{,}25$ multiplikátor szerint ezer dollárral nagyobb költségvetés
 körülbelül 250~\$-ral növelné a bevételt, vagyis az optimum közelében a reklám alig hozza vissza az
@@ -501,15 +589,23 @@ $f = 1/x + 1/y + xy$ ($x, y > 0$), (b) $f = x^3 - 3xy + y^3$, (c) $f = xy + yz +
 $x + y + z = 3$ feltétel mellett!
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} A gradienst (illetve a Lagrange-függvény gradiensét) nullával tesszük
-egyenlővé, majd a Hesse-mátrix sajátértékeit vizsgáljuk; a (c) esetben a feltételi síkra vetített
-Hesse-mátrixot.
-\solstep{Számítás} (a) A $-1/x^2 + y = 0$, $-1/y^2 + x = 0$ egyenletekből $x = y = 1$; a
-$\left[\begin{smallmatrix}2&1\\1&2\end{smallmatrix}\right]$ Hesse-mátrix sajátértékei 3 és 1. (b) A
-$3x^2 = 3y$ és $3y^2 = 3x$ egyenletekből $(0;\ 0)$ és $(1;\ 1)$; a Hesse-mátrixok sajátértékei
-$\pm3$, illetve 9 és 3. (c) Az $y + z = x + z = x + y = \mu$ egyenletekből $x = y = z = 1$, $f = 3$;
-a $\left[\begin{smallmatrix}0&1&1\\1&0&1\\1&1&0\end{smallmatrix}\right]$ Hesse-mátrix indefinit, de
-az $x + y + z = 3$ síkra vetítve sajátértékei $-1$ és $-3$.
+\solstep{Modell} Három feladat: (a) $\min f = 1/x + 1/y + xy$, $x, y > 0$; (b) az
+$f = x^3 - 3xy + y^3$ függvény stacionárius pontjai $\mathbb R^2$-en; (c) $f = xy + yz + zx$
+szélsőértéke a $h = x + y + z - 3 = 0$ feltétel mellett. Egy stacionárius pontban
+$\nabla f = \vect 0$ (a (c) esetben $\nabla f = \mu\nabla h$); a pontot a Hesse-mátrix
+sajátértékei osztályozzák, a (c) esetben a feltételi síkra szűkített Hesse-mátrixéi, azaz a
+$\nabla h\T\vect d = 0$ irányokra vett értékek.
+\solstep{Számítás} (a) A $\partial f/\partial x = -1/x^2 + y = 0$ és $\partial f/\partial y =
+-1/y^2 + x = 0$ egyenletekből $y = 1/x^2$ és $x = x^4$, így $x = y = 1$; a
+$\left[\begin{smallmatrix}2/x^3&1\\1&2/y^3\end{smallmatrix}\right] =
+\left[\begin{smallmatrix}2&1\\1&2\end{smallmatrix}\right]$ Hesse-mátrix sajátértékei 3 és 1. (b) A
+$3x^2 = 3y$ és $3y^2 = 3x$ egyenletekből $x^4 = x$, így $(0;\ 0)$ és $(1;\ 1)$; a
+$\left[\begin{smallmatrix}6x&-3\\-3&6y\end{smallmatrix}\right]$ Hesse-mátrix sajátértékei $(0;\ 0)$-ban
+$\pm3$, $(1;\ 1)$-ben 9 és 3. (c) Az $y + z = x + z = x + y = \mu$ egyenletekből $x = y = z = 1$,
+$f = 3$; a $\mat H = \left[\begin{smallmatrix}0&1&1\\1&0&1\\1&1&0\end{smallmatrix}\right]$
+Hesse-mátrix indefinit (sajátértékei 2, $-1$, $-1$). A feltételi síkon azonban csak a
+$d_1 + d_2 + d_3 = 0$ irányok megengedettek, és ezekre $\mat H\vect d = (d_2 + d_3;\ d_1 + d_3;\
+d_1 + d_2) = -\vect d$: a szűkített Hesse-mátrix $-\mat I$, kétszeres $-1$ sajátértékkel.
 \solstep{Eredmény} (a) Minimum $(1;\ 1)$-ben, $f = 3$. (b) Nyeregpont $(0;\ 0)$-ban, minimum
 $(1;\ 1)$-ben, $f = -1$. (c) Feltételes maximum $(1;\ 1;\ 1)$-ben, $f = 3$.
 \solstep{Értelmezés} A gradiensfeltétel csak jelölteket ad; a görbület dönt. A (c) eset mutatja,
@@ -524,21 +620,28 @@ aranymetszéses kereséssel! (b) Alkalmazza a Newton-módszert az $f(x) = x^2 + 
 $f(x, y) = x^2 - 2xy + 2y^2 + 10$ függvényre!
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} A felezéses keresés a középpont körül egymástól $\delta$ távolságra lévő két
-pontban értékel, és két függvényhívással felezi az intervallumot; az aranymetszéses keresés lépésenként
-egy pontot újrahasznosít. A Newton-módszer lépése $\vect x_{k+1} = \vect x_k - \mat H^{-1}\nabla f$.
-\solstep{Számítás} (a) Felezéses keresés: 28 függvényhívás, $x^* = 0{,}8334$; aranymetszés: 22
-függvényhívás, $x^* = 0{,}8335$; a pontos érték $x^* = 5/6$, $f^* = 4{,}917$. (b) $f' = 2x + 2$,
-$f'' = 2$: bármely kezdőpontból egy lépés az $x^* = -1$ pontba visz. A kétváltozós függvényre
-$\nabla f = (2x - 2y;\ -2x + 4y)$, $\mat H = \left[\begin{smallmatrix}2&-2\\-2&4\end{smallmatrix}\right]$
-(pozitív definit): bármely kezdőpontból egy lépés a $(0;\ 0)$ pontba visz, $f^* = 10$.
-\solstep{Eredmény} Az aranymetszés körülbelül 20\,\%-kal kevesebb függvényhívást igényel, mint a
+\solstep{Modell} (a) Egyváltozós feladat: $\min f(x) = 3x^2 - 5x + 7$ a $[-5;\ 5]$ intervallumon,
+$10^{-3}$ hosszú végső intervallumig szűkítve. (b) Az $f(x) = x^2 + 2x - 2$ és az
+$f(x, y) = x^2 - 2xy + 2y^2 + 10$ függvény feltétel nélküli minimalizálása Newton-módszerrel,
+$\vect x_{k+1} = \vect x_k - \mat H(\vect x_k)^{-1}\nabla f(\vect x_k)$.
+\solstep{Számítás} (a) A felezéses keresés az $m$ középpont körül, $m\pm\delta/2$-ben értékeli $f$-et,
+és a jobbik oldali felet tartja meg: felezésenként két kiértékelés. $L_0 = 10$-ből $k$ felezés után a
+hossz kb.\ $L_0/2^k$, így $k = 14$ felezés ($10/2^{14} = 6\cdot10^{-4}$) és 28 kiértékelés kell. Az
+aranymetszéses keresés kiértékelésenként 0,618-szorosára szűkít, és
+$2 + \lceil\ln(10^{-4})/\ln0{,}618\rceil = 2 + 20 = 22$ kiértékelés kell neki. Az eredmény
+$x^* = 0{,}8334$, illetve 0,8335; a pontos minimum $f'(x) = 6x - 5 = 0$-ból $x^* = 5/6$,
+$f^* = 4{,}917$. (b) $f = x^2 + 2x - 2$-re $f' = 2x + 2$, $f'' = 2$, így bármely kezdőpontból
+$x_1 = x_0 - (2x_0 + 2)/2 = -1$. A kétváltozós függvényre $\nabla f = (2x - 2y;\ -2x + 4y)$ és
+$\mat H = \left[\begin{smallmatrix}2&-2\\-2&4\end{smallmatrix}\right]$ (pozitív definit,
+sajátértékei $3\pm\sqrt5$): egy $\vect x_1 = \vect x_0 - \mat H^{-1}\nabla f(\vect x_0)$ lépés
+bármely kezdőpontból a $(0;\ 0)$ pontba visz, $f^* = 10$.
+\solstep{Eredmény} Az aranymetszés körülbelül 20\,\%-kal kevesebb kiértékelést igényel, mint a
 felezéses keresés; a Newton-módszer egy lépésben megoldja a kvadratikus feladatot.
-\solstep{Értelmezés} Egy aranymetszéses lépés egy függvényhívásba kerül, és 0,618-szorosára szűkíti
-az intervallumot; egy felezéses lépés kettőbe, és körülbelül 0,5-szörösére szűkít, azaz
-függvényhívásonként 0,707-szeresére. A Newton-módszer kvadratikus függvényre pontos, mert lokális
+\solstep{Értelmezés} Egy aranymetszéses lépés egy kiértékelésbe kerül, és 0,618-szorosára szűkíti az
+intervallumot; egy felezéses lépés kettőbe, és körülbelül 0,5-szörösére szűkít, azaz
+kiértékelésenként 0,707-szeresére. A Newton-módszer kvadratikus függvényre pontos, mert lokális
 modellje maga a függvény; más függvényeknél a minimum közelében kvadratikusan konvergál, ezért épül rá
-az SQP és a bizalmi tartományos módszerek (\ref{sec:nlp-sqp}.~szakasz).
+az SQP és a megbízhatósági tartományos módszerek (\ref{sec:nlp-sqp}.~szakasz).
 \end{solution}
 
 \begin{exercise}[A Föld népessége][exr:nlp-world]
@@ -548,13 +651,27 @@ exponenciális és logisztikus modellt a 2020-ig terjedő adatokra, és hasonlí
 2050-re adott előrejelzését!
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} Exponenciális modell: $\ln P$ lineáris regressziója $t$-re. Logisztikus modell:
-$P = K/(1 + e^{-r(t - t_0)})$ illesztése \texttt{least\_squares}-szel a
-$(K, r, t_0) = (12;\ 0{,}03;\ 2000)$ kezdőpontból, ahogy \azr{ex:nlp-logistic}.~példában.
-\solstep{Számítás} Exponenciális modell: évi 1,59\,\% növekedés, 2050-re 13,0 milliárd. Logisztikus
-modell: $K = 11{,}6\pm0{,}5$ milliárd, $r = 0{,}0276\pm0{,}0010$~1/év, $t_0 = 1997\pm3$, a maradékok
-négyzetes középértéke 0,033 milliárd; 2050-re 9,44 milliárd. Mind a tizenegy pontra illesztve, az
-előrejelzéseket is beleértve, a logisztikus modell $K = 11{,}4\pm0{,}1$ milliárdot ad.
+\solstep{Modell} Adatok: a Föld $P_i$ népessége [milliárd] a $t_i$ = 1950, 1960, \dots, 2020
+években: 2,56, 3,04, 3,71, 4,45, 5,28, 6,08, 6,85 és 7,58. Két modellt illesztünk legkisebb
+négyzetekkel, $\min_{\vect p}\sum_i[P(t_i;\vect p) - P_i]^2$:
+\begin{equation*}
+  \text{exponenciális: } P = P_0e^{g(t - 1950)}, \qquad
+  \text{logisztikus: } P = \frac{K}{1 + e^{-r(t - t_0)}} .
+\end{equation*}
+Az exponenciális modell logaritmálás után lineáris, $\ln P = \ln P_0 + g(t - 1950)$, és lineáris
+regresszióval illeszthető; a logisztikus modell $(K, r, t_0)$-ban nemlineáris.
+\solstep{Számítás}
+\begin{lstlisting}
+g, lnP0 = np.polyfit(t - 1950, np.log(P), 1)
+fit = least_squares(lambda p: p[0] / (1 + np.exp(-p[1] * (t - p[2]))) - P,
+                    x0=[12, 0.03, 2000])
+\end{lstlisting}
+Exponenciális modell: $g = 1{,}59$\,\%/év növekedés, 2050-re $P_0e^{100g} = 13{,}0$ milliárd.
+Logisztikus modell: $K = 11{,}6\pm0{,}5$ milliárd, $r = 0{,}0276\pm0{,}0010$~1/év,
+$t_0 = 1997\pm3$, a maradékok négyzetes középértéke 0,033 milliárd; 2050-re
+$K/(1 + e^{-r(2050 - t_0)}) = 9{,}44$ milliárd. Mind a tizenegy pontra illesztve, a 2030--2050-re
+szóló 8,25, 8,85 és 9,35 milliárdos előrejelzéseket is beleértve, a logisztikus modell
+$K = 11{,}4\pm0{,}1$ milliárdot ad.
 \solstep{Eredmény} A logisztikus modell 2050-re 9,4 milliárdot jelez előre, az ENSZ-előrejelzéstől
 1\,\%-on belül; az exponenciális modell 13,0 milliárdot.
 \solstep{Értelmezés} Mindkét modell elfogadhatóan illeszkedik a múltbeli adatokra, de csak a
