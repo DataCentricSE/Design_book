@@ -306,19 +306,43 @@ Számítsa ki kézzel a B $|$ TX oszlop $N_{\min}$ (Fenske) és $R_{\min}$ (Unde
 folyadék, a desztillátum és a fenéktermék tisztasága 99,8\,\%!
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} Éles elválasztás: egy kis veszteség kivételével az összes benzol a $D = Fz_B$
-desztillátumba kerül. A tisztasági előírás rögzíti a kulcskomponensek áramait; a Fenske-egyenlet a
-kulcsarányokat, az Underwood-módszer a kulcsillékonyságok közé eső $\vartheta$ gyököt használja.
-\solstep{Számítás} $D = 42{,}67$, $B = 67{,}57$~kmol/h. A nehéz kulcskomponens a desztillátumban
-$d_{T} = 0{,}002D = 0{,}085$, a könnyű kulcskomponens a fenéktermékben $b_{B} = 0{,}002B = 0{,}135$, így
-$d_{B} = 42{,}54$ és $b_{T} = 36{,}09$~kmol/h. $\alpha_{BT} = 5{,}4/2{,}3 = 2{,}348$ értékkel:
+\solstep{Modell} A B $|$ TX oszlop a könnyű kulcskomponens benzolt (LK) választja el a nehéz
+kulcskomponens toluoltól (HK); a p-xilol nehéz nem kulcskomponens, teljes egészében a fenéktermékbe
+kerül. Adatok: $F = 110{,}25$~kmol/h, $\vect z = (0{,}387; 0{,}328; 0{,}285)$, $\vect\alpha = (5{,}4;
+2{,}3; 1{,}0)$, $q = 1$ (forrponti folyadék), mindkét termék tisztasága $0{,}998$. Ismeretlenek: a
+$D, B$ termékáramok, a $d_i, b_i$ kulcskomponens-áramok [kmol/h] és a két közelítő mennyiség.
+Egyenletek:
+\begin{align*}
+  &\text{mérlegek:} && D = Fz_B,\quad B = F - D,\quad d_T = 0{,}002D,\quad b_B = 0{,}002B,\\
+  & && d_B = Fz_B - b_B,\quad b_T = Fz_T - d_T,\\
+  &\text{Fenske:} && N_{\min} = \ln\!\left[\frac{d_B}{d_T}\cdot\frac{b_T}{b_B}\right]\Big/
+     \ln\alpha_{BT},\qquad \alpha_{BT} = \alpha_B/\alpha_T,\\
+  &\text{Underwood:} && \sum_i\frac{\alpha_iz_i}{\alpha_i - \vartheta} = 1 - q = 0,\quad
+     \alpha_T < \vartheta < \alpha_B;\qquad
+     R_{\min} + 1 = \sum_i\frac{\alpha_ix_{D,i}}{\alpha_i - \vartheta}.
+\end{align*}
+\solstep{Számítás} Mérlegek: $D = 110{,}25\cdot0{,}387 = 42{,}67$, $B = 67{,}57$~kmol/h; $d_T =
+0{,}002\cdot42{,}67 = 0{,}085$, $b_B = 0{,}002\cdot67{,}57 = 0{,}135$, így $d_B = 42{,}67 - 0{,}135 =
+42{,}54$ és $b_T = 36{,}18 - 0{,}085 = 36{,}09$~kmol/h. $\alpha_{BT} = 5{,}4/2{,}3 = 2{,}348$ értékkel:
 \begin{equation*}
-  N_{\min} = \frac{\ln\left[(42{,}54/0{,}085)(36{,}09/0{,}135)\right]}{\ln 2{,}348} = \frac{11{,}80}{0{,}854}
-  = 13{,}8 .
+  N_{\min} = \frac{\ln\left[(42{,}54/0{,}085)(36{,}09/0{,}135)\right]}{\ln 2{,}348} =
+  \frac{11{,}80}{0{,}854} = 13{,}8 .
 \end{equation*}
-Underwood $q=1$-gyel: $\sum_i\alpha_iz_i/(\alpha_i-\vartheta) = 0$ a $(2{,}3; 5{,}4)$ intervallumban
-$\vartheta = 3{,}213$-at ad; ezután $R_{\min} + 1 = \sum_i\alpha_ix_{D,i}/(\alpha_i-\vartheta)$ a
-$\vect x_D = (0{,}998; 0{,}002; 0)$ összetétellel $R_{\min} = 1{,}46$-ot ad.
+Az Underwood-módszer első egyenlete behelyettesítve:
+\begin{equation*}
+  \frac{5{,}4\cdot0{,}387}{5{,}4 - \vartheta} + \frac{2{,}3\cdot0{,}328}{2{,}3 - \vartheta}
+  + \frac{1{,}0\cdot0{,}285}{1{,}0 - \vartheta} = 0 \;\Rightarrow\; \vartheta = 3{,}213 .
+\end{equation*}
+A második egyenlet $\vect x_D = (0{,}998; 0{,}002; 0)$ összetétellel:
+$R_{\min} + 1 = \frac{5{,}4\cdot0{,}998}{5{,}4 - 3{,}213} + \frac{2{,}3\cdot0{,}002}{2{,}3 - 3{,}213} =
+2{,}464 - 0{,}005 = 2{,}459$, tehát $R_{\min} = 1{,}46$. A gyököt numerikusan keressük meg:
+\begin{lstlisting}
+D = F * z[0]; B = F - D; d_hk = 0.002 * D; b_lk = 0.002 * B
+d_lk = F * z[0] - b_lk; b_hk = F * z[1] - d_hk
+Nmin = np.log(d_lk / d_hk * b_hk / b_lk) / np.log(ALPHA[0] / ALPHA[1])
+theta = brentq(lambda t: np.sum(ALPHA * z / (ALPHA - t)), 2.3 + 1e-9, 5.4 - 1e-9)
+Rmin = np.sum(ALPHA * np.array([0.998, 0.002, 0]) / (ALPHA - theta)) - 1
+\end{lstlisting}
 \solstep{Eredmény} $N_{\min} = 13{,}8$ és $R_{\min} = 1{,}46$, ahogy \azr{sec:sim-models}.~szakasz
 közelítő táblázatában.
 \solstep{Értelmezés} A közelítő módszerhez egy számológép elég, és megadja a keresés korlátait: nincs
@@ -331,12 +355,39 @@ Duplázza meg a gőz árát! Hogyan változik a B $|$ TX oszlop optimális tány
 Magyarázza meg \azr{fig:sim-tac}.~ábra segítségével!
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} Megismételjük \azr{sec:sim-trays}.~szakasz felsorolását 16,44~\$/GJ gőzárral, a
-rácsot 110 tányérig kiterjesztve.
-\solstep{Számítás} 8,22~\$/GJ gőzárnál az optimum $N=37$, $N_F=21$, $R=1{,}557$, TAC 459,0~k\$/év
-(beruházás 202,9, segédanyag és segédenergia 256,0). 16,44~\$/GJ mellett $N=40$, $N_F=22$, $R=1{,}519$,
-$Q_{\mathrm{reb}} = \SI{1026}{kW}$ és TAC 703,1~k\$/év lesz (beruházás 207,9, segédanyag és segédenergia
-495,2).
+\solstep{Modell} Döntési változók: a B $|$ TX oszlop $N$ tányérszáma és $N_F$ betáplálási tányérja
+(egészek). A refluxarány nem szabad változó: $R(N, N_F)$ az a legkisebb reflux, amelynél a tányérmodell
+(MESH-egyenletek, állandó $\vect\alpha$, állandó moláris túlfolyás) $x_{D,B} = 0{,}998$-at ad; a
+$D = 42{,}67$~kmol/h értéket az elválasztás rögzíti. A célfüggvény az éves összköltség:
+\begin{align*}
+  \min_{N, N_F}\;\mathrm{TAC} &= \frac{C_{\mathrm{köpeny}} + C_{\mathrm{tányér}} +
+    C_{\mathrm{hőcs}}}{3} + 8000\cdot3600\,\bigl(c_sQ_{\mathrm{reb}} + c_wQ_{\mathrm{cond}}\bigr)
+    \quad[\$/\text{év}],\\
+  C_{\mathrm{köpeny}} &= 17640\,d^{1{,}066}H^{0{,}802},\quad C_{\mathrm{tányér}} = 229\,d^{1{,}55}H,\\
+  C_{\mathrm{hőcs}} &= 1460\,(Q_{\mathrm{reb}}^{0{,}65} + Q_{\mathrm{cond}}^{0{,}65}),\\
+  d &= 0{,}1036\sqrt V\ [\mathrm m],\quad H = 0{,}61N/0{,}7 + 4\ [\mathrm m],\quad V = (R + 1)D\
+    [\mathrm{kmol/h}],\\
+  Q_{\mathrm{reb}} &= V\sum_ix_{B,i}\lambda_i/3600,\quad
+    Q_{\mathrm{cond}} = V\sum_ix_{D,i}\lambda_i/3600\ [\mathrm{kW}],
+\end{align*}
+hároméves megtérüléssel, $\vect\lambda = (30{,}7; 33{,}2; 35{,}7)$~MJ/kmol párolgáshőkkel, $c_s =
+8{,}22$~\$/GJ (alapeset) vagy $16{,}44$~\$/GJ gőzárral és $c_w = 0{,}354$~\$/GJ hűtővízárral.
+Feltételek: $2\le N_F\le N - 1$, és az előírásnak elérhetőnek kell lennie ($R < \infty$); különben a
+kiértékelés sikertelen szimulációnak számít (TAC $= +\infty$).
+\solstep{Számítás} Az alapeset $N = 37$, $N_F = 21$ optimumát behelyettesítve: a tányérmodell
+$R = 1{,}557$-et ad, így $V = 2{,}557\cdot42{,}67 = 109{,}1$~kmol/h, $d = 1{,}08$~m, $H = 36{,}2$~m,
+$Q_{\mathrm{reb}} = 1041$~kW, $Q_{\mathrm{cond}} = 931$~kW. Beruházás: $(341{,}6 + 9{,}4 + 257{,}8)/3 =
+202{,}9$~k\$/év; segédenergia: $28{,}8\cdot10^6\,\mathrm s\cdot(8{,}22\cdot10^{-6}\cdot1041 +
+0{,}354\cdot10^{-6}\cdot931) = 256{,}0$~k\$/év; TAC $= 459{,}0$~k\$/év. A felsorolást a kétszeres
+gőzárral megismételjük az $N = 16, 19, \dots, 109$, $N_F\approx0{,}3N\dots0{,}7N$ rácson:
+\begin{lstlisting}
+colmod.STEAM = 2 * 8.22e-6                      # $/kJ
+best = min(((N, NF, prob.evaluate(N, NF, F, z, 1)) for N in range(16, 111, 3)
+            for NF in range(max(3, int(0.3 * N)), int(0.7 * N) + 1, 2)),
+           key=lambda t: t[2]["TAC"])
+\end{lstlisting}
+16,44~\$/GJ mellett az optimum $N=40$, $N_F=22$, $R=1{,}519$, $Q_{\mathrm{reb}} = \SI{1026}{kW}$ és
+TAC 703,1~k\$/év lesz (beruházás 207,9, segédenergia 495,2).
 \solstep{Eredmény} Három tányérral több és 2,4\,\%-kal kisebb refluxarány; a TAC 53\,\%-kal nő, szinte
 teljes egészében a segédenergia miatt.
 \solstep{Értelmezés} Az energia most az acélhoz képest drágább, így az optimum \azr{fig:sim-tac}.~ábra
@@ -351,12 +402,28 @@ refluxarányt az árarányok rögzítik, nem a mérnöki ökölszabályok.
 Szigorítsa az előírást 99,8-ról 99,95\,\%-ra! Optimális marad-e a direkt sorrend?
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} Megismételjük \azr{sec:sim-structure}.~szakasz szekvenciális optimalizálását
-mindkét sorrendre az új tisztasággal.
-\solstep{Számítás} 99,95\,\%-os tisztasággal a direkt sorrendnek $N_1 = N_2 = 45$ tányér kell
-$R_1 = 1{,}54$ és $R_2 = 1{,}53$ refluxaránnyal, TAC 900,9~k\$/év (99,8\,\%-nál 871). Az indirekt
-sorrendnek $N_1 = 41$, $R_1 = 0{,}76$, $N_2 = 45$, $R_2 = 1{,}45$ kell, TAC 1036,7~k\$/év (99,8\,\%-nál
-998).
+\solstep{Modell} Minden $s\in\{\text{direkt}, \text{indirekt}\}$ sorrendben a döntési változók a két
+oszlop $(N_1, N_{F,1})$ és $(N_2, N_{F,2})$ értékei. A célfüggvény
+\begin{equation*}
+  \min\;\mathrm{TAC}_s = \mathrm{TAC}(N_1, N_{F,1};\ F, \vect z) +
+  \mathrm{TAC}(N_2, N_{F,2};\ F_2, \vect z_2),
+\end{equation*}
+\azr{exr:sim-steam}.~feladat oszlopköltségével, ahol a második oszlop betáplálása az első terméke
+($F_2, \vect z_2$ a direkt sorrendben a B $|$ TX fenékterméke, az indirektben a BT $|$ X desztillátuma).
+Feltételek: a kulcskomponens tisztasága minden oszlopban $0{,}998$ helyett $0{,}9995$, $2\le N_{F,k}\le
+N_k - 1$, az előírás elérhető. A szekvenciális megközelítés előbb az 1. oszlopot optimalizálja, majd a
+2. oszlopot a tényleges betáplálásával; a kisebb $\mathrm{TAC}_s$ nyer.
+\solstep{Számítás} Felsorolás oszloponként az $N = 17, 21, \dots, 89$ és a $0{,}25N$ és $0{,}75N$ közötti
+$N_F$ értékeken:
+\begin{lstlisting}
+p2 = BTXProblem(purity=0.9995)
+for kind in ("direct", "indirect"):
+    c1, c2 = sequence(p2, kind)            # 1. oszlop, majd a 2. a betaplalasan
+    print(kind, c1[:2], c2[:2], (c1[2]["TAC"] + c2[2]["TAC"]) / 1e3)
+\end{lstlisting}
+A direkt sorrendnek $N_1 = N_2 = 45$ tányér kell $R_1 = 1{,}54$ és $R_2 = 1{,}53$ refluxaránnyal,
+TAC 900,9~k\$/év (99,8\,\%-nál 871). Az indirekt sorrendnek $N_1 = 41$, $R_1 = 0{,}76$, $N_2 = 45$,
+$R_2 = 1{,}45$ kell, TAC 1036,7~k\$/év (99,8\,\%-nál 998).
 \solstep{Eredmény} Mindkét sorrend nagyjából 3,5--4\,\%-kal drágább lesz, és oszloponként 7--10 tányérral
 többet igényel; a direkt sorrend 13\,\%-kal olcsóbb marad.
 \solstep{Értelmezés} A szigorúbb előírás főként tányérokat ad hozzá ($N_{\min}$ a kulcsarányok
@@ -371,11 +438,18 @@ Rajzolja fel az etilén (A)--propán (B)--ciklobután (C)--n-pentán (D) elegy s
 fel az egyszerű oszlopokból álló sorrendjeit! Milyen hűtőközeg kellene a kondenzátorokhoz?
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} A sorrendek számát a (\ref{eq:repr-seq}) egyenlet adja; a felsorolás
-\azr{exr:repr-sequences}.~feladatot követi. A kondenzátor hőmérsékletét az egyes desztillátumok
-legillékonyabb komponense határozza meg (normál forráspontok: etilén $-104$, propán $-42$, ciklobután
-12,5, n-pentán \SI{36}{\celsius}).
-\solstep{Számítás} Öt sorrend tíz különböző oszlopot használ:
+\solstep{Modell} A komponensek illékonyság szerint: A (etilén, $T_f = \SI{-104}{\celsius}$),
+B (propán, $-42$), C (ciklobután, 12,5), D (n-pentán, \SI{36}{\celsius}). Egy egyszerű oszlop egy
+összefüggő csoportot két szomszédos komponens között választ el. A sorrendek száma a
+(\ref{eq:repr-seq}) egyenletből $n = 4$-gyel:
+\begin{equation*}
+  S_4 = \frac{[2(4-1)]!}{4!\,(4-1)!} = \frac{720}{24\cdot6} = 5 .
+\end{equation*}
+A különböző oszlopok az ABCD vágásai (A/BCD, AB/CD, ABC/D), a háromkomponensű BCD és ABC csoportok
+vágásai (B/CD, BC/D, A/BC, AB/C) és a biner vágások (A/B, B/C, C/D): $3 + 4 + 3 = 10$. A kondenzátor
+hőmérsékletét a desztillátum legillékonyabb komponense határozza meg; a kondenzátorhoz mélyhűtés kell,
+ha ez a komponens ésszerű nyomáson nem kondenzáltatható nagyjából \SI{35}{\celsius} felett hűtővízzel.
+\solstep{Számítás} A sorrendek \azr{exr:repr-sequences}.~feladat szerint:
 \begin{center}\small
 \begin{tabular}{@{}cll@{}}
 \toprule
@@ -390,10 +464,11 @@ legillékonyabb komponense határozza meg (normál forráspontok: etilén $-104$
 \end{tabular}
 \end{center}
 Minden olyan oszlophoz, amelynek desztillátuma etilént tartalmaz, mélyhűtés kell (az etilén még 20~bar
-nyomáson is csak nagyjából \SI{-30}{\celsius}-on kondenzál). A propán nagyjából 15--18~bar nyomáson
-hűtővízzel kondenzáltatható, a ciklobután és az n-pentán alacsony nyomáson.
-\solstep{Eredmény} Öt sorrend; a direkt jellegű 1. és 2. sorrendhez csak egy hűtőgépes kondenzátor kell, az
-5. sorrendhez három.
+nyomáson is csak nagyjából \SI{-30}{\celsius}-on kondenzál, kritikus hőmérséklete \SI{9}{\celsius}). A
+propán nagyjából 15--18~bar nyomáson hűtővízzel kondenzáltatható, a ciklobután és az n-pentán alacsony
+nyomáson.
+\solstep{Eredmény} Öt sorrend tíz különböző oszlopból; a direkt jellegű 1. és 2. sorrendhez csak egy
+hűtőgépes kondenzátor kell, az 5. sorrendhez három.
 \solstep{Értelmezés} A mélyhűtés GJ-onként többszörösébe kerül a hűtővíznek, így a ,,először a mélyhűtést
 igénylő komponenst válasszuk le'' heurisztika (és általában a direkt sorrend) itt nagyon erős: az 1. és a
 2. sorrendet érdemes szimulálni. A szuperstruktúra mind az ötöt megtartja, de egy döntési fa
@@ -405,11 +480,30 @@ Futtassa \azr{sec:sim-trays}.~szakasz mintakeresését öt kiindulópontból! Mi
 meg?
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} Az egész értékű mintakeresést a (20; 8), (30; 15), (50; 20), (65; 45) és (45; 35)
-pontból indítjuk, azonos rácsparaméterekkel, és feljegyezzük a végpontot és a szimulációk számát.
-\solstep{Számítás} A (30; 15), (50; 20), (65; 45) és (45; 35) pontból a keresés 82, 56, 93, illetve 74
-szimuláció után $N=38$, $N_F=22$ pontban áll meg 459,0~k\$/év TAC-cal. A (20; 8) pontból 39 szimuláció
-után $N=36$, $N_F=20$ pontban áll meg 459,7~k\$/év-vel.
+\solstep{Modell} \Azr{exr:sim-steam}.~feladat problémája az alap gőzárral:
+\begin{gather*}
+  \min_{N, N_F}\ \mathrm{TAC}(N, N_F)\ [\text{k\$/év}]\\
+  \text{f.h.}\quad 10\le N\le80,\quad
+  2\le N_F\le\min(70, N - 1),\quad N, N_F\in\mathbb Z,
+\end{gather*}
+ahol TAC $= +\infty$, ha az előírás nem teljesíthető (extrém barrier). A mintakeresés
+(\ref{ch:global}.~fejezet) az aktuális pont négy szomszédját, $(N\pm\Delta, N_F)$ és $(N, N_F\pm\Delta)$
+pontot vizsgálja egészre kerekítve, az első javító pontra lép és $\Delta$-t megduplázza, ha pedig egyik
+sem javít, $\Delta$-t felezi; $\Delta = 8$ tányérral indul, és akkor áll meg, ha $\Delta$ egy tányér alá
+csökken.
+\solstep{Számítás} Öt indítás, $(20; 8)$, $(30; 15)$, $(50; 20)$, $(65; 45)$ és $(45; 35)$, azonos
+rácsparaméterekkel (a korlátokat $[0, 1]$-re skálázzuk, ezért $\Delta_0 = 8/70$):
+\begin{lstlisting}
+for x0 in [(20, 8), (30, 15), (50, 20), (65, 45), (45, 35)]:
+    prob.n_evals = 0
+    f = lambda v: prob.evaluate(round(v[0]), round(v[1]), F, z, 1)["TAC"] / 1e3
+    ps = pattern_search(f, x0=list(x0), bounds=[(10, 80), (2, 70)],
+                        delta0=8 / 70, delta_min=0.9 / 70)
+    print(x0, np.round(ps["x"]), round(ps["f"], 1), prob.n_evals)
+\end{lstlisting}
+A $(30; 15)$, $(50; 20)$, $(65; 45)$ és $(45; 35)$ pontból a keresés 82, 56, 93, illetve 74 szimuláció
+után $N=38$, $N_F=22$ pontban áll meg 459,0~k\$/év TAC-cal. A $(20; 8)$ pontból 39 szimuláció után
+$N=36$, $N_F=20$ pontban áll meg 459,7~k\$/év-vel.
 \solstep{Eredmény} Az öt indításból négy ugyanahhoz a tervhez jut; egy egy csak 0,15\,\%-kal rosszabb
 szomszédnál áll meg. A költség 39 és 93 szimuláció között változik.
 \solstep{Értelmezés} A mintakeresés lokális módszer: ott áll meg, ahol egyetlen próbapont sem javít, és ez
@@ -424,14 +518,36 @@ Finomítsa \azr{sec:sim-offline}.~szakasz helyettesítő modelljét tíz bayesi 
 (várható javulás az egész rácson), és vesse össze az eredményt a valódi optimummal!
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} Illesszük a Gauss-folyamatot a megengedett offline pontokra, értékeljük ki a várható
-javulást az összes egész értékű tervre, szimuláljuk a legjobb jelöltet, adjuk hozzá az adatokhoz, és
-illesszük újra; tízszer.
-\solstep{Számítás} A várható javulás sorrendben a $(70;49)$, $(32;22)$, $(70;48)$, $(69;48)$, $(70;47)$,
-$(69;47)$, $(47;27)$, $(47;26)$, $(42;12)$ és $(40;28)$ tervet javasolja. A tíz tervből négy sikertelen
-(szélsőséges betáplálási hellyel az előírás nem teljesül), a többi 468--570~k\$/év-be kerül. A legjobb
-szimulált terv a táblázatban már szereplő $(41;22)$ marad 461,6~k\$/év-vel; a finomított helyettesítő
-modell minimuma a 522,8-at adó $(32;22)$-ről a 482,8~k\$/év-et adó $(43;30)$-ra kerül.
+\solstep{Modell} Ugyanaz az egészértékű feladat, $\min\ \mathrm{TAC}(N, N_F)$ a
+$\mathcal C = \{(N, N_F): 16\le N\le70,\ \lfloor0{,}3N\rfloor\le N_F\le\lfloor0{,}7N\rfloor\}$
+jelölthalmazon, de a szimulátort az $y = \ln\mathrm{TAC}$ Gauss-folyamatos helyettesítő modellje váltja
+fel, amelyet az offline táblázat megengedett pontjaira illesztünk ($[0, 1]$-re skálázott bemenetekkel).
+A $\mu(\vect x)$ poszterior várható értékkel, $\sigma(\vect x)$ szórással és az eddigi legjobb
+$y^* = \min y_i$ értékkel a következő terv a várható javulást maximalizálja (\ref{ch:bo}.~fejezet):
+\begin{equation*}
+  \mathrm{EI}(\vect x) = (y^* - \mu)\,\Phi(u) + \sigma\,\varphi(u),\qquad
+  u = \frac{y^* - \mu(\vect x)}{\sigma(\vect x)},
+\end{equation*}
+$\mathcal C$-n, a már szimulált tervek nélkül. A javasolt tervet szimuláljuk; ha megengedett, hozzáadjuk
+az adatokhoz, és a GP-t újraillesztjük; tíz lépés.
+\solstep{Számítás}
+\begin{lstlisting}
+for it in range(10):
+    gp = make_gp(2).fit((Xd - lo) / (hi - lo), yd)
+    mu, sd = gp.predict((cand - lo) / (hi - lo), return_std=True)
+    ei = expected_improvement(-mu, sd, -yd.min())    # EI maximalizalasra
+    for xs in list(Xd) + tried:                       # nincs ismetelt terv
+        ei[np.all(cand == xs, axis=1)] = -1
+    xn = cand[np.argmax(ei)]; tried.append(xn)
+    tac = prob.evaluate(int(xn[0]), int(xn[1]), F, z, 1)["TAC"] / 1e3
+    if np.isfinite(tac):
+        Xd = np.vstack([Xd, xn]); yd = np.append(yd, np.log(tac))
+\end{lstlisting}
+A várható javulás sorrendben a $(70;49)$, $(32;22)$, $(70;48)$, $(69;48)$, $(70;47)$, $(69;47)$,
+$(47;27)$, $(47;26)$, $(42;12)$ és $(40;28)$ tervet javasolja. A tíz tervből négy sikertelen (szélsőséges
+betáplálási hellyel az előírás nem teljesül), a többi 468--570~k\$/év-be kerül. A legjobb szimulált terv
+a táblázatban már szereplő $(41;22)$ marad 461,6~k\$/év-vel; a finomított helyettesítő modell minimuma
+a 522,8-at adó $(32;22)$-ről a 482,8~k\$/év-et adó $(43;30)$-ra kerül.
 \solstep{Eredmény} Tíz lépés a helyettesítő modell javaslatát a valódi optimum (459,0) felett 14\,\%-ról
 5\,\%-ra javítja, de nem talál jobb tervet a táblázat legjobb pontjánál, amely 0,6\,\%-on belül van az
 optimumhoz.

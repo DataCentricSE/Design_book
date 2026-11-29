@@ -300,19 +300,42 @@ Calculate $N_{\min}$ (Fenske) and $R_{\min}$ (Underwood) of column B $|$ TX by h
 liquid, 99.8\,\% purity of distillate and bottoms.
 \end{exercise}
 \begin{solution}
-\solstep{Approach} Sharp split: all benzene except a small loss goes to the distillate $D = Fz_B$.
-The purity specification fixes the key flows; Fenske uses the key ratios, Underwood the root
-$\vartheta$ between the key volatilities.
-\solstep{Calculation} $D = 42.67$, $B = 67.57$~kmol/h. Heavy key in the distillate $d_{T} =
-0.002D = 0.085$, light key in the bottoms $b_{B} = 0.002B = 0.135$, so $d_{B} = 42.54$ and $b_{T} =
-36.09$~kmol/h. With $\alpha_{BT} = 5.4/2.3 = 2.348$:
+\solstep{Model} Column B $|$ TX separates the light key benzene (LK) from the heavy key toluene
+(HK); p-xylene is a heavy non-key and goes entirely to the bottoms. Data: $F = 110.25$~kmol/h,
+$\vect z = (0.387, 0.328, 0.285)$, $\vect\alpha = (5.4, 2.3, 1.0)$, $q = 1$ (saturated liquid),
+purity $0.998$ for both products. Unknowns: the product flows $D, B$, the key flows $d_i, b_i$
+[kmol/h], and the two shortcut quantities. Equations:
+\begin{align*}
+  &\text{balances:} && D = Fz_B,\quad B = F - D,\quad d_T = 0.002D,\quad b_B = 0.002B,\\
+  & && d_B = Fz_B - b_B,\quad b_T = Fz_T - d_T,\\
+  &\text{Fenske:} && N_{\min} = \ln\!\left[\frac{d_B}{d_T}\cdot\frac{b_T}{b_B}\right]\Big/
+     \ln\alpha_{BT},\qquad \alpha_{BT} = \alpha_B/\alpha_T,\\
+  &\text{Underwood:} && \sum_i\frac{\alpha_iz_i}{\alpha_i - \vartheta} = 1 - q = 0,\quad
+     \alpha_T < \vartheta < \alpha_B;\qquad
+     R_{\min} + 1 = \sum_i\frac{\alpha_ix_{D,i}}{\alpha_i - \vartheta}.
+\end{align*}
+\solstep{Calculation} Balances: $D = 110.25\cdot0.387 = 42.67$, $B = 67.57$~kmol/h; $d_T = 0.002
+\cdot42.67 = 0.085$, $b_B = 0.002\cdot67.57 = 0.135$, hence $d_B = 42.67 - 0.135 = 42.54$ and $b_T =
+36.18 - 0.085 = 36.09$~kmol/h. With $\alpha_{BT} = 5.4/2.3 = 2.348$:
 \begin{equation*}
   N_{\min} = \frac{\ln\left[(42.54/0.085)(36.09/0.135)\right]}{\ln 2.348} = \frac{11.80}{0.854}
   = 13.8 .
 \end{equation*}
-Underwood with $q=1$: $\sum_i\alpha_iz_i/(\alpha_i-\vartheta) = 0$ gives $\vartheta = 3.213$ in
-$(2.3, 5.4)$; then $R_{\min} + 1 = \sum_i\alpha_ix_{D,i}/(\alpha_i-\vartheta)$ with $\vect x_D =
-(0.998, 0.002, 0)$ gives $R_{\min} = 1.46$.
+Underwood, first equation with the numbers:
+\begin{equation*}
+  \frac{5.4\cdot0.387}{5.4 - \vartheta} + \frac{2.3\cdot0.328}{2.3 - \vartheta}
+  + \frac{1.0\cdot0.285}{1.0 - \vartheta} = 0 \;\Rightarrow\; \vartheta = 3.213 .
+\end{equation*}
+Second equation with $\vect x_D = (0.998, 0.002, 0)$:
+$R_{\min} + 1 = \frac{5.4\cdot0.998}{5.4 - 3.213} + \frac{2.3\cdot0.002}{2.3 - 3.213} = 2.464 - 0.005
+= 2.459$, so $R_{\min} = 1.46$. The root is found numerically:
+\begin{lstlisting}
+D = F * z[0]; B = F - D; d_hk = 0.002 * D; b_lk = 0.002 * B
+d_lk = F * z[0] - b_lk; b_hk = F * z[1] - d_hk
+Nmin = np.log(d_lk / d_hk * b_hk / b_lk) / np.log(ALPHA[0] / ALPHA[1])
+theta = brentq(lambda t: np.sum(ALPHA * z / (ALPHA - t)), 2.3 + 1e-9, 5.4 - 1e-9)
+Rmin = np.sum(ALPHA * np.array([0.998, 0.002, 0]) / (ALPHA - theta)) - 1
+\end{lstlisting}
 \solstep{Result} $N_{\min} = 13.8$ and $R_{\min} = 1.46$, as in the shortcut table of
 \cref{sec:sim-models}.
 \solstep{Interpretation} The shortcut needs a calculator and gives the bounds of the search: no
@@ -325,12 +348,38 @@ Double the steam price. How do the optimal number of stages and the reflux ratio
 change? Explain with \cref{fig:sim-tac}.
 \end{exercise}
 \begin{solution}
-\solstep{Approach} Repeat the enumeration of \cref{sec:sim-trays} with the steam price set to
-16.44~\$/GJ, extending the grid to 110 stages.
-\solstep{Calculation} With steam at 8.22~\$/GJ the optimum is $N=37$, $N_F=21$, $R=1.557$, TAC
-459.0~k\$/yr (capital 202.9, utilities 256.0). With 16.44~\$/GJ it moves to $N=40$, $N_F=22$,
-$R=1.519$, $Q_{\mathrm{reb}} = \SI{1026}{kW}$ and TAC 703.1~k\$/yr (capital 207.9, utilities
-495.2).
+\solstep{Model} Decision variables: the number of stages $N$ and the feed stage $N_F$ of column
+B $|$ TX (integers). The reflux ratio is not free: $R(N, N_F)$ is the smallest reflux at which the
+stage model (MESH equations, $\vect\alpha$ constant, constant molar overflow) gives $x_{D,B} =
+0.998$; $D = 42.67$~kmol/h is fixed by the split. The objective is the total annual cost
+\begin{align*}
+  \min_{N, N_F}\;\mathrm{TAC} &= \frac{C_{\mathrm{shell}} + C_{\mathrm{trays}} + C_{\mathrm{HX}}}{3}
+    + 8000\cdot3600\,\bigl(c_sQ_{\mathrm{reb}} + c_wQ_{\mathrm{cond}}\bigr)\quad[\$/\mathrm{yr}],\\
+  C_{\mathrm{shell}} &= 17640\,d^{1.066}H^{0.802},\quad C_{\mathrm{trays}} = 229\,d^{1.55}H,\quad
+    C_{\mathrm{HX}} = 1460\,(Q_{\mathrm{reb}}^{0.65} + Q_{\mathrm{cond}}^{0.65}),\\
+  d &= 0.1036\sqrt V\ [\mathrm m],\quad H = 0.61N/0.7 + 4\ [\mathrm m],\quad V = (R + 1)D\
+    [\mathrm{kmol/h}],\\
+  Q_{\mathrm{reb}} &= V\sum_ix_{B,i}\lambda_i/3600,\quad
+    Q_{\mathrm{cond}} = V\sum_ix_{D,i}\lambda_i/3600\ [\mathrm{kW}],
+\end{align*}
+with the three-year payback, the latent heats $\vect\lambda = (30.7, 33.2, 35.7)$~MJ/kmol, the
+steam price $c_s = 8.22$~\$/GJ (base case) or $16.44$~\$/GJ, and cooling water at $c_w =
+0.354$~\$/GJ. Constraints: $2\le N_F\le N - 1$, and the specification must be reachable
+($R < \infty$); otherwise the evaluation counts as a failed simulation (TAC $= +\infty$).
+\solstep{Calculation} Substituting the base-case optimum $N = 37$, $N_F = 21$: the stage model gives
+$R = 1.557$, so $V = 2.557\cdot42.67 = 109.1$~kmol/h, $d = 1.08$~m, $H = 36.2$~m, $Q_{\mathrm{reb}}
+= 1041$~kW, $Q_{\mathrm{cond}} = 931$~kW. Capital: $(341.6 + 9.4 + 257.8)/3 = 202.9$~k\$/yr;
+utilities: $28.8\cdot10^6\,\mathrm s\cdot(8.22\cdot10^{-6}\cdot1041 + 0.354\cdot10^{-6}\cdot931)
+= 256.0$~k\$/yr; TAC $= 459.0$~k\$/yr. The enumeration is repeated with the doubled steam price on
+the grid $N = 16, 19, \dots, 109$, $N_F\approx0.3N\dots0.7N$:
+\begin{lstlisting}
+colmod.STEAM = 2 * 8.22e-6                      # $/kJ
+best = min(((N, NF, prob.evaluate(N, NF, F, z, 1)) for N in range(16, 111, 3)
+            for NF in range(max(3, int(0.3 * N)), int(0.7 * N) + 1, 2)),
+           key=lambda t: t[2]["TAC"])
+\end{lstlisting}
+With 16.44~\$/GJ the optimum moves to $N=40$, $N_F=22$, $R=1.519$, $Q_{\mathrm{reb}} =
+\SI{1026}{kW}$ and TAC 703.1~k\$/yr (capital 207.9, utilities 495.2).
 \solstep{Result} Three more stages and a 2.4\,\% lower reflux ratio; the TAC rises by 53\,\%,
 almost entirely through the utilities.
 \solstep{Interpretation} Energy is now more expensive relative to steel, so the optimum moves along
@@ -338,19 +387,35 @@ the capital--energy front of \cref{fig:sim-tac} towards more stages and less ref
 small because $R$ is already only 7\,\% above $R_{\min}$: further stages buy hardly any reduction of
 the duty, as the flat right end of \cref{fig:sim-stages} shows. Once the column is near minimum
 reflux, the energy bill can only be cut by other means, such as heat integration or a different
-sequence. Price ratios, not engineering
-rules of thumb, fix the optimal reflux ratio.
+sequence. Price ratios, not engineering rules of thumb, fix the optimal reflux ratio.
 \end{solution}
 
 \begin{exercise}[Tighter specification][exr:sim-purity]
 Tighten the specification from 99.8 to 99.95\,\%. Is the direct sequence still optimal?
 \end{exercise}
 \begin{solution}
-\solstep{Approach} Repeat the sequential optimisation of \cref{sec:sim-structure} for both
-sequences with the new purity.
-\solstep{Calculation} With 99.95\,\% purity the direct sequence needs $N_1 = N_2 = 45$ stages
-with $R_1 = 1.54$ and $R_2 = 1.53$, TAC 900.9~k\$/yr (871 at 99.8\,\%). The indirect sequence needs
-$N_1 = 41$, $R_1 = 0.76$, $N_2 = 45$, $R_2 = 1.45$, TAC 1036.7~k\$/yr (998 at 99.8\,\%).
+\solstep{Model} For each sequence $s\in\{\text{direct}, \text{indirect}\}$ the decision variables are
+$(N_1, N_{F,1})$ and $(N_2, N_{F,2})$ of its two columns. The objective is
+\begin{equation*}
+  \min\;\mathrm{TAC}_s = \mathrm{TAC}(N_1, N_{F,1};\ F, \vect z) +
+  \mathrm{TAC}(N_2, N_{F,2};\ F_2, \vect z_2),
+\end{equation*}
+with the column cost of \cref{exr:sim-steam}, where the second column is fed with the product
+of the first ($F_2, \vect z_2$ = bottoms of B $|$ TX in the direct sequence, distillate of BT $|$ X
+in the indirect one). Constraints: the key purity is now $0.9995$ instead of $0.998$ in every
+column, $2\le N_{F,k}\le N_k - 1$, specification reachable. The sequential approach optimises
+column 1 first, then column 2 with its actual feed; the cheaper $\mathrm{TAC}_s$ wins.
+\solstep{Calculation} Enumeration over $N = 17, 21, \dots, 89$ and $N_F$ between $0.25N$ and
+$0.75N$ for each column:
+\begin{lstlisting}
+p2 = BTXProblem(purity=0.9995)
+for kind in ("direct", "indirect"):
+    c1, c2 = sequence(p2, kind)            # column 1, then column 2 on its feed
+    print(kind, c1[:2], c2[:2], (c1[2]["TAC"] + c2[2]["TAC"]) / 1e3)
+\end{lstlisting}
+The direct sequence needs $N_1 = N_2 = 45$ stages with $R_1 = 1.54$ and $R_2 = 1.53$, TAC
+900.9~k\$/yr (871 at 99.8\,\%). The indirect sequence needs $N_1 = 41$, $R_1 = 0.76$, $N_2 = 45$,
+$R_2 = 1.45$, TAC 1036.7~k\$/yr (998 at 99.8\,\%).
 \solstep{Result} Both sequences become about 3.5--4\,\% more expensive and need 7--10 more stages
 per column; the direct sequence stays 13\,\% cheaper.
 \solstep{Interpretation} A tighter specification mainly adds stages ($N_{\min}$ grows with the
@@ -365,11 +430,19 @@ Draw the superstructure for the mixture ethylene (A)--propane (B)--cyclobutane (
 and list its sequences of simple columns. Which utilities would the condensers need?
 \end{exercise}
 \begin{solution}
-\solstep{Approach} \Cref{eq:repr-seq} gives the number of sequences; the list follows
-\cref{exr:repr-sequences}. The condenser temperature is set by the lightest component of each
-distillate (normal boiling points: ethylene $-104$, propane $-42$, cyclobutane 12.5, n-pentane
-\SI{36}{\celsius}).
-\solstep{Calculation} Five sequences use ten distinct columns:
+\solstep{Model} Components ordered by volatility: A (ethylene, $T_b = \SI{-104}{\celsius}$),
+B (propane, $-42$), C (cyclobutane, 12.5), D (n-pentane, \SI{36}{\celsius}). A simple column splits
+a contiguous group between two adjacent components. The number of sequences follows from
+\cref{eq:repr-seq} with $n = 4$:
+\begin{equation*}
+  S_4 = \frac{[2(4-1)]!}{4!\,(4-1)!} = \frac{720}{24\cdot6} = 5 .
+\end{equation*}
+The distinct columns are the splits of ABCD (A/BCD, AB/CD, ABC/D), of the three-component groups
+BCD and ABC (B/CD, BC/D, A/BC, AB/C) and of the binaries (A/B, B/C, C/D): $3 + 4 + 3 = 10$. The
+condenser temperature is set by the lightest component of the distillate; a condenser needs
+refrigeration if this component cannot be condensed at a reasonable pressure above about
+\SI{35}{\celsius} with cooling water.
+\solstep{Calculation} Listing the sequences as in \cref{exr:repr-sequences}:
 \begin{center}\small
 \begin{tabular}{@{}cll@{}}
 \toprule
@@ -384,10 +457,10 @@ distillate (normal boiling points: ethylene $-104$, propane $-42$, cyclobutane 1
 \end{tabular}
 \end{center}
 Every column whose distillate contains ethylene needs refrigeration (ethylene condenses at about
-\SI{-30}{\celsius} even at 20~bar). Propane can be condensed with cooling water at about 15--18~bar,
-cyclobutane and n-pentane at low pressure.
-\solstep{Result} Five sequences; the direct-type sequences 1 and 2 need only one refrigerated
-condenser, sequence 5 three.
+\SI{-30}{\celsius} even at 20~bar, and its critical temperature is \SI{9}{\celsius}). Propane can be
+condensed with cooling water at about 15--18~bar, cyclobutane and n-pentane at low pressure.
+\solstep{Result} Five sequences built from ten distinct columns; the direct-type sequences 1 and 2
+need only one refrigerated condenser, sequence 5 three.
 \solstep{Interpretation} Refrigeration costs several times more per GJ than cooling water, so the
 heuristic ``remove the component that needs refrigeration first'' (and the direct sequence in
 general) is very strong here: sequences 1 and 2 are the ones to simulate. The superstructure keeps
@@ -400,11 +473,30 @@ Run the pattern search of \cref{sec:sim-trays} from five starting points. Does i
 same design?
 \end{exercise}
 \begin{solution}
-\solstep{Approach} Start the integer pattern search at (20, 8), (30, 15), (50, 20), (65, 45) and
-(45, 35), with the same mesh parameters, and record the end point and the number of simulations.
-\solstep{Calculation} From (30, 15), (50, 20), (65, 45) and (45, 35) the search ends at
-$N=38$, $N_F=22$ with TAC 459.0~k\$/yr after 82, 56, 93 and 74 simulations. From (20, 8) it stops
-at $N=36$, $N_F=20$ with 459.7~k\$/yr after 39 simulations.
+\solstep{Model} The problem of \cref{exr:sim-steam} with the base steam price,
+\begin{gather*}
+  \min_{N, N_F}\ \mathrm{TAC}(N, N_F)\ [\mathrm{k\$/yr}]\\
+  \text{s.t.}\quad 10\le N\le80,\quad
+  2\le N_F\le\min(70, N - 1),\quad N, N_F\in\mathbb Z,
+\end{gather*}
+TAC $= +\infty$ when the specification cannot be met (extreme barrier). The pattern search
+(\cref{ch:global}) polls the four neighbours $(N\pm\Delta, N_F)$, $(N, N_F\pm\Delta)$ of the current
+point, rounded to integers, moves to the first improving one and doubles $\Delta$, or halves
+$\Delta$ when none improves; it starts with $\Delta = 8$ stages and stops when $\Delta$ falls below
+one stage.
+\solstep{Calculation} Five starts, $(20, 8)$, $(30, 15)$, $(50, 20)$, $(65, 45)$ and $(45, 35)$, with
+the same mesh parameters (the bounds are scaled to $[0, 1]$, hence $\Delta_0 = 8/70$):
+\begin{lstlisting}
+for x0 in [(20, 8), (30, 15), (50, 20), (65, 45), (45, 35)]:
+    prob.n_evals = 0
+    f = lambda v: prob.evaluate(round(v[0]), round(v[1]), F, z, 1)["TAC"] / 1e3
+    ps = pattern_search(f, x0=list(x0), bounds=[(10, 80), (2, 70)],
+                        delta0=8 / 70, delta_min=0.9 / 70)
+    print(x0, np.round(ps["x"]), round(ps["f"], 1), prob.n_evals)
+\end{lstlisting}
+From $(30, 15)$, $(50, 20)$, $(65, 45)$ and $(45, 35)$ the search ends at $N=38$, $N_F=22$ with TAC
+459.0~k\$/yr after 82, 56, 93 and 74 simulations. From $(20, 8)$ it stops at $N=36$, $N_F=20$ with
+459.7~k\$/yr after 39 simulations.
 \solstep{Result} Four of five starts reach the same design; one stops at a neighbour that is only
 0.15\,\% worse. The cost varies between 39 and 93 simulations.
 \solstep{Interpretation} A pattern search is a local method: it stops where no poll point improves,
@@ -419,15 +511,37 @@ Refine the surrogate of \cref{sec:sim-offline} with ten Bayesian-optimisation st
 improvement on the integer grid) and compare the result with the true optimum.
 \end{exercise}
 \begin{solution}
-\solstep{Approach} Fit the Gaussian process to the feasible offline points, evaluate the expected
-improvement on all integer designs, simulate the best candidate, add it to the data and refit; ten
-times.
-\solstep{Calculation} Expected improvement proposes, in order, $(70,49)$, $(32,22)$,
-$(70,48)$, $(69,48)$, $(70,47)$, $(69,47)$, $(47,27)$, $(47,26)$, $(42,12)$ and $(40,28)$. Four of
-the ten designs fail (the specification is not met with an extreme feed position), the others cost
-468--570~k\$/yr. The best simulated design remains the one already in the table, $(41,22)$ with
-461.6~k\$/yr; the minimum of the refined surrogate moves from $(32,22)$, which simulates at
-522.8, to $(43,30)$, which simulates at 482.8~k\$/yr.
+\solstep{Model} The same integer problem, $\min\ \mathrm{TAC}(N, N_F)$ on the candidate set
+$\mathcal C = \{(N, N_F): 16\le N\le70,\ \lfloor0.3N\rfloor\le N_F\le\lfloor0.7N\rfloor\}$, but
+the simulator is replaced by a Gaussian-process surrogate of $y = \ln\mathrm{TAC}$ fitted to the
+feasible points of the offline table (inputs scaled to $[0, 1]$). With the posterior mean
+$\mu(\vect x)$, standard deviation $\sigma(\vect x)$ and the best value so far $y^* = \min y_i$,
+the next design maximises the expected improvement (\cref{ch:bo})
+\begin{equation*}
+  \mathrm{EI}(\vect x) = (y^* - \mu)\,\Phi(u) + \sigma\,\varphi(u),\qquad
+  u = \frac{y^* - \mu(\vect x)}{\sigma(\vect x)},
+\end{equation*}
+over $\mathcal C$ without the designs already simulated. The proposal is simulated; if feasible it
+is added to the data and the GP is refitted; ten steps.
+\solstep{Calculation}
+\begin{lstlisting}
+for it in range(10):
+    gp = make_gp(2).fit((Xd - lo) / (hi - lo), yd)
+    mu, sd = gp.predict((cand - lo) / (hi - lo), return_std=True)
+    ei = expected_improvement(-mu, sd, -yd.min())    # EI for maximisation
+    for xs in list(Xd) + tried:                       # no repeated designs
+        ei[np.all(cand == xs, axis=1)] = -1
+    xn = cand[np.argmax(ei)]; tried.append(xn)
+    tac = prob.evaluate(int(xn[0]), int(xn[1]), F, z, 1)["TAC"] / 1e3
+    if np.isfinite(tac):
+        Xd = np.vstack([Xd, xn]); yd = np.append(yd, np.log(tac))
+\end{lstlisting}
+Expected improvement proposes, in order, $(70,49)$, $(32,22)$, $(70,48)$, $(69,48)$, $(70,47)$,
+$(69,47)$, $(47,27)$, $(47,26)$, $(42,12)$ and $(40,28)$. Four of the ten designs fail (the
+specification is not met with an extreme feed position), the others cost 468--570~k\$/yr. The best
+simulated design remains the one already in the table, $(41,22)$ with 461.6~k\$/yr; the minimum of
+the refined surrogate moves from $(32,22)$, which simulates at 522.8, to $(43,30)$, which simulates
+at 482.8~k\$/yr.
 \solstep{Result} Ten steps improve the surrogate's recommendation from 14\,\% to 5\,\% above the
 true optimum (459.0), but do not find a better design than the best point of the table, which is
 within 0.6\,\% of the optimum.
@@ -436,8 +550,8 @@ with 40 points: its minimum lands in the wrong place, and expected improvement f
 corners of the domain, where the uncertainty is largest and several designs are infeasible. Two
 practical lessons follow. Always report the best \emph{simulated} design, not the minimum of the
 surrogate. And treat failed simulations explicitly (here they are excluded from the candidates; a
-classifier of feasibility, \cref{ch:bo}, would be
-better), otherwise the optimiser keeps proposing them.
+classifier of feasibility, \cref{ch:bo}, would be better), otherwise the optimiser keeps proposing
+them.
 \end{solution}
 
 \section*{Further reading}
