@@ -221,6 +221,50 @@ indul, a \texttt{*} NumPy-tömbökön elemenkénti (a mátrixszorzat \texttt{@})
 \texttt{x[0:2]}, nem tartalmazza a végpontját.
 \end{solution}
 
+\begin{exercise}[Az Euler-módszer és a lépésköz][exr:py-euler]
+Egy test a $\mathrm dy/\mathrm dt = -0{,}05(y - 65)$, $y(0) = 90$ egyenlet szerint hűl. Integrálja
+$t = 30$-ig explicit Euler-módszerrel 0,5, 5, 10, 15 és 30 lépésközzel, és hasonlítsa össze az
+$y = 65 + 25e^{-0{,}05t}$ analitikus megoldással!
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} $y_{i+1} = y_i + \Delta t\,f(y_i)$ ciklusban; a $t = 30$-beli hibát a pontos
+70,578 értékkel vetjük össze.
+\solstep{Számítás}
+\begin{lstlisting}
+y, t = 90.0, 0.0
+while t < 30 - 1e-9:
+    y += dt * (-0.05 * (y - 65)); t += dt
+\end{lstlisting}
+$y(30) = 70{,}47$, 69,45, 68,13, 66,56 és 52,50, ha $\Delta t = 0{,}5$, 5, 10, 15 és 30; a hibák
+$-0{,}11$, $-1{,}13$, $-2{,}45$, $-4{,}02$ és $-18{,}1$.
+\solstep{Eredmény} A hiba $\Delta t\approx10$-ig nagyjából arányos a lépésközzel; $\Delta t = 30$
+mellett az eredmény a 65-ös környezeti hőmérséklet alá esik, ami fizikailag lehetetlen.
+\solstep{Értelmezés} Az Euler-módszer elsőrendű: a lépésköz felezése felezi a hibát. Minden lépés
+$1 - 0{,}05\Delta t$-szeresére változtatja a 65-től való eltérést; $\Delta t > 20$ esetén ez a
+tényező negatív, és a megoldás túllő, $\Delta t > 40$ esetén korlátlanul nő. Az adaptív megoldók,
+például a \texttt{solve\_ivp}, hibabecslés alapján választják a lépésközt, így a felhasználó
+lépésköz helyett tűrést ad meg.
+\end{solution}
+
+\begin{exercise}[A Lorenz-egyenletek][exr:py-lorenz]
+Integrálja a $\dot x = 10(y - x)$, $\dot y = x(28 - z) - y$, $\dot z = xy - 8z/3$ rendszert a
+$(-8;\ 8;\ 27)$ pontból $t = 40$-ig, majd ismételje meg $10^{-8}$-nal megváltoztatott $x(0)$-lal!
+Mikor válik el egymástól a két megoldás?
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} \texttt{solve\_ivp} \texttt{rtol=1e-10}, \texttt{atol=1e-12} és
+\texttt{dense\_output=True} beállítással; a két trajektóriát közös időpontokban hasonlítjuk össze.
+\solstep{Számítás} A két megoldás távolsága $t = 5$-nél $10^{-6}$, $t = 10$-nél $5\cdot10^{-5}$,
+$t = 20$-nál 0,23, $t = 30$-nál 14, ami már magának az attraktornak a mérete.
+\solstep{Eredmény} A megoldások $t\approx15$-ig rajzpontossággal egyeznek, $t\approx25$ után nincs
+közük egymáshoz.
+\solstep{Értelmezés} A Lorenz-rendszer kaotikus: a kis eltérések exponenciálisan nőnek, itt
+nagyjából 2,5--3 időegységenként egy nagyságrenddel. Semmilyen tűrés nem tehet pontossá egy hosszú
+távú előrejelzést, mert a kezdeti állapotot sosem ismerjük $10^{-8}$ pontossággal. A folyamatmodellekre
+a tanulság enyhébb, de valós: mielőtt megbíznánk egy szimulációban, ellenőrizzük, mennyire érzékeny
+az eredmény a kezdeti feltételekre és a megoldó beállításaira.
+\end{solution}
+
 \section*{Ajánlott irodalom}
 \addcontentsline{toc}{section}{Ajánlott irodalom}
 A NumPy, a SciPy, a pandas és a Matplotlib hivatalos oktatóanyagai kiváló kiindulópontok. A SciPy

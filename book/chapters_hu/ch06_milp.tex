@@ -418,6 +418,54 @@ amelyre a tervezőcsapatnak szüksége van, mielőtt elkötelezi magát egy szer
   \label{fig:milp-pnsscale}
 \end{figure}
 
+\begin{exercise}[A köztitermék: gyártsuk vagy vegyük?][exr:milp-makebuy]
+Egy vállalat a C termék előállítását fontolgatja a B köztitermékből. B megvásárolható 950~\euro/t
+áron, vagy előállítható A-ból (500~\euro/t, legfeljebb 16~t/h) az 1. folyamatban. C a 2. vagy a 3.
+folyamatban készülhet B-ből. Óránkénti költségek:
+\begin{center}
+\begin{tabular}{lccc}
+\toprule
+ & állandó [\euro/h] & változó [\euro/t feldolgozott anyag] & konverzió \\
+\midrule
+1. folyamat & 1000 & 250 & A $\to$ B: 90\,\% \\
+2. folyamat & 1500 & 400 & B $\to$ C: 82\,\% \\
+3. folyamat & 2000 & 550 & B $\to$ C: 95\,\% \\
+\bottomrule
+\end{tabular}
+\end{center}
+(a) Mekkora B-igény felett érdemes B-t magunknak gyártani vásárlás helyett? (b) Vásárolt B-ből
+mennyi C-t érdemes gyártani, és melyik folyamatban, ha 10~t/h C adható el 1800~\euro/t áron?
+(c) Ugyanez, ha további 5~t/h 1500~\euro/t áron is eladható. (d) Oldja meg a teljes feladatot,
+B mindkét forrásával, MILP-ként!
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} Minden folyamat kap egy bináris létezési változót, amely bekapcsolja az
+állandó költségét, $F_j\le F_j^{\max}y_j$, ahogy \azr{ex:milp-reactor}.~példában. Az (a)--(c)
+kérdés fajlagos költségekkel megválaszolható.
+\solstep{Számítás} (a) Egy tonna B gyártásához $1/0{,}9$~t A kell, így változó költsége
+$(500 + 250)/0{,}9 = 833{,}3$~\euro/t, szemben a vásárolt 950~\euro/t-val. Az állandó költség
+$1000/(950 - 833{,}3) = 8{,}57$~t/h B felett térül meg; legfeljebb $0{,}9\cdot16 = 14{,}4$~t/h
+gyártható. (b) Vásárolt B-vel egy tonna C a 2. folyamatban $(950 + 400)/0{,}82 = 1646$~\euro-ba, a
+3.-ban $(950 + 550)/0{,}95 = 1579$~\euro-ba kerül. 10~t/h mellett az óránkénti nyereség 37, illetve
+211~\euro: 10~t/h-t gyártsunk a 3. folyamatban; ez 9,05~t/h felett nyereséges. (c) Mindkét fajlagos
+költség meghaladja az 1500~\euro/t-t, így a további piacot vásárolt B-vel nem érdemes kiszolgálni.
+(d) A mindkét forrást tartalmazó MILP (változók: az 1. folyamatba menő A, a vásárolt B, a 2. és a 3.
+folyamatban gyártott C, a két ársávban eladott C, három bináris változó) eredménye: a 10~t/h-s
+piacra 13,55~t/h A-ból gyártunk B-t, és a 2. folyamatban alakítjuk át, a nyereség 459~\euro/h; a
+további 5~t/h-s piaccal mind a 16~t/h A-t felhasználjuk, 14,4~t/h B-t és a 3. folyamatban
+13,68~t/h C-t gyártunk, a nyereség 600~\euro/h.
+\solstep{Eredmény} A saját B 8,6~t/h-tól éri meg. Vásárolt B-vel csak a 3. folyamat nyereséges
+(211~\euro/h). Saját B-vel a legjobb terv a piactól függ: 10~t/h-nál a 2. folyamat, a második piac
+megléte esetén a 3. folyamat teljes A-kapacitással.
+\solstep{Értelmezés} A (b) és a (d) válasz azért különbözik, mert a döntések összefüggenek: a saját
+B annyira csökkenti B költségét, hogy kis léptékben az olcsóbb, de kevésbé szelektív 2. folyamat
+nyer, nagy léptékben viszont a 3. folyamat jobb konverziója több nyersanyagot takarít meg, mint
+amennyibe nagyobb állandó költsége kerül. A fajlagos költségekkel való okoskodás minden kérdést
+külön válaszol meg; a létezési változókat tartalmazó MILP egyszerre határozza meg a struktúrát és a
+kapacitásokat, és éppen ez \azr{ex:milp-pns}.~példa lényege.
+\end{solution}
+
+
 \section*{Ajánlott irodalom}
 \addcontentsline{toc}{section}{Ajánlott irodalom}
 \citet{wolsey1998} az egészértékű programozás alapműve. \citet{floudas1995}, \citet{biegler1997} és

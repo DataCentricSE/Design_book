@@ -412,6 +412,144 @@ változik. Meredeksége 95-nél, oktánszámonként 0,025~\euro/l, a minőség �
   \label{fig:lp-blend}
 \end{figure}
 
+\begin{exercise}[Három művelet melléktermékkel és regenerálással][exr:lp-ops]
+Egy üzem három műveletet végez az A, B, C és D alapanyagokkal:
+M\textsubscript{I}: A + B + D $\to$ P\textsubscript{I} + C, M\textsubscript{II}: A + B + C $\to$
+P\textsubscript{II} + D, valamint a regeneráló M\textsubscript{III}: D $\to$ A + B + C. A C
+melléktermék az M\textsubscript{II}-ben hasznosítható; a D hulladék, amelyből A, B és C
+visszanyerhető. Az egyes műveletek egységnyi szintjére jutó nettó felhasználás (negatív:
+termelés) tonnában és a bevétel:
+\begin{center}
+\begin{tabular}{lrrrr}
+\toprule
+ & M\textsubscript{I} & M\textsubscript{II} & M\textsubscript{III} & rendelkezésre áll [t] \\
+\midrule
+A & 2 & 2 & $-1$ & 8 \\
+B & 1 & 4 & $-1$ & 4 \\
+C & $-1$ & 2 & $-1$ & 1 \\
+D & 4 & $-1$ & 3 & 8 \\
+\midrule
+bevétel [$10^3$~\euro] & 7 & 3 & 2 & \\
+\bottomrule
+\end{tabular}
+\end{center}
+Válassza meg a műveletek szintjét úgy, hogy a bevétel maximális legyen!
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} Legyen $x_j\ge0$ a $j$-edik művelet szintje. Az egyes anyagok nettó
+felhasználása nem haladhatja meg a rendelkezésre álló mennyiséget; a belül termelt C és D a többi
+műveletben felhasználható, ezt fejezik ki a negatív együtthatók:
+\begin{equation*}
+  \max\; 7x_1 + 3x_2 + 2x_3 \quad\text{f.h.}\quad
+  \begin{aligned}[t]
+  2x_1 + 2x_2 - x_3 &\le 8, & x_1 + 4x_2 - x_3 &\le 4,\\
+  -x_1 + 2x_2 - x_3 &\le 1, & 4x_1 - x_2 + 3x_3 &\le 8 .
+  \end{aligned}
+\end{equation*}
+\solstep{Számítás} A \texttt{linprog} eredménye $\vect x^* = (2{,}118; 0{,}471; 0)$, 16,24~k\euro\
+bevétellel. B és D korlátozása aktív, árnyékáruk 1,12, illetve 1,47~k\euro/t; A-ból 2,82~t
+marad, a C melléktermékből pedig nettó 1,18~t keletkezik.
+\solstep{Eredmény} Az M\textsubscript{I}-et 2,12, az M\textsubscript{II}-t 0,47 egységnyi szinten
+működtetjük; a regenerálást nem használjuk.
+\solstep{Értelmezés} Az M\textsubscript{II}-t részben azért érdemes működtetni, mert előállítja azt
+a D-t, amelyet az M\textsubscript{I} felhasznál: az M\textsubscript{II} minden egysége egy tonna D-t
+ad, ami lazítja a jövedelmezőbb M\textsubscript{I} aktív D-korlátozását. A regenerálás nem éri meg:
+három tonna szűkös D-t használ fel, hogy egy-egy tonna A-t, B-t és C-t nyerjen vissza, A és C pedig
+nem szűkös. A gyakorlatban a feladat alulhatározott: az eredmény teljes egészében attól függ, hogyan
+definiáljuk az egyes műveletek bevételét, és éppen ezt a modellezési döntést kell a mérnöknek
+kifejezetten rögzítenie.
+\end{solution}
+
+\begin{exercise}[Három szakaszos gyártócella termelési programja][exr:lp-cells]
+Négy terméket, A--D-t, három szakaszos gyártócellában állítunk elő. A gyártási idők [min/kg]:
+\begin{center}
+\begin{tabular}{lcccc}
+\toprule
+ & A & B & C & D \\
+\midrule
+1. cella & 10 & 12 & 8 & 18 \\
+2. cella & 14 & 11 & 10 & 17 \\
+3. cella & 13 & 10 & 11 & 20 \\
+\bottomrule
+\end{tabular}
+\end{center}
+Az 1--3. cellának 15\,000 és 65\,000, 10\,000 és 69\,000, illetve 22\,000 és 68\,000~min között
+kell üzemelnie. Az A--D termékekből 650--1000, 1700--2200, 1100--1400, illetve 880--1300~kg-ot kell
+gyártani, eladási áruk 4,5, 5,5, 6,5 és 7,0~\euro/kg. Állítsa össze a legnagyobb bevételt adó
+termelési programot!
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} Változók: $x_{cp}\ge0$, a $c$ cellában gyártott $p$ termék mennyisége (12
+változó). Maximalizáljuk a $\sum_{c,p}\pi_px_{cp}$ bevételt cellánként a
+$t^{\min}_c\le\sum_p\tau_{cp}x_{cp}\le t^{\max}_c$, termékenként a
+$m^{\min}_p\le\sum_cx_{cp}\le m^{\max}_p$ feltétel mellett.
+\solstep{Számítás} A \texttt{linprog} 34\,800~\euro\ bevételt ad, minden termék a felső határán van
+(1000, 2200, 1400 és 1300~kg). Egy optimális elosztás: az 1. cella 2200~kg B-t, 1400~kg C-t és
+200~kg D-t gyárt (41\,200~min), a 2. cella 1000~kg A-t (14\,000~min), a 3. cella 1100~kg D-t
+(22\,000~min).
+\solstep{Eredmény} Minden termékből a maximumot gyártjuk; a bevétel 34\,800~\euro.
+\solstep{Értelmezés} Egyik kapacitáskorlát sem aktív: a cellák együtt legfeljebb 202\,000~percet
+kínálnak, a maximális igényhez pedig az elosztástól függően 65\,000 és 82\,000~perc között kell. Az
+optimum ezért degenerált, és sok elosztás adja ugyanazt a bevételt. A modell túl gyenge ahhoz, hogy
+ezek közül válasszon; egy valósághűbb változat cellánként eltérő percenkénti üzemeltetési költséget
+vagy átállási időket tartalmazna. Felismerni, hogy a megadott korlátozások nem aktívak, ugyanolyan
+fontos, mint megoldani az LP-t.
+\end{solution}
+
+\begin{exercise}[Három nyersanyag keverése két termékké][exr:lp-rawblend]
+Egy keverőüzem az a, b és c nyersanyagból állítja elő az A (600~t, ára 10~\euro/t) és a B (700~t,
+8~\euro/t) terméket. A nyersanyagok tömegtörtjének a termékekben az alábbi határok között kell
+lennie; a táblázat a nyersanyagok rendelkezésre álló mennyiségét és árát is megadja.
+\begin{center}
+\begin{tabular}{lcccccc}
+\toprule
+ & \multicolumn{2}{c}{A-ban} & \multicolumn{2}{c}{B-ben} & rendelkezésre & ár \\
+ & min & max & min & max & áll [t] & [\euro/t] \\
+\midrule
+a & 0,4 & 0,6 & 0,5 & 0,6 & 2000 & 1,00 \\
+b & 0,1 & 0,2 & 0,1 & 0,4 & 1000 & 1,50 \\
+c & 0,2 & 0,5 & 0,2 & 0,3 & 500 & 3,00 \\
+\bottomrule
+\end{tabular}
+\end{center}
+Keresse meg a legolcsóbb receptúrát!
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} Változók: $x_{rP}$, az $r$ nyersanyag tonnái a $P$ termékben. Mivel a
+termelés rögzített, a nyereség maximalizálása a $\sum_{r,P}p_rx_{rP}$ nyersanyagköltség
+minimalizálását jelenti a $\sum_rx_{rP} = D_P$, $\ell_{rP}D_P\le x_{rP}\le u_{rP}D_P$ és a
+$\sum_Px_{rP}\le$ rendelkezésre álló mennyiség feltétel mellett.
+\solstep{Számítás} \texttt{linprog}: az A termék 360~t a-t, 120~t b-t és 120~t c-t tartalmaz
+(törtek: 0,6, 0,2, 0,2), a B termék 420~t a-t, 140~t b-t és 140~t c-t (0,6, 0,2, 0,2). A
+nyersanyagköltség 1950~\euro, a bevétel 11\,600~\euro, a fedezet 9650~\euro.
+\solstep{Eredmény} Mindkét termék ugyanazzal a receptúrával készül: 60\,\% a, 20\,\% b és 20\,\% c.
+\solstep{Értelmezés} A legolcsóbb a nyersanyagot a felső határáig, a legdrágább c-t csak az alsó
+határáig használjuk, b tölti ki a maradékot. Egyik rendelkezésre állási korlát sem aktív, így a
+receptúrát teljes egészében a minőségi határok szabják meg: ezek árnyékárai megmutatják, mennyit
+takarítana meg az egyes előírások lazítása, és ez adja a termelés és a minőségügy közötti egyeztetés
+gazdasági alapját.
+\end{solution}
+
+\begin{exercise}[Egy kis szimplex tábla kézzel][exr:lp-small]
+Maximalizálja a $Q = 4x_1 + 2x_2 + x_3$ célfüggvényt a $2x_1 + x_2\le1$, $x_1 + 2x_3\le2$,
+$x_1\le1$, $x_2\le1$, $x_3\le2$, $x_1 + x_2 + x_3 = 1$ és $\vect x\ge\vect 0$ feltételek mellett!
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} Küszöböljük ki az egyenlőséget: $x_3 = 1 - x_1 - x_2$, így
+$Q = 1 + 3x_1 + x_2$; ezután a maradék korlátozások alapján okoskodunk, és a notebook szimplex
+táblájával vagy a \texttt{linprog}-gal ellenőrzünk.
+\solstep{Számítás} $Q$ nő $x_1$-gyel és $x_2$-vel, de a $2x_1 + x_2\le1$ feltétel korlátozza őket,
+és ezen az egyenesen $Q = 1 + 3x_1 + (1-2x_1) = 2 + x_1$, ami a legnagyobb $x_1 = 1/2$, $x_2 = 0$
+esetén. Ekkor $x_3 = 1/2$, és az $x_1 + 2x_3 = 3/2\le2$ feltétel teljesül. A \texttt{linprog}
+megerősíti ezt a csúcspontot.
+\solstep{Eredmény} $\vect x^* = (1/2; 0; 1/2)$, $Q^* = 5/2$.
+\solstep{Értelmezés} Egy egyenlőségi korlátozás egy szabadsági fokot vesz el; kézi kiküszöbölésével
+a háromváltozós feladat kétváltozóssá válik, ami lerajzolható. A hat korlátozás közül az optimumban
+csak kettő aktív, a $2x_1 + x_2\le1$ és az $x_2\ge0$; a többi itt redundáns, amit egy előfeldolgozó
+(presolve) lépés felismerne.
+\end{solution}
+
+
 \section*{Ajánlott irodalom}
 \addcontentsline{toc}{section}{Ajánlott irodalom}
 \citet{edgar2001} mérnöki bevezetést ad az LP-be vegyipari példákkal. \citet{nocedal2006} szigorúan

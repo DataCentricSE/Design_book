@@ -454,6 +454,116 @@ hőmérsékletekre extrapolált kinetikai modellekre.
   \label{fig:nlp-extrap}
 \end{figure}
 
+\begin{exercise}[Lagrange-multiplikátorok kézi számítással][exr:nlp-lagrange]
+Minimalizálja az $f = x_1^2 + x_2^2 + x_3^2$ függvényt az $x_1 + x_2 + 3x_3 = 2$ és az
+$5x_1 + 2x_2 + x_3 = 5$ feltétel mellett!
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} Felírjuk a Lagrange-függvényt,
+$L = x_1^2 + x_2^2 + x_3^2 + \mu_1(x_1 + x_2 + 3x_3 - 2) + \mu_2(5x_1 + 2x_2 + x_3 - 5)$, és öt
+parciális deriváltját nullával tesszük egyenlővé. Mivel $f$ kvadratikus, a feltételek pedig
+lineárisak, lineáris egyenletrendszert kapunk.
+\solstep{Számítás} A $2x_1 + \mu_1 + 5\mu_2 = 0$, $2x_2 + \mu_1 + 2\mu_2 = 0$,
+$2x_3 + 3\mu_1 + \mu_2 = 0$ egyenletekből és a két feltételből
+$\vect x^* = (0{,}8043;\ 0{,}3478;\ 0{,}2826)$, $\vect\mu^* = (-0{,}0870;\ -0{,}3043)$,
+$f^* = 0{,}8478$. Az $f$ Hesse-mátrixa $2\mat I$, pozitív definit.
+\solstep{Eredmény} A stacionárius pont a globális minimum, $f^* = 0{,}848$.
+\solstep{Értelmezés} Geometriailag $\vect x^*$ a két sík metszésvonalának az origóhoz legközelebbi
+pontja, és $\nabla f = 2\vect x^*$ a két síknormális lineáris kombinációja. Mivel $f$ konvex, a
+megengedett halmaz pedig egyenes, további ellenőrzés nem szükséges. A multiplikátorok az
+érzékenységet mérik: ha a második feltétel 5-ös jobb oldalát kis $\delta$-val növeljük, $f^*$
+körülbelül $-\mu_2\delta = 0{,}30\,\delta$-val változik.
+\end{solution}
+
+\begin{exercise}[Reklámköltségvetés][exr:nlp-advert]
+Egy vállalat 10\,000~\$-t költ reklámra. Egy perc televíziós reklám 3000~\$-ba, egy perc rádiós
+reklám 1000~\$-ba kerül. $x$ perc televíziós és $y$ perc rádiós reklám mellett a bevétel
+$f = -2x^2 - y^2 + xy + 8x + 3y$ ($10^3$~\$-ban). Hogyan ossza fel a költségvetést!
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} Maximalizáljuk $f$-et a $3x + y = 10$ feltétel mellett Lagrange-multiplikátorral,
+majd ellenőrizzük a másodrendű feltételt a feltételi egyenes mentén.
+\solstep{Számítás} A $\partial L/\partial x = -4x + y + 8 - 3\mu = 0$,
+$\partial L/\partial y = -2y + x + 3 - \mu = 0$ és $3x + y = 10$ egyenletekből $x = 2{,}464$,
+$y = 2{,}607$, $\mu = 0{,}25$ és $f = 15{,}02$. A feltétel mentén $\vect d = (1;\ -3)$, és
+$\vect d\T\mat H\vect d = -28 < 0$, tehát a pont maximum. Költségvetési korlát nélkül a maximum
+$(2{,}714;\ 2{,}857)$-ben volna, $f = 15{,}14$ értékkel, 11\,000~\$ költséggel.
+\solstep{Eredmény} 2,46 perc televíziós és 2,61 perc rádiós reklám; a bevétel 15\,018~\$.
+\solstep{Értelmezés} A $\mu = 0{,}25$ multiplikátor szerint ezer dollárral nagyobb költségvetés
+körülbelül 250~\$-ral növelné a bevételt, vagyis az optimum közelében a reklám alig hozza vissza az
+árát. A feltétel nélküli optimum mindössze 1000~\$-ra van: a költségvetési korlát aktív, de éppen
+csak. Ez a multiplikátor tipikus olvasata a tervezésben: megéri-e lazítani a korláton?
+\end{solution}
+
+\begin{exercise}[Stacionárius pontok osztályozása][exr:nlp-stationary]
+Határozza meg és osztályozza a stacionárius pontokat a következő esetekben: (a)
+$f = 1/x + 1/y + xy$ ($x, y > 0$), (b) $f = x^3 - 3xy + y^3$, (c) $f = xy + yz + zx$ az
+$x + y + z = 3$ feltétel mellett!
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} A gradienst (illetve a Lagrange-függvény gradiensét) nullával tesszük
+egyenlővé, majd a Hesse-mátrix sajátértékeit vizsgáljuk; a (c) esetben a feltételi síkra vetített
+Hesse-mátrixot.
+\solstep{Számítás} (a) A $-1/x^2 + y = 0$, $-1/y^2 + x = 0$ egyenletekből $x = y = 1$; a
+$\left[\begin{smallmatrix}2&1\\1&2\end{smallmatrix}\right]$ Hesse-mátrix sajátértékei 3 és 1. (b) A
+$3x^2 = 3y$ és $3y^2 = 3x$ egyenletekből $(0;\ 0)$ és $(1;\ 1)$; a Hesse-mátrixok sajátértékei
+$\pm3$, illetve 9 és 3. (c) Az $y + z = x + z = x + y = \mu$ egyenletekből $x = y = z = 1$, $f = 3$;
+a $\left[\begin{smallmatrix}0&1&1\\1&0&1\\1&1&0\end{smallmatrix}\right]$ Hesse-mátrix indefinit, de
+az $x + y + z = 3$ síkra vetítve sajátértékei $-1$ és $-3$.
+\solstep{Eredmény} (a) Minimum $(1;\ 1)$-ben, $f = 3$. (b) Nyeregpont $(0;\ 0)$-ban, minimum
+$(1;\ 1)$-ben, $f = -1$. (c) Feltételes maximum $(1;\ 1;\ 1)$-ben, $f = 3$.
+\solstep{Értelmezés} A gradiensfeltétel csak jelölteket ad; a görbület dönt. A (c) eset mutatja,
+miért lehet félrevezető a teljes Hesse-mátrix feltételes feladatban: csak a feltételen maradó
+irányok számítanak, és ezek mentén a függvény lefelé görbül.
+\end{solution}
+
+\begin{exercise}[Felezéses keresés, aranymetszés és Newton-módszer][exr:nlp-linesearch]
+(a) Minimalizálja az $f(x) = 3x^2 - 5x + 7$ függvényt a $[-5;\ 5]$ intervallumon $10^{-3}$
+végső intervallumhosszig felezéses (dichotóm) kereséssel ($\delta = 10^{-4}$) és
+aranymetszéses kereséssel! (b) Alkalmazza a Newton-módszert az $f(x) = x^2 + 2x - 2$ és az
+$f(x, y) = x^2 - 2xy + 2y^2 + 10$ függvényre!
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} A felezéses keresés a középpont körül egymástól $\delta$ távolságra lévő két
+pontban értékel, és két függvényhívással felezi az intervallumot; az aranymetszéses keresés lépésenként
+egy pontot újrahasznosít. A Newton-módszer lépése $\vect x_{k+1} = \vect x_k - \mat H^{-1}\nabla f$.
+\solstep{Számítás} (a) Felezéses keresés: 28 függvényhívás, $x^* = 0{,}8334$; aranymetszés: 22
+függvényhívás, $x^* = 0{,}8335$; a pontos érték $x^* = 5/6$, $f^* = 4{,}917$. (b) $f' = 2x + 2$,
+$f'' = 2$: bármely kezdőpontból egy lépés az $x^* = -1$ pontba visz. A kétváltozós függvényre
+$\nabla f = (2x - 2y;\ -2x + 4y)$, $\mat H = \left[\begin{smallmatrix}2&-2\\-2&4\end{smallmatrix}\right]$
+(pozitív definit): bármely kezdőpontból egy lépés a $(0;\ 0)$ pontba visz, $f^* = 10$.
+\solstep{Eredmény} Az aranymetszés körülbelül 20\,\%-kal kevesebb függvényhívást igényel, mint a
+felezéses keresés; a Newton-módszer egy lépésben megoldja a kvadratikus feladatot.
+\solstep{Értelmezés} Egy aranymetszéses lépés egy függvényhívásba kerül, és 0,618-szorosára szűkíti
+az intervallumot; egy felezéses lépés kettőbe, és körülbelül 0,5-szörösére szűkít, azaz
+függvényhívásonként 0,707-szeresére. A Newton-módszer kvadratikus függvényre pontos, mert lokális
+modellje maga a függvény; más függvényeknél a minimum közelében kvadratikusan konvergál, ezért épül rá
+az SQP és a bizalmi tartományos módszerek (\ref{sec:nlp-sqp}.~szakasz).
+\end{solution}
+
+\begin{exercise}[A Föld népessége][exr:nlp-world]
+A Föld népessége 1950-ben, 1960-ban, \dots, 2020-ban 2,56, 3,04, 3,71, 4,45, 5,28, 6,08, 6,85 és
+7,58 milliárd volt; az ENSZ előrejelzése 2030--2050-re 8,25, 8,85 és 9,35 milliárd. Illesszen
+exponenciális és logisztikus modellt a 2020-ig terjedő adatokra, és hasonlítsa össze a két modell
+2050-re adott előrejelzését!
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} Exponenciális modell: $\ln P$ lineáris regressziója $t$-re. Logisztikus modell:
+$P = K/(1 + e^{-r(t - t_0)})$ illesztése \texttt{least\_squares}-szel a
+$(K, r, t_0) = (12;\ 0{,}03;\ 2000)$ kezdőpontból, ahogy \azr{ex:nlp-logistic}.~példában.
+\solstep{Számítás} Exponenciális modell: évi 1,59\,\% növekedés, 2050-re 13,0 milliárd. Logisztikus
+modell: $K = 11{,}6\pm0{,}5$ milliárd, $r = 0{,}0276\pm0{,}0010$~1/év, $t_0 = 1997\pm3$, a maradékok
+négyzetes középértéke 0,033 milliárd; 2050-re 9,44 milliárd. Mind a tizenegy pontra illesztve, az
+előrejelzéseket is beleértve, a logisztikus modell $K = 11{,}4\pm0{,}1$ milliárdot ad.
+\solstep{Eredmény} A logisztikus modell 2050-re 9,4 milliárdot jelez előre, az ENSZ-előrejelzéstől
+1\,\%-on belül; az exponenciális modell 13,0 milliárdot.
+\solstep{Értelmezés} Mindkét modell elfogadhatóan illeszkedik a múltbeli adatokra, de csak a
+logisztikusnak helyes a szerkezete: a növekedési ütem a népesség növekedésével csökken, ahogy a
+világadatok az 1970-es évek óta mutatják. A 2020-ig terjedő adatokból becsült $K$ nagy
+bizonytalansága az extrapoláció szokásos problémája (\ref{ex:nlp-logistic}.~példa): a telítési szint
+csak akkor azonosítható, ha a görbe már egyértelműen elhajlott.
+\end{solution}
+
 \section*{Ajánlott irodalom}
 \addcontentsline{toc}{section}{Ajánlott irodalom}
 \citet{nocedal2006} a lokális optimalizálási módszerek alapműve. \citet{edgar2001} és

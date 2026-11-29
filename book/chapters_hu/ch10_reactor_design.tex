@@ -486,6 +486,94 @@ jellemzően három vagy négy. Alacsonyabb belépő hőmérséklet növelné az 
 reakciót, ami az egyensúly és a sebesség közötti kompromisszumot mutatja.
 \end{solution}
 
+\begin{exercise}[Reakciórend és reaktortérfogat][exr:reac-order-volume]
+Legyen $-r_A = kc_A^n$, $k = 0{,}8$ (konzisztens egységekben), $c_{A,\mathrm{in}} = 2$, a betáplálás
+$F = 0{,}04$~m$^3$/s. Számítsa ki a 95\,\%-os konverzióhoz szükséges CSTR- és PFR-térfogatot, ha $n$
+0 és 2 között változik! Ezután $n = 2$ és $n = 0{,}5$ esetén kövesse, hogyan változik a két térfogat
+a konverzióval!
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} CSTR: $\tau = Xc_{A,\mathrm{in}}^{1-n}/[k(1-X)^n]$. PFR:
+$\tau = c_{A,\mathrm{in}}^{1-n}[1 - (1-X)^{1-n}]/[k(1-n)]$, ha $n\ne1$, és $-\ln(1-X)/k$, ha $n = 1$.
+$V = F\tau$.
+\solstep{Számítás} $X = 0{,}95$ mellett:
+\begin{center}
+\begin{tabular}{lccccc}
+\toprule
+$n$ & 0 & 0,5 & 1 & 1,5 & 2 \\
+\midrule
+$V_{\mathrm{CSTR}}$ [m$^3$] & 0,095 & 0,300 & 0,950 & 3,00 & 9,50 \\
+$V_{\mathrm{PFR}}$ [m$^3$] & 0,095 & 0,110 & 0,150 & 0,246 & 0,475 \\
+arány & 1,0 & 2,7 & 6,3 & 12,2 & 20,0 \\
+\bottomrule
+\end{tabular}
+\end{center}
+$n = 2$ esetén az arány 2, 5, 10, 20 és 100, ha $X = 0{,}5$, 0,8, 0,9, 0,95 és 0,99; $n = 0{,}5$
+esetén 1,2, 1,6, 2,1, 2,7 és 5,5.
+\solstep{Eredmény} Nulladrendű reakciónál a két reaktor térfogata azonos; a CSTR hátránya a
+reakciórenddel és meredeken a konverzióval nő.
+\solstep{Értelmezés} A CSTR a kilépő koncentráción működik; ott a sebesség a belépőnek
+$(1-X)^n$-szerese, így a hátrány nagy reakciórendnél és nagy konverziónál a legnagyobb. \Azr{fig:reac-cstr-pfr}.~ábra Levenspiel-diagramján ez a téglalap és a görbe közötti növekvő
+terület. Másodrendű reakciónál 99\,\%-os konverzióhoz egyetlen CSTR szóba sem jöhet; kaszkád
+(\ref{ex:reac-cascade}.~példa) vagy csőreaktor kell.
+\end{solution}
+
+\begin{exercise}[A CSTR optimális konverziója][exr:reac-optX]
+Egy elsőrendű A $\to$ termékek reakció CSTR-ben fut, 100~kmol/h termék előállítására. Az A
+nyersanyag ára 500~USD/kmol, a reaktor költsége 10~USD m$^3$-enként és óránként, $k = 2$~h$^{-1}$ és
+$c_{A,\mathrm{in}} = 1$~kmol/m$^3$. Határozza meg a legkisebb költséget adó konverziót és
+reaktorméretet!
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} A betáplálás $F_{\mathrm{in}}c_{A,\mathrm{in}} = 100/X$, a térfogat
+$V = 100/[kc_{A,\mathrm{in}}(1-X)]$, így az óránkénti költség
+\begin{equation*}
+  K(X) = \frac{10\cdot100}{kc_{A,\mathrm{in}}(1-X)} + \frac{500\cdot100}{X},
+  \qquad \frac{\mathrm dK}{\mathrm dX} = 0 \;\Rightarrow\;
+  \frac{X^*}{1-X^*} = \sqrt{50\,kc_{A,\mathrm{in}}} .
+\end{equation*}
+\solstep{Számítás} $\sqrt{100} = 10$, így $X^* = 10/11 = 0{,}909$, $V = 550$~m$^3$, a nyersanyag
+55\,000~USD/h, a reaktor 5500~USD/h, összesen 60\,500~USD/h. $X = 0{,}95$ mellett a költség 62\,630,
+$X = 0{,}99$ mellett 100\,500~USD/h. $kc_{A,\mathrm{in}} = 1$, illetve 5 esetén az optimum 0,876-ra,
+illetve 0,941-re tolódik.
+\solstep{Eredmény} Az optimális konverzió 91\,\%, 550~m$^3$-es reaktorral.
+\solstep{Értelmezés} Kis konverziónál a nyersanyag vész kárba, nagy konverziónál óriási reaktor kell,
+mert a sebesség $c_A\to0$ esetén eltűnik. A költséget a nyersanyag uralja, ezért az optimum nagy
+konverziónál van, de nem a legnagyobbnál. Valós üzemben az el nem reagált A-t visszavezetnék, ami a
+kisebb konverzió felé billenti a mérleget; ez Douglas hierarchiájának recirkulációs szintjén
+megjelenő kompromisszum (\ref{sec:intro-douglas}.~szakasz).
+\end{solution}
+
+\begin{exercise}[Párhuzamos reakciók: CSTR vagy PFR?][exr:reac-parallel]
+Az A $\to$ B (kívánt, $r_1 = k_1c_A$) reakció a 2A $\to$ C ($r_2 = k_2c_A^2$) reakcióval versenyez,
+$k_2c_{A0}/k_1 = 1$. Hasonlítsa össze B kitermelését CSTR-ben és PFR-ben 50, 90 és 99\,\%-os
+konverziónál!
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} Az átalakult A B-vé alakuló pillanatnyi hányada
+$\varphi = r_1/(r_1 + 2r_2) = 1/(1 + 2u)$, ahol $u = c_A/c_{A0}$. CSTR: $Y = \varphi(u_{\mathrm{out}})X$.
+PFR: $Y = \int_{u_{\mathrm{out}}}^1\varphi(u)\,\mathrm du$.
+\solstep{Számítás}
+\begin{center}
+\begin{tabular}{lccc}
+\toprule
+$X$ & 0,5 & 0,9 & 0,99 \\
+\midrule
+$Y_{\mathrm{CSTR}}$ & 0,250 & 0,750 & 0,971 \\
+$Y_{\mathrm{PFR}}$ & 0,203 & 0,458 & 0,539 \\
+\bottomrule
+\end{tabular}
+\end{center}
+\solstep{Eredmény} A CSTR minden konverziónál nagyobb kitermelést ad, 90\,\%-nál 0,75-öt 0,46-tal
+szemben.
+\solstep{Értelmezés} A nemkívánt reakció A-ra nézve magasabb rendű, ezért a kis koncentráció
+visszaszorítja. A CSTR teljes egészében a kis kilépő koncentráción működik; a PFR áthalad a nagy
+belépő koncentrációkon, ahol C gyorsan képződik. Ez \azr{exr:reac-yield}.~feladat soros
+reakciójának fordítottja: a reaktorválasztás a reakciórendekből következik, ezért a kinetikát a
+reaktor kiválasztása előtt kell azonosítani. A rátáplálásos (fed-batch) reaktor, amely A lassú
+adagolásával tartja alacsonyan $c_A$-t, szakaszos üzemben éri el ugyanezt a hatást.
+\end{solution}
+
 \section*{Ajánlott irodalom}
 \addcontentsline{toc}{section}{Ajánlott irodalom}
 \citet{fogler2016} részletesen tárgyalja a reaktortervezést, a sebességi adatok elemzését és a
