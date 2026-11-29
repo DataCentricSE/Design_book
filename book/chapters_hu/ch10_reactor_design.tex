@@ -1,0 +1,493 @@
+\chapter{Reaktortervezés és kinetikai paraméterbecslés}\label{ch:reactor}
+\chaptermark{Reaktortervezés és kinetika}
+
+\begin{objectives}
+A fejezet feldolgozása után képes lesz
+\begin{itemize}
+  \item osztályozni a reaktorokat, és megmagyarázni a laboratóriumtól a termelésig vezető
+        méretnövelés lépéseit;
+  \item meghatározni a reakciórendet az integrális és a differenciális módszerrel;
+  \item nemlineáris legkisebb négyzetes módszerrel becsülni egy reakcióhálózat kinetikai paramétereit,
+        és megítélni azok pontosságát és korrelációját;
+  \item a kitermelés és a térfogat alapján választani CSTR és PFR között;
+  \item megtalálni egy reaktor vagy reaktorkaszkád optimális méretét;
+  \item elemezni egy adiabatikus CSTR stacionárius állapotait és azok stabilitását.
+\end{itemize}
+\end{objectives}
+
+\begin{notebook}{notebooks/ch10\_reactor\_design.ipynb}
+Rendűségi tesztek, Arrhenius-diagram, az A + B $\to$ C $\to$ D kinetika szimultán becslése, CSTR és PFR
+összehasonlítása, optimális CSTR-kaszkád és egy adiabatikus CSTR többszörös stacionárius állapotai.
+\end{notebook}
+
+\section{A reaktorok osztályozása}\label{sec:reac-class}
+
+A reaktor a vegyipari folyamat szíve: teljesítménye meghatározza az elválasztó rendszer terhelését, a
+nyersanyag-felhasználást és a hulladék mennyiségét. A reaktorokat a következők szerint osztályozzuk:
+\begin{itemize}
+  \item \emph{üzemmód}: szakaszos, félfolyamatos (rátáplálásos) vagy folyamatos;
+  \item \emph{keveredés}: tökéletesen kevert (CSTR, szakaszos) vagy dugattyús áramlású (PFR), a valós
+        reaktorok ezek között helyezkednek el, és tartózkodásiidő-eloszlásukkal jellemezhetők;
+  \item \emph{fázisok}: homogén (gáz vagy folyadék) vagy heterogén (gáz--folyadék, gáz--szilárd
+        katalitikus, háromfázisú szuszpenziós vagy csörgedeztetőágyas);
+  \item \emph{hőgazdálkodás}: izoterm, adiabatikus, vagy köpenyen, csőkígyón vagy külső körön keresztüli
+        hőcserével.
+\end{itemize}
+\Azr{fig:reac-types}.~ábra az alaptípusokat vázolja. A szakaszos reaktorok rugalmasak, és kis
+térfogatokhoz és többtermékes üzemekhez, például a gyógyszeriparban, alkalmasak. A folyamatos reaktorok
+nagy térfogatokhoz valók, és állandó termékminőséget adnak. A rátáplálásos üzemmód egy reaktáns
+koncentrációját szabályozza, ahogy \azr{ch:global}.~fejezetben.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\scriptsize}]
+  \tikzset{vessel/.style={draw,thick,fill=blue!5,rounded corners=5pt,minimum width=0.95cm,minimum height=1.25cm},
+           stir/.pic={\draw[thick] (0,0.75) -- (0,-0.25); \draw[thick] (-0.25,-0.25) -- (0.25,-0.25);}}
+  % szakaszos
+  \node[vessel] (b) at (0,0) {}; \pic at (0,0) {stir};
+  \node at (0,-1.05) {szakaszos}; \node[lbl] at (0,-1.45) {$c(t)$};
+  % rátáplálásos
+  \node[vessel] (fb) at (2.0,0) {}; \pic at (2.0,0) {stir};
+  \draw[arr] (2.7,1.0) -- (2.25,0.45); \node at (2.85,1.12) {betáp $F(t)$};
+  \node at (2.0,-1.05) {rátáplálásos}; \node[lbl] at (2.0,-1.45) {$V(t)$ nő};
+  % CSTR
+  \node[vessel] (c) at (4.2,0) {}; \pic at (4.2,0) {stir};
+  \draw[arr] (3.4,0.4) -- (c.west|-0,0.4); \draw[arr] (c.east|-0,-0.4) -- (5.0,-0.4);
+  \node at (4.2,-1.05) {CSTR}; \node[lbl] at (4.2,-1.45) {$c = c_{\mathrm{ki}}$};
+  % PFR
+  \draw[thick,fill=blue!5] (5.6,-0.25) rectangle (7.9,0.25);
+  \foreach \x in {5.9,6.3,...,7.7} \draw[gray] (\x,-0.25) -- (\x,0.25);
+  \draw[arr] (5.2,0) -- (5.6,0); \draw[arr] (7.9,0) -- (8.3,0);
+  \node at (6.75,-1.05) {PFR}; \node[lbl] at (6.75,-1.45) {$c(z)$};
+  % kaszkád
+  \foreach \i/\x in {1/9.0,2/10.0,3/11.0} {\node[draw,thick,fill=blue!5,rounded corners=3pt,minimum width=0.6cm,minimum height=0.8cm] (k\i) at (\x,0) {};}
+  \draw[arr] (8.5,0.2) -- (k1.west|-0,0.2); \draw[arr] (k1.east|-0,-0.2) -- (k2.west|-0,0.2);
+  \draw[arr] (k2.east|-0,-0.2) -- (k3.west|-0,0.2); \draw[arr] (k3.east|-0,-0.2) -- (11.6,-0.2);
+  \node at (10.0,-1.05) {CSTR-kaszkád}; \node[lbl] at (10.0,-1.45) {$N\to\infty$: PFR};
+\end{tikzpicture}
+\caption{Alapvető reaktortípusok: szakaszos, rátáplálásos, folyamatos kevert tartályreaktor (CSTR),
+csőreaktor (PFR) és CSTR-ek kaszkádja.}
+\label{fig:reac-types}
+\end{figure}
+
+\section{Méretnövelés: laboratórium, félüzem, termelés}\label{sec:reac-scaleup}
+
+A reaktort szakaszokban fejlesztik ki. A \emph{laboratóriumban} a kémiát tárják fel: a reakcióhálózatot, a
+katalizátort és a kinetikát, jól definiált, a transzportkorlátozást kizáró körülmények között. A
+\emph{félüzemben} a technológiát közepes méretben próbálják ki: a hőelvonást, a keverést, az
+anyagátadást, a katalizátor élettartamát, valamint a recirkulációk és a szennyezők hatását. A
+\emph{termelő} reaktort ezután mindkét méretben validált modellekkel tervezik meg.
+
+A méretnövelés azért nehéz, mert a kémia nem függ a mérettől, a transzport viszont igen. A térfogat a
+lineáris méret köbével, a hőátadó felület csak a négyzetével nő, így egy lombikban triviális hőelvonás
+egy \SI{10}{m^3}-es reaktort korlátozhat. A keverési idők nőnek, és olyan koncentráció- és
+hőmérséklet-gradiensek jelennek meg, amelyek a laboratóriumban nem léteztek. A hasonlósági szabályok
+(állandó fajlagos teljesítmény, állandó kerületi sebesség, állandó fajlagos hőátadó felület) nem
+teljesíthetők egyszerre. A legbiztonságosabb út egy olyan modell, amely szétválasztja a laboratóriumban
+mért valódi (intrinsic) kinetikát a mérnöki korrelációkkal vagy CFD-vel leírt transzportjelenségektől. A
+kinetika jó becslése ezért az első feladat. \Azr{fig:reac-scaleup}.~ábra összefoglalja a szakaszokat.
+Számszerűen: egy olyan kevert edény, amelynek magassága egyenlő az átmérőjével, felület/térfogat aránya
+$1/D$-vel arányos. \SI{1}{L}-ről \SI{10}{m^3}-re áttérve a térfogat $10^4$-szeresére, az átmérő
+$10^{4/3}\approx21{,}5$-szeresére nő, így az egységnyi térfogatra jutó köpenyfelület 21,5-öd részére
+csökken: egy olyan reakció, amelynek hőjét egy \SI{1}{L}-es lombik könnyen elvezeti, a termelésben belső
+csőkígyót, külső kört vagy kisebb betáplálási sebességet igényelhet.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\scriptsize}]
+  \tikzset{st/.style={blk,font=\scriptsize,text width=3.5cm,minimum height=1.5cm,align=left}}
+  \node[st] (l) at (0,0) {\textbf{Laboratórium} (mL--L)\\[2pt] reakcióhálózat, katalizátor, valódi kinetika, transzportkorlátozás nélkül};
+  \node[st] (p) at (4.2,0) {\textbf{Félüzem} (10--1000 L)\\[2pt] hőelvonás, keverés, anyagátadás, katalizátor-élettartam, recirkulációk, szennyezők};
+  \node[st] (q) at (8.4,0) {\textbf{Termelés} (m$^3$)\\[2pt] tervezés validált modellekkel; biztonság, szabályozás, gazdaságosság};
+  \draw[arr] (l) -- (p); \draw[arr] (p) -- (q);
+  \draw[arr,gray] (-1.8,-1.15) -- node[below] {a térfogat $\propto D^3$ nő; a fajlagos hőátadó felület $\propto 1/D$ csökken; a keverési idő nő} (10.2,-1.15);
+\end{tikzpicture}
+\caption{A reaktorfejlesztés szakaszai, és az ok, amiért a méretnövelés nehéz.}
+\label{fig:reac-scaleup}
+\end{figure}
+
+\section{Reakciómechanizmusok és kinetika azonosítása}\label{sec:reac-ident}
+
+Egy kinetikai modell reakcióhálózatból és sebességi egyenletekből áll. Egyetlen, $-r_A = k c_A^n$
+hatványfüggvény-kinetikájú reakció $n$ rendjét és $k$ sebességi állandóját szakaszos adatokból két klasszikus
+módszerrel határozzuk meg.
+\begin{description}
+  \item[Integrális módszer] Feltételezünk egy rendet, integráljuk a mérlegegyenletet, és linearizálunk.
+        Szakaszos reaktorban nulladrendű reakcióra $c_A = c_{A0} - kt$, elsőrendűre
+        $\ln c_A = \ln c_{A0} - kt$, másodrendűre $1/c_A = 1/c_{A0} + kt$ adódik. Azt a rendet fogadjuk el,
+        amelynek diagramja lineáris.
+  \item[Differenciális módszer] A $-\mathrm dc_A/\mathrm dt$ sebességet numerikus deriválással
+        becsüljük, és a $\ln(-\mathrm dc_A/\mathrm dt) = \ln k + n\ln c_A$ regressziót végezzük el. Ez
+        közvetlenül megadja $n$-et, de a zajos adatok deriválása felerősíti a zajt.
+\end{description}
+
+\begin{example}[Reakciórend][ex:reac-order]
+Egy szakaszos reaktorban két óra alatt, 3\,\%-os zajjal mért 13 $c_A$-értéket vizsgálunk
+(\ref{fig:reac-order}.~ábra). A linearizált diagramok $R^2 = 0{,}701$ (nulladrend), 0,916 (elsőrend) és
+0,992 (másodrend) értéket adnak, a másodrendű diagramból pedig $k = 0{,}0494$~L/(mol\,min). A
+differenciális módszer $n = 1{,}99$-et és $k = 0{,}0491$-et ad. Az adatokat $n = 2$ és $k = 0{,}05$
+értékkel generáltuk.
+\end{example}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\textwidth]{ch10/order_test.pdf}
+  \caption{Integrális módszer: ugyanazon szakaszos adatok nulladrendű, elsőrendű és másodrendű
+  diagramja.}
+  \label{fig:reac-order}
+\end{figure}
+
+A hőmérséklet-függés a $k = k_0e^{-E_a/(RT)}$ Arrhenius-egyenletet követi. $\ln k$-t $1/T$ függvényében
+ábrázolva a meredekségből $E_a$ adódik. A notebookban 310 és \SI{350}{K} közötti öt hőmérsékleten mért
+sebességi állandókból $E_a = 61{,}1\pm0{,}7$~kJ/mol adódik (a valódi érték 60). $\ln k_0$ és $E_a$
+becslése azonban $-0{,}9991$ együtthatóval korrelál: a tengelymetszet $1/T = 0$-nál, az adatoktól messze
+van, így a meredekség bármely változását a tengelymetszetnek kell kompenzálnia. Ha az egyenletet az
+adatok közepén lévő referencia-hőmérséklet körül írjuk fel,
+\begin{equation}\label{eq:reac-arrhenius-ref}
+  k(T) = k_{\mathrm{ref}}\exp\left[-\frac{E_a}{R}\left(\frac1T - \frac1{T_{\mathrm{ref}}}\right)\right],
+\end{equation}
+a korreláció $-0{,}04$-re csökken. Ezért használja a könyv minden modellje a
+(\ref{eq:reac-arrhenius-ref}) egyenletet.
+
+\section{Paraméterbecslés nemlineáris legkisebb négyzetes módszerrel}\label{sec:reac-estimation}
+
+Reakcióhálózat esetén a linearizálás nem lehetséges. Az összes paramétert együtt becsüljük a mért és a
+szimulált koncentrációk közötti súlyozott négyzetes eltérésösszeg minimalizálásával:
+\begin{equation}\label{eq:reac-wls}
+  \min_{\vect\theta}\;\sum_{\text{futtatások}}\sum_{i}\sum_{j}
+  \left(\frac{y_{ij} - \hat y_j(t_i;\vect\theta, T)}{\sigma_j}\right)^2,
+\end{equation}
+ahol $\hat y_j$-t a mérlegegyenletek integrálásával kapjuk. Ez \azr{ch:nlp}.~fejezet legkisebb négyzetes
+feladata; minden reziduumkiértékelés egy ODE megoldását igényli. A skálázott reziduumok optimumbeli
+$\mat J$ Jacobi-mátrixával $\operatorname{Cov}(\hat{\vect\theta})\approx s^2(\mat J\T\mat J)^{-1}$,
+vagyis \azr{ch:mbdoe}.~fejezet Fisher-féle információs mátrixának inverze. Főátlója a standard hibákat és a
+konfidenciaintervallumokat, normált főátlón kívüli elemei pedig a becslések korrelációit adják. A súlyozott
+négyzetes reziduumösszeg és a szabadsági fok $\chi^2/\text{df}$ hányadosának egyhez közelinek kell lennie,
+ha a modell megfelelő és a zajszint ismert.
+
+\begin{example}[Az A + B $\to$ C $\to$ D kinetikája][ex:reac-fit]
+320, 340 és \SI{360}{K}-es szakaszos futtatásokból, $c_{A0} = 1$ és $c_{B0} = \SI{1.2}{mol/L}$ kezdeti
+koncentrációval, két órán át \SI{10}{min}-enként veszünk mintát; $c_A$-t és $c_C$-t
+$\sigma = \SI{0.02}{mol/L}$ hibával mérjük. A
+$\vect\theta = [\ln k_{1,\mathrm{ref}}, \ln k_{2,\mathrm{ref}}, E_{a1}/10^4, E_{a2}/10^4]$ négy
+paramétert a \texttt{scipy.optimize.least\_squares} függvénnyel becsüljük, a valóságtól távoli
+kezdőértékből (mindkét $k_{\mathrm{ref}}$ 0,05, az aktiválási energiák 30 és 60~kJ/mol):
+\begin{center}
+\begin{tabular}{lrrrr}
+\toprule
+Paraméter & valódi & becslés & standard hiba & 95\,\%-os konfidenciaintervallum \\
+\midrule
+$\ln k_{1,\mathrm{ref}}$ & $-2{,}303$ & $-2{,}300$ & 0,028 & $[-2{,}355; -2{,}244]$ \\
+$\ln k_{2,\mathrm{ref}}$ & $-3{,}912$ & $-3{,}904$ & 0,020 & $[-3{,}943; -3{,}865]$ \\
+$E_{a1}/10^4$ & 5,000 & 4,978 & 0,149 & $[4{,}686; 5{,}270]$ \\
+$E_{a2}/10^4$ & 9,000 & 9,064 & 0,204 & $[8{,}665; 9{,}463]$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+Minden intervallum tartalmazza a valódi értéket, és $\chi^2/\text{df} = 1{,}12$. A legnagyobb korreláció,
+0,75, $\ln k_{1,\mathrm{ref}}$ és $E_{a1}$ között van; a centrálatlan Arrhenius-alakkal mindkét pár 0,999-es
+korrelációt mutatna. Az illesztést \azr{fig:reac-fit}.~ábra mutatja.
+\end{example}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\textwidth]{ch10/kinetic_fit.pdf}
+  \caption{A és C mért (jelek) és illesztett (vonalak) koncentrációi három hőmérsékleten.}
+  \label{fig:reac-fit}
+\end{figure}
+
+Az, hogy \azr{ex:reac-fit}.~példa kísérletei a lehető legjobbak-e, kísérlettervezési kérdés, amelyre
+\azr{ch:mbdoe}.~fejezet ad választ. Ha több mechanizmus is valószínű, mindegyiket illesztjük, és a
+reziduumok, információs kritériumok (például AIC) és a megkülönböztetésükre tervezett kísérletek alapján
+hasonlítjuk össze őket.
+
+\section{Reaktorválasztás: szelektivitás és kitermelés CSTR-ben és PFR-ben}\label{sec:reac-selection}
+
+A két ideális folyamatos reaktor koncentrációprofiljában különbözik. CSTR-ben a teljes térfogat a
+kilépő, reaktánsban szegény koncentráción működik. PFR-ben a koncentráció a belépéstől a kilépésig
+fokozatosan csökken. Ebből két következmény adódik.
+\begin{itemize}
+  \item Pozitív rendű reakciónál a sebesség nagyobb koncentrációnál nagyobb, így a PFR-nek ugyanakkora
+        konverzióhoz kisebb térfogat kell. Ezt mutatja a $c_{A0}/(-r_A)$ értéket a konverzió
+        függvényében ábrázoló \emph{Levenspiel-diagram}: a PFR tartózkodási ideje a görbe alatti terület,
+        a CSTR-é a kilépő konverzióig tartó téglalap.
+  \item Reakcióhálózatoknál a választás meghatározza a szelektivitást. Az A $\to$ C $\to$ D soros
+        reakciókban a C köztiterméket legjobb PFR-ben előállítani, ahol kevés C van jelen, miközben A
+        nagy része elreagál. Párhuzamos reakcióknál a reaktornak alacsonyan kell tartania egy reaktáns
+        koncentrációját, ha a nemkívánatos reakció abban nagyobb rendű, ami a CSTR-nek vagy a
+        rátáplálásos reaktornak kedvez.
+\end{itemize}
+\Azr{fig:reac-profiles}.~ábra a különbséget pozitív rendű reakcióra szemlélteti.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\scriptsize},x=1cm,y=1cm]
+  \draw[->] (0,0) -- (4.3,0) node[below left] {hely / idő};
+  \draw[->] (0,0) -- (0,2.6) node[above] {$c_A$};
+  \draw[thick,blue!70!black] plot[domain=0:4,samples=50] (\x,{2.2*exp(-0.55*\x)});
+  \node[blue!70!black,anchor=west] at (0.9,2.0) {PFR: $c_A$ fokozatosan csökken};
+  \draw[thick,orange!80!black] (0,2.2) -- (0.05,2.2) -- (0.05,0.6) -- (4,0.6);
+  \node[orange!80!black,anchor=west] at (0.5,0.3) {CSTR: mindenhol $c_{A,\mathrm{ki}}$};
+  \node[anchor=east] at (0,2.2) {$c_{A0}$};
+  \draw[dashed,gray] (4,0) -- (4,2.2) node[above] {kilépés};
+\end{tikzpicture}
+\caption{A reaktáns koncentrációja PFR-ben és azonos kilépő konverziójú CSTR-ben. A CSTR teljes egészében
+a legkisebb koncentráción, így pozitív rendű reakciónál a legkisebb sebességgel működik.}
+\label{fig:reac-profiles}
+\end{figure}
+
+\begin{example}[CSTR vagy PFR][ex:reac-cstr-pfr]
+\Azr{ex:reac-fit}.~példa kinetikájával \SI{340}{K}-en és $r = 1{,}2$ mellett C maximális kitermelése
+CSTR-ben 0,401 $\tau = \SI{22}{min}$-nél, PFR-ben 0,571 $\tau = \SI{20}{min}$-nél
+(\ref{fig:reac-cstr-pfr}.~ábra, balra). A PFR ugyanabból a betáplálásból 42\,\%-kal több terméket ad. Az
+egyszerű A + B $\to$ C reakcióra $k = 0{,}1$~L/(mol\,min) mellett a 80\,\%-os konverzióhoz CSTR-ben
+\SI{100}{min}, PFR-ben csak \SI{25}{min} kell (jobbra).
+\end{example}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\textwidth]{ch10/cstr_vs_pfr.pdf}
+  \caption{Balra: a C köztitermék kitermelése CSTR-ben és PFR-ben. Jobbra: Levenspiel-diagram az
+  A + B $\to$ C reakcióra; a tartózkodási idő a satírozott terület (PFR) vagy a vonalkázott téglalap
+  (CSTR).}
+  \label{fig:reac-cstr-pfr}
+\end{figure}
+
+\section{Reaktorméretezés és optimális méret}\label{sec:reac-size}
+
+A reaktor mérete gazdasági optimum. Egy nagyobb reaktor több nyersanyagot alakít át, de többe kerül;
+reakcióhálózatokban a túl hosszú tartózkodási idő elbontja a terméket. \Azr{ch:nlp}.~fejezet CSTR-fedezete
+ilyen kompromisszum: \SI{13}{min}-es optimális tartózkodási ideje rövidebb a kitermelést maximalizáló
+\SI{22}{min}-nél, mert a reaktortérfogatnak ára van.
+
+$N$ egyforma CSTR kaszkádja $N$ növekedésével a PFR-hez közelít. $X$ konverziójú elsőrendű reakcióra minden
+tartály térfogata
+\begin{equation}
+  V_N = \frac Qk\left[(1-X)^{-1/N} - 1\right].
+\end{equation}
+A tartályok száma egész értékű tervezési változó, amely a térfogatot a tartályonkénti állandó költséggel
+állítja szembe.
+
+\begin{example}[Optimális kaszkád][ex:reac-cascade]
+$k = \SI{0.1}{min^{-1}}$, $Q = \SI{1}{m^3/min}$ és $X = 0{,}95$ esetén egy CSTR-nek \SI{190}{m^3},
+két tartálynak összesen \SI{69}{m^3}, tíz tartálynak \SI{35}{m^3}, egy PFR-nek \SI{30}{m^3} kell.
+Tartályonként $40 + 10V^{0{,}6}$~k\euro\ költséggel az összköltség egy--négy tartályra 273, 248, 285 és
+330~k\euro: két tartály az optimális (\ref{fig:reac-cascade}.~ábra). A térfogat-megtakarítás nagy része a
+második tartályból származik, minden további tartály viszont állandó költséget ad hozzá.
+\end{example}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.6\textwidth]{ch10/cascade_cost.pdf}
+  \caption{$N$ egyforma CSTR kaszkádjának teljes térfogata és költsége 95\,\%-os konverzióra
+  (\ref{ex:reac-cascade}.~példa). A szaggatott vonal a PFR térfogata.}
+  \label{fig:reac-cascade}
+\end{figure}
+
+\section{Üzemi tartományok, egyensúly és stabilitás}\label{sec:reac-stability}
+
+\paragraph{Egyensúly.} Megfordítható reakciónál a konverziót az egyensúly korlátozza. Exoterm reakciónál
+az egyensúlyi konverzió a hőmérséklettel csökken, a sebesség pedig nő, így minden konverziónál van egy
+optimális hőmérséklet. Az optimális hőmérsékletprofil magasról indul, és a reaktor mentén csökken; a
+gyakorlatban köztes hűtésű adiabatikus ágyakkal közelítik, mint az ammónia- és a kénsavgyárakban.
+\Azr{fig:reac-equilibrium}.~ábra ezt a konverzió--hőmérséklet síkon mutatja egy
+$\Delta H = \SI{-80}{kJ/mol}$ reakcióhőjű A $\rightleftharpoons$ B reakcióra: az egyensúlyi görbe határolja
+az elérhető tartományt, a sebesség az optimálishőmérséklet-görbe mentén a legnagyobb, és minden
+adiabatikus ágy egy $1/\Delta T_{\mathrm{ad}}$ meredekségű egyenes mentén halad az egyensúlyi görbe felé.
+A köztes hűtés balra viszi vissza az áramot, ahol a hajtóerő ismét nagy (\ref{exr:reac-beds}.~feladat).
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.62\textwidth]{ch10/equilibrium_beds.pdf}
+  \caption{Megfordítható exoterm reakció konverzió--hőmérséklet diagramja: egyensúlyi görbe, optimális
+  hőmérséklet görbéje, sebességi szintvonalak (szürke, s$^{-1}$-ben) és három adiabatikus ágy
+  \SI{600}{K}-re történő köztes hűtéssel.}
+  \label{fig:reac-equilibrium}
+\end{figure}
+
+\paragraph{Többszörös stacionárius állapotok.} Egy exoterm CSTR-nek több stacionárius állapota is lehet.
+Adiabatikus CSTR-ben a stacionárius energiamérleg
+\begin{equation}
+  \underbrace{\Delta T_{\mathrm{ad}}\,X(T)}_{G(T)} = \underbrace{T - T_0}_{R(T)},
+  \qquad X(T) = \frac{k(T)\tau}{1 + k(T)\tau},
+\end{equation}
+ahol $\Delta T_{\mathrm{ad}}$ az adiabatikus hőmérséklet-emelkedés. A $G$ hőtermelési görbe S alakú, és
+az $R$ hőelvonási egyenes legfeljebb háromszor metszheti. Egy stacionárius állapot stabil, ha az
+elvonási egyenes meredekebb a termelési görbénél, $\mathrm dG/\mathrm dT < 1$: ekkor egy kis
+hőmérséklet-emelkedés több hőt von el, mint amennyit termel.
+
+\begin{example}[Adiabatikus CSTR][ex:reac-mss]
+$k = \exp(25 - 10^4/T)$~min$^{-1}$, $\tau = \SI{10}{min}$, $T_0 = \SI{300}{K}$ és
+$\Delta T_{\mathrm{ad}} = \SI{200}{K}$ esetén három stacionárius állapot van (\ref{fig:reac-mss}.~ábra):
+\SI{300.5}{K}-en $X = 0{,}003$-mal (stabil, gyakorlatilag nincs reakció), \SI{353.1}{K}-en $X = 0{,}27$-tel
+(instabil, $\mathrm dG/\mathrm dT = 3{,}1$) és \SI{499.9}{K}-en $X = 0{,}999$-cel (stabil, begyújtott).
+Három stacionárius állapot 218 és \SI{320}{K} közötti betáplálási hőmérsékletnél létezik. \SI{320}{K}
+felett a reaktor begyullad; begyulladás után a felső ágon marad, amíg a betáplálást \SI{218}{K} alá nem
+hűtik. Ezt a hiszterézist az indításnál, a szabályozásnál és a biztonsági tervezésnél figyelembe kell
+venni.
+\end{example}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.6\textwidth]{ch10/multiple_steady_states.pdf}
+  \caption{Hőtermelés és hőelvonás adiabatikus CSTR-ben. Pontok: stacionárius állapotok
+  $T_0 = \SI{300}{K}$-nél; pontozott vonalak: elvonási egyenesek 280 és \SI{320}{K}-es betáplálási
+  hőmérsékletre.}
+  \label{fig:reac-mss}
+\end{figure}
+
+\begin{keypoint}
+A kinetikai modelleket laboratóriumi adatokból azonosítjuk, először linearizált rendűségi tesztekkel,
+majd szimultán nemlineáris legkisebb négyzetes módszerrel, amely a paraméterek pontosságát és
+korrelációját is megadja. Az Arrhenius-egyenlet centrálása dekorrelálja a becsléseket. A reaktortípus
+meghatározza a térfogatot és a szelektivitást: a PFR a soros reakciók köztitermékeinek kedvez, és pozitív
+rendű kinetikánál kisebb térfogatot igényel. Az exoterm reaktoroknak több stacionárius állapotuk lehet,
+és ezek stabilitását ellenőrizni kell.
+\end{keypoint}
+
+\section{Feladatok megoldással}\label{sec:reac-exercises}
+
+A numerikus eredményeket a kísérő notebook utolsó része számítja ki.
+
+\begin{exercise}[Rendűségi teszt zajos adatokkal][exr:reac-noise]
+Ismételje meg \azr{ex:reac-order}.~példát 3\,\% helyett 10\,\%-os zajjal! Meg tudja-e még különböztetni
+az első- és a másodrendet? Melyik módszer robusztusabb? Válaszoljon 500 szimulált adatsor alapján!
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} A valódi másodrendű modellből 500 zajos adatsort generálunk, mindegyikre
+alkalmazzuk az integrális módszert (a legnagyobb $R^2$-ű rendet választva) és a differenciális módszert
+($\ln(-\mathrm dc_A/\mathrm dt)$ meredeksége $\ln c_A$ függvényében), és megvizsgáljuk az eredmények
+eloszlását.
+\solstep{Számítás} Az integrális módszer az adatsorok 92,8\,\%-ában másodrendet, 7,2\,\%-ában elsőrendet
+választ; az átlagos $R^2$-értékek 0,954 (másodrend) és 0,909 (elsőrend). A differenciális módszer
+$n = 1{,}81\pm0{,}31$-et ad, a becslések 90\,\%-a 1,36 és 2,32 közé esik; 3\,\%-os zajnál
+$1{,}92\pm0{,}13$-at adott.
+\solstep{Eredmény} A megkülönböztetés még lehetséges, de már nem biztos: nagyjából minden tizennegyedik
+adatsor hibás rendhez vezet. Az integrális módszer robusztusabb a differenciálisnál, amelynek becslése
+ráadásul lefelé torzított.
+\solstep{Értelmezés} A deriválás felerősíti a zajt: két zajos koncentráció különbségének egy rövid
+intervallummal vett hányadosa sokkal nagyobb relatív hibájú, mint maguk a koncentrációk. Az integrálás
+(vagy még jobb, az integrált modell nemlineáris legkisebb négyzetes illesztése) átlagolja a zajt. A
+differenciális módszer torzítása a regresszor oldalán, $\ln c_A$-ban lévő zajból ered (változóbeli
+hibák). Zajos adatoknál a nagy konverziónál végzett további mérések, ahol a rendek a legjobban
+különböznek, többet segítenek, mint az elején megismételt mérések.
+\end{solution}
+
+\begin{exercise}[Becslés egyetlen hőmérsékletből][exr:reac-1T]
+Becsülje meg \azr{ex:reac-fit}.~példa négy kinetikai paraméterét csak a \SI{340}{K}-es futtatásból!
+Mely paraméterek válnak nem identifikálhatóvá, és miért?
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} Ugyanazt a modellt illesztjük egyetlen futtatásra, és megvizsgáljuk a skálázott
+reziduumok $\mat J$ Jacobi-mátrixának szinguláris értékeit: a nulla szinguláris érték a
+paramétertérben olyan irányt jelent, amely nem változtatja meg az előrejelzéseket.
+\solstep{Számítás} A szinguláris értékek 46,8, 28,8, 0 és 0. Az optimalizáló
+$\ln k_{1,\mathrm{ref}} = -2{,}309$-et és $\ln k_{2,\mathrm{ref}} = -3{,}898$-at ad (a valódi
+$-2{,}303$, $-3{,}912$), de $E_{a1}$-et és $E_{a2}$-t a 3, illetve 6 ($\times10^4$~J/mol) kezdőértéken
+hagyja; $\mat J\T\mat J$ szinguláris. Ha csak a két sebességi állandót becsüljük, a standard hibák 0,036
+és 0,022.
+\solstep{Eredmény} Az aktiválási energiák nem identifikálhatók; a \SI{340}{K}-es sebességi állandók
+becslése jó.
+\solstep{Értelmezés} $T = T_{\mathrm{ref}} = \SI{340}{K}$-en a centrált Arrhenius-egyenlet,
+(\ref{eq:reac-arrhenius-ref}), $E_a$-tól függetlenül $k = k_{\mathrm{ref}}$-et ad, így az adatok nem
+tartalmaznak információt $E_a$-ról. Más referencia-hőmérséklettel a becslések nem pontosan
+határozatlanok, hanem tökéletesen korreláltak lennének, ami ugyanaz a probléma más köntösben. A
+hőmérséklet-függés csak több hőmérsékleten végzett kísérletekből tanulható meg: ez \azr{ch:mbdoe}.~fejezet
+tervezési kérdése.
+\end{solution}
+
+\begin{exercise}[Köztitermék kitermelése CSTR-ben és PFR-ben][exr:reac-yield]
+$k_1 = 0{,}1$ és $k_2 = \SI{0.02}{min^{-1}}$ sebességi állandójú elsőrendű A $\to$ C $\to$ D reakciókra
+vezesse le C kitermelését CSTR-ben, határozza meg analitikusan az optimális tartózkodási időt, és vesse
+össze a PFR-rel!
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} Stacionárius CSTR-mérlegek: $c_{A0} - c_A = k_1\tau c_A$ és
+$c_C = k_1\tau c_A - k_2\tau c_C$. A PFR-nél a szakaszos egyenleteket $\tau$-ig integráljuk.
+\solstep{Számítás} CSTR: $c_A = c_{A0}/(1+k_1\tau)$, így
+\begin{gather*}
+  Y_C = \frac{c_C}{c_{A0}} = \frac{k_1\tau}{(1+k_1\tau)(1+k_2\tau)},\\
+  \frac{\mathrm dY_C}{\mathrm d\tau} = 0 \;\Rightarrow\; \tau^* = \frac1{\sqrt{k_1k_2}}, \qquad
+  Y_C^* = \frac{1}{\left(1+\sqrt{k_2/k_1}\right)^2}.
+\end{gather*}
+A megadott értékekkel $\tau^* = \SI{22.4}{min}$ és $Y_C^* = 0{,}477$, A 69\,\%-os konverziója mellett.
+PFR: $Y_C = \frac{k_1}{k_2-k_1}\left(e^{-k_1\tau} - e^{-k_2\tau}\right)$,
+$\tau^* = \ln(k_1/k_2)/(k_1-k_2) = \SI{20.1}{min}$ és $Y_C^* = (k_1/k_2)^{k_2/(k_2-k_1)} = 0{,}669$,
+87\,\%-os konverzió mellett.
+\solstep{Eredmény} A PFR 40\,\%-kal több C-t ad valamivel rövidebb tartózkodási idővel. $k_1/k_2 = 2$, 5,
+10, 50 esetén a CSTR/PFR kitermelések 0,34/0,50, 0,48/0,67, 0,58/0,77 és 0,77/0,92.
+\solstep{Értelmezés} CSTR-ben C ugyanabban a tökéletesen kevert térfogatban keletkezik és bomlik el, így a
+friss A és a már keletkezett C mindig együtt van. A PFR időben elválasztja őket. A PFR előnye akkor a
+legnagyobb, ha a két sebességi állandó hasonló; nagyon gyors első lépésnél mindkét reaktor a teljes
+kitermeléshez közelít. Ugyanez a következtetés érvényes \azr{ex:reac-cstr-pfr}.~példa másodrendű
+kinetikájára is (0,401 és 0,571).
+\end{solution}
+
+\begin{exercise}[Állandó költség és a tartályok száma][exr:reac-cascade]
+\Azr{ex:reac-cascade}.~példában mekkora $C_0$ tartályonkénti állandó költségnél válik optimálissá egyetlen
+tartály? Mikor lenne jobb három tartály kettőnél?
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} $N$ tartály költsége $N C_0 + N C_1 V_N^{0{,}6}$. Az $N$ és $N+1$ tartály közötti
+megtérülési állandó költség a két költséget egyenlővé teszi.
+\solstep{Számítás} $V_1 = 190$ és tartályonként $V_2 = \SI{34.7}{m^3}$ mellett a méretfüggő költségek
+$10\cdot190^{0{,}6} = 233{,}3$ és $2\cdot10\cdot34{,}7^{0{,}6} = 168{,}4$~k\euro, így egy tartály
+$C_0 > 233{,}3 - 168{,}4 = 64{,}9$~k\euro\ esetén olcsóbb. Két és három tartály között a megtérülési
+érték mindössze $C_0 = 3{,}0$~k\euro.
+\solstep{Eredmény} Egyetlen tartály $C_0 > 64{,}9$~k\euro\ esetén optimális; három vagy több tartály csak
+$C_0 < 3$~k\euro\ esetén, azaz gyakorlatilag soha nem térül meg; minden 3 és 65 k\euro\ közötti reális
+állandó költségnél két tartály az optimális.
+\solstep{Értelmezés} Az optimum $C_0$-ban lapos, de kis $N$-nél nagyon érzékeny $N$-re: a második tartály
+a térfogat 63\,\%-át takarítja meg, a harmadik csak további 26\,\%-ot. Ez az egész értékű tervezési
+döntésekre jellemző: néhány diszkrét alternatíva, mindegyik a költségparaméterek széles tartományában
+optimális. Az eredmény a megkövetelt konverziótól is függ: 99\,\%-os konverziónál egy tartálynak
+\SI{990}{m^3} kell, és több tartály megtérül.
+\end{solution}
+
+\begin{exercise}[Tartózkodási idő és többszörös stacionárius állapotok][exr:reac-mss]
+\Azr{ex:reac-mss}.~példában mely tartózkodási időknél van három stacionárius állapot? Csökkentse a
+tartózkodási időt, amíg csak egy stacionárius állapot marad! Melyik az?
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} Logaritmikus rács minden $\tau$ értékére megszámoljuk a
+$G(T) = \Delta T_{\mathrm{ad}}X(T,\tau)$ és az $R(T) = T - T_0$ metszéspontjait.
+\solstep{Számítás} Három stacionárius állapot $0{,}136 < \tau < \SI{74.1}{min}$ esetén létezik.
+$\tau = \SI{0.05}{min}$-nél az egyetlen stacionárius állapot \SI{300.0}{K}; \SI{1}{min}-nél három van
+(300,0, 400,0 és \SI{498.6}{K}); \SI{100}{min}-nél csak az \SI{500.0}{K}-es begyújtott állapot marad.
+\solstep{Eredmény} $\tau\approx\SI{0.14}{min}$ alatt csak a kialudt (hideg) stacionárius állapot marad,
+\SI{74}{min} felett csak a begyújtott.
+\solstep{Értelmezés} A rövidebb tartózkodási idő magasabb hőmérsékletek felé tolja a $G(T)$ S-görbét, mert
+kevesebb idő alatt több reakciónak kell lezajlania: a begyújtott ág eltűnik (kialvás, blow-out). A
+hosszabb tartózkodási idő alacsonyabb hőmérsékletek felé tolja, és a hideg ág tűnik el. Mindkét határ
+gyakorlati tervezési korlát: egy $\tau = \SI{0.14}{min}$ közelébe tervezett reaktor kis terhelésnövelés
+után kialudhat, egy \SI{74}{min} közelébe tervezett pedig akaratlanul begyulladhat.
+\end{solution}
+
+\begin{exercise}[Adiabatikus ágyak köztes hűtéssel][exr:reac-beds]
+\Azr{fig:reac-equilibrium}.~ábra megfordítható exoterm reakcióját $\Delta T_{\mathrm{ad}} = \SI{200}{K}$
+adiabatikus hőmérséklet-emelkedésű és \SI{600}{K} belépő hőmérsékletű adiabatikus ágyakban végezzük. Minden
+ágy a kilépő hőmérsékletén az egyensúlyi konverzió 95\,\%-át éri el, az áramot pedig az ágyak között
+visszahűtjük \SI{600}{K}-re. Számítsa ki a konverziót egy, két és három ágy után, és vesse össze a
+\SI{600}{K}-es egyensúlyi konverzióval!
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} Adiabatikus ágyban $T = T_\mathrm{be} + \Delta T_{\mathrm{ad}}(X - X_\mathrm{be})$.
+A kilépés kielégíti az $X = 0{,}95\,X_{eq}(T)$ egyenletet, ahol $X_{eq} = K/(1+K)$; ez egyetlen egyenlet
+$X$-re, amelyet \texttt{brentq}-val oldunk meg.
+\solstep{Számítás} 1. ágy: $X = 0{,}476$, kilépés \SI{695.1}{K}. 2. ágy (600 K-ről): $X = 0{,}705$,
+kilépés \SI{645.9}{K}. 3. ágy: $X = 0{,}802$, kilépés \SI{619.5}{K}. Teljes egyensúlynál is egyetlen ágy
+csak $X = 0{,}488$-at érne el \SI{697.6}{K}-en, míg a \SI{600}{K}-es egyensúlyi konverzió 0,900.
+\solstep{Eredmény} Egy, két és három ágy után 0,476, 0,705 és 0,802.
+\solstep{Értelmezés} Egyetlen adiabatikus ágyat saját reakcióhője korlátoz: addig melegíti magát, ahol az
+egyensúly már kedvezőtlen. A köztes hűtés lépésről lépésre megszünteti ezt a korlátot, és az ágyak
+trajektóriái \azr{fig:reac-equilibrium}.~ábrán jobbról közelítik az optimális hőmérséklet görbéjét. Minden
+további ágy kevesebb konverziót ad hozzá, így az ágyak száma gazdasági optimum, kénsavgyárakban
+jellemzően három vagy négy. Alacsonyabb belépő hőmérséklet növelné az elérhető konverziót, de lassítaná a
+reakciót, ami az egyensúly és a sebesség közötti kompromisszumot mutatja.
+\end{solution}
+
+\section*{Ajánlott irodalom}
+\addcontentsline{toc}{section}{Ajánlott irodalom}
+\citet{fogler2016} részletesen tárgyalja a reaktortervezést, a sebességi adatok elemzését és a
+többszörös stacionárius állapotokat. \citet{bard1974} a nemlineáris paraméterbecslés klasszikus
+tankönyve; \citet{dimian2008} a reaktorválasztást a folyamatszintézis összefüggésében tárgyalja.
