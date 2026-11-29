@@ -291,16 +291,30 @@ In \cref{ex:lp-graph}, by how much must the profit of product A rise before a di
 becomes optimal? Check graphically and with \texttt{linprog}.
 \end{exercise}
 \begin{solution}
-\solstep{Approach} A vertex stays optimal as long as the objective lines lie between the slopes of
-the two active constraints. At $(300,400)$ these are $x_2 = 400$ (slope 0) and the cost
-constraint $20x_1 + 30x_2 = \num{18000}$ (slope $-2/3$). The objective $c_1x_1 + 6x_2$ has slope
-$-c_1/6$.
-\solstep{Calculation} The vertex is optimal for $0\le c_1/6\le 2/3$, i.e.\ $0\le c_1\le4$. For
-$c_1>4$ the next vertex along the cost line, the intersection with the auxiliary-material
-constraint, $(600, 200)$, becomes optimal. \texttt{linprog} confirms it: $c_1 = 3.9$ gives
-$(300,400)$, $c_1 = 4.1$ gives $(600,200)$; above $c_1 = 12$ (slope of the auxiliary constraint
-$-2$) the optimum jumps to $(700, 0)$.
-\solstep{Result} The profit of A can double (from 2 to 4 per metre) before the plan changes.
+\solstep{Model} The model of \cref{ex:lp-graph} with the unit profit of A left as a parameter
+$c_1$ [per metre]. Decision variables: $x_1$ and $x_2$, the production of A and B [m/week].
+\begin{align*}
+  \max\; & c_1x_1 + 6x_2 \\
+  \text{s.t.}\; & 2x_1 + 5x_2 \le 3000 && \text{(raw material)}\\
+  & 20x_1 + 30x_2 \le \num{18000} && \text{(production cost)}\\
+  & x_1 + 0.5x_2 \le 700 && \text{(auxiliary material)}\\
+  & x_1 \ge 100, \quad 0\le x_2\le 400 . &&
+\end{align*}
+With $c_1 = 2$ the optimum is the vertex $(300, 400)$, where $x_2 = 400$ and the cost constraint
+are active.
+\solstep{Calculation} A vertex stays optimal as long as the slope of the objective lines,
+$-c_1/6$, lies between the slopes of its two active constraints: 0 for $x_2 = 400$ and $-20/30 =
+-2/3$ for the cost line. Hence $(300, 400)$ is optimal for $0\le c_1/6\le2/3$, i.e.\
+$0\le c_1\le4$. Above 4 the next vertex along the cost line, its intersection with the
+auxiliary-material constraint at $(600, 200)$, takes over; above $c_1 = 12$ (slope $-2$ of the
+auxiliary constraint) the optimum jumps to $(700, 0)$. Check with \texttt{linprog}:
+\begin{lstlisting}
+A = [[2, 5], [20, 30], [1, 0.5]]; b = [3000, 18000, 700]
+for c1 in (3.9, 4.1, 12.1):
+    r = linprog([-c1, -6], A_ub=A, b_ub=b, bounds=[(100, None), (0, 400)])
+    print(c1, r.x)        # (300, 400), (600, 200), (700, 0)
+\end{lstlisting}
+\solstep{Result} The profit of A can double, from 2 to 4 per metre, before the plan changes.
 \solstep{Interpretation} The optimal plan of an LP is piecewise constant in the cost coefficients:
 it does not move at all over a range, then jumps to the next vertex. A planner can therefore tell
 how far a price may change before the plan must be revised. \Cref{ch:duality} gives these ranges
@@ -312,15 +326,27 @@ Transform \cref{ex:lp-graph} to standard form. How many variables and equations 
 Which slacks are zero at the optimum?
 \end{exercise}
 \begin{solution}
-\solstep{Approach} Shift $x_1' = x_1 - 100\ge0$, add slacks $s_1, s_2, s_3$ to the three resource
-constraints and $s_4$ to $x_2\le400$, and minimise $-2x_1' - 6x_2$ (the constant 200 is dropped).
-\solstep{Calculation}
+\solstep{Model} The standard form is $\min\;\vect c\T\vect x$ subject to $\mat A\vect x = \vect b$,
+$\vect x\ge\vect 0$: minimisation, equality constraints only, and every variable non-negative.
+The starting point is the model of \cref{ex:lp-graph}:
+$\max\;2x_1 + 6x_2$ s.t.\ $2x_1 + 5x_2\le3000$, $20x_1 + 30x_2\le\num{18000}$,
+$x_1 + 0.5x_2\le700$, $x_1\ge100$, $0\le x_2\le400$.
+\solstep{Calculation} Three steps. (1) The lower bound $x_1\ge100$ is turned into a sign condition by
+the shift $x_1 = x_1' + 100$, $x_1'\ge0$; substituting it reduces each right-hand side by the
+coefficient of $x_1$ times 100 and adds the constant 200 to the objective. (2) A slack variable is
+added to each inequality: $s_1$ (unused raw material), $s_2$ (unused cost budget), $s_3$ (unused
+auxiliary material) and $s_4$ (unused capacity of B). (3) The maximisation is changed to the
+minimisation of the negative objective, and the constant is dropped:
 \begin{align*}
-  2x_1' + 5x_2 + s_1 &= 2800, & 20x_1' + 30x_2 + s_2 &= \num{16000},\\
-  x_1' + 0.5x_2 + s_3 &= 600, & x_2 + s_4 &= 400, \qquad x_1', x_2, s_i \ge 0.
+  \min\; & -2x_1' - 6x_2 \\
+  \text{s.t.}\; & 2x_1' + 5x_2 + s_1 = 2800, \qquad 20x_1' + 30x_2 + s_2 = \num{16000},\\
+  & x_1' + 0.5x_2 + s_3 = 600, \qquad x_2 + s_4 = 400, \qquad x_1', x_2, s_1,\dots,s_4 \ge 0 .
 \end{align*}
+Substituting the optimum $x_1 = 300$ ($x_1' = 200$), $x_2 = 400$ gives the slacks:
+$s_1 = 2800 - 400 - 2000 = 400$, $s_2 = \num{16000} - 4000 - \num{12000} = 0$,
+$s_3 = 600 - 200 - 200 = 200$, $s_4 = 0$.
 \solstep{Result} Six variables and four equations, so a vertex has four basic and two non-basic
-variables. At the optimum $x_1' = 200$, $x_2 = 400$, $s_1 = 400$, $s_2 = 0$, $s_3 = 200$, $s_4 = 0$.
+variables. At the optimum $s_2 = s_4 = 0$, and $s_1 = 400$, $s_3 = 200$.
 \solstep{Interpretation} The two zero slacks are the two non-basic variables and the two active
 constraints of the graphical solution; the non-zero slacks are unused raw material (400) and
 auxiliary material (200). Standard form turns the geometric statement ``the optimum is a vertex''
@@ -333,11 +359,28 @@ are those with the smallest index among the candidates) and compare the sequence
 \cref{ex:lp-simplex}.
 \end{exercise}
 \begin{solution}
-\solstep{Approach} Only the choice of the entering variable changes; the ratio test is the same,
-with ties broken by the smallest index.
-\solstep{Calculation} Dantzig's rule: $x_3$ enters ($Z = 150$), $x_5$ ($Z = 210$), $x_1$
-($Z = 230$): three pivots. Bland's rule: $x_1$ enters ($Z = 100$), $x_2$ (125), $x_3$ (175), $x_5$
-(190), then $x_1$ re-enters as $x_2$ leaves ($Z = 230$): five pivots.
+\solstep{Model} The LP of \cref{ex:lp-simplex}: $\max\;Z = 2x_1 + x_2 + 3x_3 + x_4 + 2x_5$ s.t.\
+$x_1 + 2x_2 + x_3 + x_5\le100$, $x_2 + x_3 + x_4 + x_5\le80$, $x_1 + x_3 + x_4\le50$,
+$\vect x\ge\vect 0$. With the slacks $s_1, s_2, s_3$ the starting tableau is
+\begin{center}\small
+\begin{tabular}{@{}l|rrrrrrrr|r@{}}
+basis & $x_1$ & $x_2$ & $x_3$ & $x_4$ & $x_5$ & $s_1$ & $s_2$ & $s_3$ & RHS \\
+\hline
+$s_1$ & 1 & 2 & 1 & 0 & 1 & 1 & 0 & 0 & 100 \\
+$s_2$ & 0 & 1 & 1 & 1 & 1 & 0 & 1 & 0 & 80 \\
+$s_3$ & 1 & 0 & 1 & 1 & 0 & 0 & 0 & 1 & 50 \\
+\hline
+$Z$ & $-2$ & $-1$ & $-3$ & $-1$ & $-2$ & 0 & 0 & 0 & 0 \\
+\end{tabular}
+\end{center}
+\solstep{Calculation} A pivot has two choices. The entering variable is a column with a negative
+reduced cost in the $Z$ row: Dantzig's rule takes the most negative one, Bland's rule the one with
+the smallest index. The leaving variable follows from the ratio test, the smallest
+RHS/column-entry over positive entries, with ties broken by the smallest index. With
+\texttt{simplex\_max(c, A, b, rule)} of the notebook: Dantzig's rule lets $x_3$ enter ($Z = 150$),
+then $x_5$ ($Z = 210$) and $x_1$ ($Z = 230$): three pivots. Bland's rule lets $x_1$ enter
+($Z = 100$), then $x_2$ (125), $x_3$ (175), $x_5$ (190), and finally $x_1$ re-enters as $x_2$
+leaves ($Z = 230$): five pivots.
 \solstep{Result} Both end at $\vect x^* = (20, 0, 30, 0, 50)$, $Z^* = 230$; Bland's rule needs two
 more pivots.
 \solstep{Interpretation} The steepest reduced cost is a good heuristic for fast progress; Bland's
@@ -350,9 +393,26 @@ In \cref{ex:lp-mix}, double the availability of ingredient B. Which product ente
 which ingredient becomes binding? What happens if B is increased further?
 \end{exercise}
 \begin{solution}
-\solstep{Approach} Re-solve the LP for several availabilities of B and record the plan, the binding
-ingredients and the dual value (marginal profit) of B.
-\solstep{Calculation}
+\solstep{Model} Decision variables: $x_1,\dots,x_5$, the production of products I--V
+[thousand t]. The objective is the profit [k\euro], and each ingredient A--G gives one constraint,
+need $\le$ availability [thousand t]:
+\begin{align*}
+  \max\; & 350x_1 + 440x_2 + 500x_3 + 300x_4 + 400x_5 \\
+  \text{s.t.}\; & x_1 + 1.4x_2 + 2x_3 + 0.8x_4 + 2.2x_5 \le 10 && \text{(A)}\\
+  & x_1 + 1.6x_2 + 3x_3 + x_4 + 2.6x_5 \le b_B && \text{(B)}\\
+  & x_1 \le 7.5, \quad x_2 \le 5, \quad x_3 \le 1, \quad x_4 \le 9, \quad x_5 \le 3
+    && \text{(C--G)}\\
+  & \vect x \ge \vect 0,
+\end{align*}
+with $b_B = 1.5$ in \cref{ex:lp-mix} and $b_B = 3$ now.
+\solstep{Calculation} The LP is solved for several values of $b_B$; the plan, the binding
+constraints and the dual value of B (the profit gained per extra tonne of B) are recorded:
+\begin{lstlisting}
+for bB in (1.5, 3, 7.5, 9, 12):
+    b = [10, bB, 7.5, 5, 1, 9, 3]
+    r = linprog(-profit, A_ub=need.T, b_ub=b, method="highs")
+    print(bB, r.x, -r.ineqlin.marginals[1])
+\end{lstlisting}
 \begin{center}\small
 \begin{tabular}{@{}rrrlr@{}}
 \toprule
@@ -381,15 +441,23 @@ blended into a product with octane number at least 95 (linear blending by volume
 per litre.
 \end{exercise}
 \begin{solution}
-\solstep{Approach} Variables: volume fractions $x_1, x_2, x_3\ge0$.
+\solstep{Model} Decision variables: $x_1, x_2, x_3\ge0$, the volume fractions of the 85, 92 and
+100 octane components in one litre of product. The objective is the cost per litre; the fractions
+add up to one, and with linear blending the octane number of the product is the volume-weighted
+mean of the components:
 \begin{equation*}
   \min\; 0.6x_1 + 0.7x_2 + 0.9x_3 \quad\text{s.t.}\quad x_1+x_2+x_3 = 1,\quad
-  85x_1 + 92x_2 + 100x_3 \ge 95 .
+  85x_1 + 92x_2 + 100x_3 \ge 95,\quad \vect x\ge\vect 0 .
 \end{equation*}
-\solstep{Calculation} With two constraints, a vertex has two non-zero components. Blending 92 and
-100: $x_3 = 3/8$, cost $0.7\cdot5/8 + 0.9\cdot3/8 = 0.775$~\euro/l. Blending 85 and 100: $x_3 =
-2/3$, cost 0.800~\euro/l. \texttt{linprog} returns $\vect x = (0, 0.625, 0.375)$ and a dual value of
-0.025~\euro/l per octane number.
+\solstep{Calculation} With two constraints, a vertex has at most two non-zero components, so the
+candidates are pairs. Blending 92 and 100: $92(1 - x_3) + 100x_3 = 95$ gives $x_3 = 3/8$, cost
+$0.7\cdot5/8 + 0.9\cdot3/8 = 0.775$~\euro/l. Blending 85 and 100: $x_3 = 2/3$, cost
+0.800~\euro/l. The 85--92 pair cannot reach 95. With \texttt{linprog}:
+\begin{lstlisting}
+r = linprog([0.6, 0.7, 0.9], A_ub=[[-85, -92, -100]], b_ub=[-95],
+            A_eq=[[1, 1, 1]], b_eq=[1], method="highs")
+r.x, r.fun, -r.ineqlin.marginals    # (0, 0.625, 0.375), 0.775, 0.025
+\end{lstlisting}
 \solstep{Result} 62.5\,\% of the 92 component and 37.5\,\% of the 100 component, 0.775~\euro/l.
 \solstep{Interpretation} The cheapest component is not used: every litre of it lowers the octane
 number so much that a lot of the expensive 100 component is needed to compensate, which costs more
@@ -430,21 +498,31 @@ revenue [$10^3$~\euro] & 7 & 3 & 2 & \\
 Choose the levels of the operations that maximise the revenue.
 \end{exercise}
 \begin{solution}
-\solstep{Approach} Let $x_j\ge0$ be the level of operation $j$. The net consumption of each
-material may not exceed its availability; internally produced C and D can be used by the other
-operations, which the negative coefficients express:
-\begin{equation*}
-  \max\; 7x_1 + 3x_2 + 2x_3 \quad\text{s.t.}\quad
-  \begin{aligned}[t]
-  2x_1 + 2x_2 - x_3 &\le 8, & x_1 + 4x_2 - x_3 &\le 4,\\
-  -x_1 + 2x_2 - x_3 &\le 1, & 4x_1 - x_2 + 3x_3 &\le 8 .
-  \end{aligned}
-\end{equation*}
-\solstep{Calculation} \texttt{linprog} gives $\vect x^* = (2.118, 0.471, 0)$ with a revenue of
-16.24~k\euro. B and D are binding, with shadow prices of 1.12 and 1.47~k\euro/t; 2.82~t of A are
-left over, and a net 1.18~t of the by-product C is produced.
+\solstep{Model} Decision variables: $x_1, x_2, x_3\ge0$, the levels of operations
+M\textsubscript{I}, M\textsubscript{II} and M\textsubscript{III} [units]. The objective is the
+revenue [k\euro]. For each material the net consumption, the column entries of the table times the
+levels, may not exceed the availability; a negative entry means production, so C and D made
+internally can be used by the other operations:
+\begin{align*}
+  \max\; & 7x_1 + 3x_2 + 2x_3 \\
+  \text{s.t.}\; & 2x_1 + 2x_2 - x_3 \le 8 && \text{(A)}\\
+  & x_1 + 4x_2 - x_3 \le 4 && \text{(B)}\\
+  & -x_1 + 2x_2 - x_3 \le 1 && \text{(C)}\\
+  & 4x_1 - x_2 + 3x_3 \le 8 && \text{(D)}\\
+  & x_1, x_2, x_3 \ge 0 .
+\end{align*}
+\solstep{Calculation}
+\begin{lstlisting}
+A = [[2, 2, -1], [1, 4, -1], [-1, 2, -1], [4, -1, 3]]; b = [8, 4, 1, 8]
+r = linprog([-7, -3, -2], A_ub=A, b_ub=b, method="highs")
+r.x, -r.fun, -r.ineqlin.marginals
+\end{lstlisting}
+gives $\vect x^* = (2.118, 0.471, 0)$ and a revenue of 16.24~k\euro. Substituting:
+A uses $4.24 + 0.94 = 5.18 < 8$~t, B uses $2.12 + 1.88 = 4$~t (binding), C: $-2.12 + 0.94 = -1.18$
+(net production), D: $8.47 - 0.47 = 8$~t (binding). The shadow prices of B and D are 1.12 and
+1.47~k\euro/t.
 \solstep{Result} Run M\textsubscript{I} at 2.12 and M\textsubscript{II} at 0.47 units; the
-regeneration is not used.
+regeneration is not used. Revenue 16.24~k\euro.
 \solstep{Interpretation} M\textsubscript{II} is run partly because it produces the D that
 M\textsubscript{I} consumes: each unit of M\textsubscript{II} releases one tonne of D, which relaxes
 the binding D constraint of the more profitable M\textsubscript{I}. The regeneration does not pay: it
@@ -473,21 +551,42 @@ Cells 1--3 must run between 15\,000 and 65\,000, 10\,000 and 69\,000, and 22\,00
 revenue.
 \end{exercise}
 \begin{solution}
-\solstep{Approach} Variables $x_{cp}\ge0$, the amount of product $p$ made in cell $c$ (12
-variables). Maximise $\sum_{c,p}\pi_px_{cp}$ subject to
-$t^{\min}_c\le\sum_p\tau_{cp}x_{cp}\le t^{\max}_c$ for each cell and
-$m^{\min}_p\le\sum_cx_{cp}\le m^{\max}_p$ for each product.
-\solstep{Calculation} \texttt{linprog} returns the revenue 34\,800~\euro, with every product at its
-upper limit (1000, 2200, 1400 and 1300~kg). One optimal allocation is: cell 1 makes 2200~kg B,
-1400~kg C and 200~kg D (41\,200~min), cell 2 makes 1000~kg A (14\,000~min), cell 3 makes 1100~kg D
-(22\,000~min).
-\solstep{Result} Produce the maximum of every product; revenue 34\,800~\euro.
+\solstep{Model} Decision variables: $x_{cp}\ge0$, the amount of product $p\in\{A,B,C,D\}$ made in
+cell $c\in\{1,2,3\}$ [kg], 12 variables. The objective is the revenue, the price times the total
+amount of each product. Each cell has a lower and an upper limit on its working time [min], and
+each product a lower and an upper limit on its total amount [kg]:
+\begin{align*}
+  \max\; & 4.5\textstyle\sum_cx_{cA} + 5.5\sum_cx_{cB} + 6.5\sum_cx_{cC} + 7.0\sum_cx_{cD} \\
+  \text{s.t.}\; & \num{15000}\le 10x_{1A} + 12x_{1B} + 8x_{1C} + 18x_{1D} \le \num{65000}
+    && \text{(cell 1)}\\
+  & \num{10000}\le 14x_{2A} + 11x_{2B} + 10x_{2C} + 17x_{2D} \le \num{69000} && \text{(cell 2)}\\
+  & \num{22000}\le 13x_{3A} + 10x_{3B} + 11x_{3C} + 20x_{3D} \le \num{68000} && \text{(cell 3)}\\
+  & 650\le x_{1A} + x_{2A} + x_{3A}\le1000, \quad 1700\le x_{1B} + x_{2B} + x_{3B}\le2200,\\
+  & 1100\le x_{1C} + x_{2C} + x_{3C}\le1400, \quad 880\le x_{1D} + x_{2D} + x_{3D}\le1300 .
+\end{align*}
+\solstep{Calculation} For \texttt{linprog} each two-sided constraint becomes two rows of
+\texttt{A\_ub}, the lower limit with a minus sign:
+\begin{lstlisting}
+tau = np.array([[10, 12, 8, 18], [14, 11, 10, 17], [13, 10, 11, 20]])
+price = np.array([4.5, 5.5, 6.5, 7.0])
+T = np.kron(np.eye(3), np.ones(4)) * tau.ravel()    # cell times, rows = cells
+M = np.kron(np.ones(3), np.eye(4))                  # product totals, rows = products
+A = np.vstack([T, -T, M, -M])
+b = np.r_[[65000, 69000, 68000], [-15000, -10000, -22000],
+          [1000, 2200, 1400, 1300], [-650, -1700, -1100, -880]]
+r = linprog(-np.tile(price, 3), A_ub=A, b_ub=b, method="highs")
+\end{lstlisting}
+The revenue is 34\,800~\euro, with every product at its upper limit (1000, 2200, 1400 and
+1300~kg). One optimal allocation: cell 1 makes 2200~kg B, 1400~kg C and 200~kg D (41\,200~min),
+cell 2 makes 1000~kg A (14\,000~min), cell 3 makes 1100~kg D (22\,000~min).
+\solstep{Result} Produce the maximum of every product; revenue
+$4.5\cdot1000 + 5.5\cdot2200 + 6.5\cdot1400 + 7.0\cdot1300 = 34\,800$~\euro.
 \solstep{Interpretation} No capacity constraint is binding: the cells together offer up to
-202\,000~min, while the maximum demand needs between 65\,000 and 82\,000~min, depending on the allocation. The optimum is therefore
-degenerate, and many allocations give the same revenue. The model is too weak to choose among
-them; a realistic version would add operating costs per minute, which differ between the cells, or
-changeover times. Recognising that the constraints you were given are slack is as important as
-solving the LP.
+202\,000~min, while the maximum demand needs between 65\,000 and 82\,000~min, depending on the
+allocation. The optimum is therefore degenerate, and many allocations give the same revenue. The
+model is too weak to choose among them; a realistic version would add operating costs per minute,
+which differ between the cells, or changeover times. Recognising that the constraints you were given
+are slack is as important as solving the LP.
 \end{solution}
 
 \begin{exercise}[Blending three raw materials into two products][exr:lp-rawblend]
@@ -509,13 +608,30 @@ c & 0.2 & 0.5 & 0.2 & 0.3 & 500 & 3.00 \\
 Find the cheapest recipe.
 \end{exercise}
 \begin{solution}
-\solstep{Approach} Variables $x_{rP}$, tonnes of raw material $r$ in product $P$. Since the
-production is fixed, maximising the profit means minimising the raw-material cost
-$\sum_{r,P}p_rx_{rP}$ subject to $\sum_rx_{rP} = D_P$, $\ell_{rP}D_P\le x_{rP}\le u_{rP}D_P$ and
-$\sum_Px_{rP}\le$ availability.
-\solstep{Calculation} \texttt{linprog}: product A contains 360~t a, 120~t b and 120~t c
-(fractions 0.6, 0.2, 0.2), product B 420~t a, 140~t b and 140~t c (0.6, 0.2, 0.2). Raw-material cost
-1950~\euro, revenue 11\,600~\euro, margin 9650~\euro.
+\solstep{Model} Decision variables: $x_{rP}\ge0$, the amount of raw material $r\in\{a,b,c\}$ used
+in product $P\in\{A,B\}$ [t], six variables. The amounts and prices of the products are fixed, so
+the revenue $10\cdot600 + 8\cdot700 = \num{11600}$~\euro\ is constant, and maximising the margin
+means minimising the raw-material cost. Each product must add up to its amount, each mass fraction
+must lie within its limits (fraction times product amount), and the raw materials are limited:
+\begin{align*}
+  \min\; & 1.0(x_{aA} + x_{aB}) + 1.5(x_{bA} + x_{bB}) + 3.0(x_{cA} + x_{cB}) \\
+  \text{s.t.}\; & x_{aA} + x_{bA} + x_{cA} = 600, \qquad x_{aB} + x_{bB} + x_{cB} = 700,\\
+  & 240\le x_{aA}\le360, \quad 60\le x_{bA}\le120, \quad 120\le x_{cA}\le300,\\
+  & 350\le x_{aB}\le420, \quad 70\le x_{bB}\le280, \quad 140\le x_{cB}\le210,\\
+  & x_{aA} + x_{aB}\le2000, \quad x_{bA} + x_{bB}\le1000, \quad x_{cA} + x_{cB}\le500 .
+\end{align*}
+The limits in the third and fourth lines are the fractions of the table times 600 or 700~t.
+\solstep{Calculation} The fraction limits are simple bounds on the variables:
+\begin{lstlisting}
+cost = [1.0, 1.5, 3.0, 1.0, 1.5, 3.0]      # x_aA, x_bA, x_cA, x_aB, x_bB, x_cB
+A_eq = [[1, 1, 1, 0, 0, 0], [0, 0, 0, 1, 1, 1]]; b_eq = [600, 700]
+A_ub = [[1, 0, 0, 1, 0, 0], [0, 1, 0, 0, 1, 0], [0, 0, 1, 0, 0, 1]]; b_ub = [2000, 1000, 500]
+bounds = [(240, 360), (60, 120), (120, 300), (350, 420), (70, 280), (140, 210)]
+r = linprog(cost, A_ub=A_ub, b_ub=b_ub, A_eq=A_eq, b_eq=b_eq, bounds=bounds)
+\end{lstlisting}
+Product A contains 360~t a, 120~t b and 120~t c, product B 420~t a, 140~t b and 140~t c. The cost
+is $1.0\cdot780 + 1.5\cdot260 + 3.0\cdot260 = 1950$~\euro, and the margin
+$\num{11600} - 1950 = 9650$~\euro.
 \solstep{Result} Both products use the same recipe, 60\,\% a, 20\,\% b and 20\,\% c.
 \solstep{Interpretation} The cheapest raw material a is used up to its upper limit, the most
 expensive one, c, only down to its lower limit, and b fills the remainder. None of the
@@ -529,12 +645,26 @@ Maximise $Q = 4x_1 + 2x_2 + x_3$ subject to $2x_1 + x_2\le1$, $x_1 + 2x_3\le2$, 
 $x_2\le1$, $x_3\le2$, $x_1 + x_2 + x_3 = 1$ and $\vect x\ge\vect 0$.
 \end{exercise}
 \begin{solution}
-\solstep{Approach} Eliminate the equality, $x_3 = 1 - x_1 - x_2$, so that
-$Q = 1 + 3x_1 + x_2$; then reason on the remaining constraints, and check with the tableau of the
-notebook or with \texttt{linprog}.
-\solstep{Calculation} $Q$ grows with $x_1$ and $x_2$, but $2x_1 + x_2\le1$ limits them, and on this
-line $Q = 1 + 3x_1 + (1-2x_1) = 2 + x_1$, which is largest for the largest $x_1 = 1/2$, $x_2 = 0$.
-Then $x_3 = 1/2$, and $x_1 + 2x_3 = 3/2\le2$ holds. \texttt{linprog} confirms the vertex.
+\solstep{Model} Three decision variables, one linear objective, five inequalities, one equality
+and non-negativity:
+\begin{align*}
+  \max\; & Q = 4x_1 + 2x_2 + x_3 \\
+  \text{s.t.}\; & 2x_1 + x_2\le1, \quad x_1 + 2x_3\le2, \quad x_1\le1, \quad x_2\le1,
+    \quad x_3\le2,\\
+  & x_1 + x_2 + x_3 = 1, \qquad x_1, x_2, x_3\ge0 .
+\end{align*}
+\solstep{Calculation} The equality gives $x_3 = 1 - x_1 - x_2$. Substituting it into the objective,
+$Q = 4x_1 + 2x_2 + 1 - x_1 - x_2 = 1 + 3x_1 + x_2$, and into the constraints, $x_1 + 2x_3\le2$
+becomes $-x_1 - 2x_2\le0$ (always true) and $x_3\ge0$ becomes $x_1 + x_2\le1$. $Q$ grows with
+$x_1$ and $x_2$, but $2x_1 + x_2\le1$ limits them; on this line $x_2 = 1 - 2x_1$ and
+$Q = 1 + 3x_1 + (1 - 2x_1) = 2 + x_1$, which is largest for the largest $x_1$ that keeps
+$x_2\ge0$: $x_1 = 1/2$, $x_2 = 0$, $x_3 = 1/2$. Check: $x_1 + 2x_3 = 3/2\le2$. With
+\texttt{linprog}:
+\begin{lstlisting}
+A = [[2, 1, 0], [1, 0, 2]]; b = [1, 2]
+r = linprog([-4, -2, -1], A_ub=A, b_ub=b, A_eq=[[1, 1, 1]], b_eq=[1],
+            bounds=[(0, 1), (0, 1), (0, 2)])          # x = (0.5, 0, 0.5), Q = 2.5
+\end{lstlisting}
 \solstep{Result} $\vect x^* = (1/2, 0, 1/2)$, $Q^* = 5/2$.
 \solstep{Interpretation} An equality constraint removes one degree of freedom; eliminating it by
 hand turns a three-variable problem into a two-variable one, which can be drawn. Of the six

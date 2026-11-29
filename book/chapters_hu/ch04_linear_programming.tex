@@ -296,21 +296,35 @@ Mennyivel kell nőnie \azr{ex:lp-graph}.~példában az A termék fedezetének, m
 válik optimálissá? Ellenőrizze grafikusan és \texttt{linprog}-gal!
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} Egy csúcs addig optimális, amíg a célfüggvény-egyenesek a két aktív feltétel
-meredeksége közé esnek. A $(300;400)$ pontban ezek az $x_2 = 400$ (meredekség 0) és a
-$20x_1 + 30x_2 = \num{18000}$ költségkorlát (meredekség $-2/3$). A $c_1x_1 + 6x_2$ célfüggvény
-meredeksége $-c_1/6$.
-\solstep{Számítás} A csúcs $0\le c_1/6\le 2/3$, azaz $0\le c_1\le4$ esetén optimális. $c_1>4$ esetén
-a költségkorlát menti következő csúcs, a segédanyag-korláttal vett metszéspont, $(600; 200)$ válik
-optimálissá. A \texttt{linprog} ezt megerősíti: $c_1 = 3{,}9$ esetén $(300;400)$, $c_1 = 4{,}1$
-esetén $(600;200)$ az optimum; $c_1 = 12$ fölött (a segédanyag-korlát meredeksége $-2$) az optimum
-$(700; 0)$-ba ugrik.
-\solstep{Eredmény} Az A termék fedezete megduplázódhat (méterenként 2-ről 4-re), mielőtt a terv
+\solstep{Modell} \Azr{ex:lp-graph}.~példa modellje, az A termék fajlagos nyereségét $c_1$
+paraméterként hagyva [egység/m]. Döntési változók: $x_1$ és $x_2$, az A és a B termék gyártása
+[m/hét].
+\begin{align*}
+  \max\; & c_1x_1 + 6x_2 \\
+  \text{f.h.}\; & 2x_1 + 5x_2 \le 3000 && \text{(nyersanyag)}\\
+  & 20x_1 + 30x_2 \le \num{18000} && \text{(gyártási költség)}\\
+  & x_1 + 0{,}5x_2 \le 700 && \text{(segédanyag)}\\
+  & x_1 \ge 100, \quad 0\le x_2\le 400 . &&
+\end{align*}
+$c_1 = 2$ mellett az optimum a $(300;\ 400)$ csúcs, ahol az $x_2 = 400$ és a költségkorlát aktív.
+\solstep{Számítás} Egy csúcs addig optimális, amíg a célfüggvény-egyenesek $-c_1/6$ meredeksége a
+két aktív feltétel meredeksége közé esik: ez $x_2 = 400$-ra 0, a költségegyenesre $-20/30 = -2/3$.
+Így $(300;\ 400)$ akkor optimális, ha $0\le c_1/6\le2/3$, azaz $0\le c_1\le4$. 4 felett a
+költségegyenes mentén következő csúcs, a segédanyag-korláttal vett metszéspont, $(600;\ 200)$ veszi
+át a helyét; $c_1 = 12$ felett (a segédanyag-korlát meredeksége $-2$) az optimum $(700;\ 0)$-ba
+ugrik. Ellenőrzés \texttt{linprog}-gal:
+\begin{lstlisting}
+A = [[2, 5], [20, 30], [1, 0.5]]; b = [3000, 18000, 700]
+for c1 in (3.9, 4.1, 12.1):
+    r = linprog([-c1, -6], A_ub=A, b_ub=b, bounds=[(100, None), (0, 400)])
+    print(c1, r.x)        # (300, 400), (600, 200), (700, 0)
+\end{lstlisting}
+\solstep{Eredmény} Az A termék nyeresége a duplájára, 2-ről 4-re nőhet méterenként, mielőtt a terv
 megváltozik.
-\solstep{Értelmezés} Egy LP optimális terve a költségegyütthatók szakaszonként állandó függvénye: egy
-tartományon egyáltalán nem mozdul, majd a következő csúcsba ugrik. A tervező így meg tudja mondani,
-mennyit változhat egy ár, mielőtt a tervet felül kell vizsgálni. \Azr{ch:duality}.~fejezet ezeket a
-tartományokat közvetlenül a megoldó kimenetéből adja meg.
+\solstep{Értelmezés} Az LP optimális terve a célfüggvény-együtthatók szakaszonként állandó
+függvénye: egy tartományon belül egyáltalán nem mozdul, majd a következő csúcsba ugrik. A tervező így
+meg tudja mondani, mennyit változhat egy ár, mielőtt a tervet felül kell vizsgálni.
+\Azr{ch:duality}.~fejezet ezeket a tartományokat közvetlenül a megoldó kimenetéből adja meg.
 \end{solution}
 
 \begin{exercise}[Standard alak][exr:lp-standard]
@@ -318,20 +332,30 @@ Hozza standard alakra \azr{ex:lp-graph}.~példát! Hány változója és egyenle
 eltérésváltozók nullák az optimumban?
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} Eltolás: $x_1' = x_1 - 100\ge0$; $s_1, s_2, s_3$ eltérésváltozók a három
-erőforráskorláthoz és $s_4$ az $x_2\le400$ korláthoz; minimalizáljuk a $-2x_1' - 6x_2$ függvényt (a
-200-as konstans elhagyható).
-\solstep{Számítás}
+\solstep{Modell} A standard alak $\min\;\vect c\T\vect x$ f.h.\ $\mat A\vect x = \vect b$,
+$\vect x\ge\vect 0$: minimalizálás, csak egyenlőségi feltételek, és minden változó nemnegatív. A
+kiindulás \azr{ex:lp-graph}.~példa modellje: $\max\;2x_1 + 6x_2$ f.h.\ $2x_1 + 5x_2\le3000$,
+$20x_1 + 30x_2\le\num{18000}$, $x_1 + 0{,}5x_2\le700$, $x_1\ge100$, $0\le x_2\le400$.
+\solstep{Számítás} Három lépés. (1) Az $x_1\ge100$ alsó korlátot az $x_1 = x_1' + 100$,
+$x_1'\ge0$ eltolással előjelfeltétellé alakítjuk; behelyettesítve minden jobb oldal $x_1$
+együtthatójának 100-szorosával csökken, a célfüggvényhez pedig a 200 konstans adódik. (2) Minden
+egyenlőtlenséghez eltérésváltozót adunk: $s_1$ (fel nem használt nyersanyag), $s_2$ (fel nem
+használt költségkeret), $s_3$ (fel nem használt segédanyag) és $s_4$ (B kihasználatlan kapacitása).
+(3) A maximalizálást a negatív célfüggvény minimalizálására cseréljük, a konstanst elhagyjuk:
 \begin{align*}
-  2x_1' + 5x_2 + s_1 &= 2800, & 20x_1' + 30x_2 + s_2 &= \num{16000},\\
-  x_1' + 0{,}5x_2 + s_3 &= 600, & x_2 + s_4 &= 400, \qquad x_1', x_2, s_i \ge 0.
+  \min\; & -2x_1' - 6x_2 \\
+  \text{f.h.}\; & 2x_1' + 5x_2 + s_1 = 2800, \qquad 20x_1' + 30x_2 + s_2 = \num{16000},\\
+  & x_1' + 0{,}5x_2 + s_3 = 600, \qquad x_2 + s_4 = 400, \qquad x_1', x_2, s_1,\dots,s_4 \ge 0 .
 \end{align*}
-\solstep{Eredmény} Hat változó és négy egyenlet, így egy csúcsban négy bázis- és két nembázis változó
-van. Az optimumban $x_1' = 200$, $x_2 = 400$, $s_1 = 400$, $s_2 = 0$, $s_3 = 200$, $s_4 = 0$.
-\solstep{Értelmezés} A két nulla értékű eltérésváltozó a két nembázis változó, és a grafikus megoldás
+Az $x_1 = 300$ ($x_1' = 200$), $x_2 = 400$ optimumot behelyettesítve az eltérésváltozók:
+$s_1 = 2800 - 400 - 2000 = 400$, $s_2 = \num{16000} - 4000 - \num{12000} = 0$,
+$s_3 = 600 - 200 - 200 = 200$, $s_4 = 0$.
+\solstep{Eredmény} Hat változó és négy egyenlet, így egy csúcsban négy bázis- és két nembázis-változó
+van. Az optimumban $s_2 = s_4 = 0$, valamint $s_1 = 400$, $s_3 = 200$.
+\solstep{Értelmezés} A két nulla eltérésváltozó a két nembázis-változó, és egyben a grafikus megoldás
 két aktív feltétele; a nem nulla eltérésváltozók a fel nem használt nyersanyag (400) és segédanyag
-(200). A standard alak az ,,optimum egy csúcspont'' geometriai állítást az ,,$n - m$ változó nulla''
-algebrai állítássá alakítja.
+(200). A standard alak az ,,optimum egy csúcsban van'' geometriai állítást az ,,$n - m$ változó
+nulla'' algebrai állítássá alakítja.
 \end{solution}
 
 \begin{exercise}[Pivotálási szabályok][exr:lp-bland]
@@ -339,17 +363,34 @@ Futtassa a notebook szimplex-megvalósítását Bland szabályával (a belépő 
 jelöltek közül a legkisebb indexű), és hasonlítsa össze a pivotálások sorrendjét \azr{ex:lp-simplex}.~példával!
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} Csak a belépő változó választása változik; a hányadosteszt ugyanaz, egyezés
-esetén a legkisebb index dönt.
-\solstep{Számítás} Dantzig szabálya: $x_3$ lép be ($Z = 150$), majd $x_5$ ($Z = 210$), végül $x_1$
-($Z = 230$): három pivotálás. Bland szabálya: $x_1$ lép be ($Z = 100$), majd $x_2$ (125), $x_3$
-(175), $x_5$ (190), végül $x_1$ ismét belép, amikor $x_2$ kilép ($Z = 230$): öt pivotálás.
-\solstep{Eredmény} Mindkettő az $\vect x^* = (20; 0; 30; 0; 50)$, $Z^* = 230$ pontban áll meg; Bland
-szabályának két pivotálással több kell.
-\solstep{Értelmezés} A legmeredekebb redukált költség jó heurisztika a gyors haladáshoz; Bland
-szabálya lassabb, de degenerált feladatokon is garantálja a megállást, ahol Dantzig szabálya
-ciklizálhat. A gyakorlati megoldók gyors árazási szabályokat (steepest edge) ciklizálás elleni
-biztosítékokkal kombinálnak.
+\solstep{Modell} \Azr{ex:lp-simplex}.~példa LP-je: $\max\;Z = 2x_1 + x_2 + 3x_3 + x_4 + 2x_5$ f.h.\
+$x_1 + 2x_2 + x_3 + x_5\le100$, $x_2 + x_3 + x_4 + x_5\le80$, $x_1 + x_3 + x_4\le50$,
+$\vect x\ge\vect 0$. Az $s_1, s_2, s_3$ eltérésváltozókkal a kiinduló tábla:
+\begin{center}\small
+\begin{tabular}{@{}l|rrrrrrrr|r@{}}
+bázis & $x_1$ & $x_2$ & $x_3$ & $x_4$ & $x_5$ & $s_1$ & $s_2$ & $s_3$ & jobb old. \\
+\hline
+$s_1$ & 1 & 2 & 1 & 0 & 1 & 1 & 0 & 0 & 100 \\
+$s_2$ & 0 & 1 & 1 & 1 & 1 & 0 & 1 & 0 & 80 \\
+$s_3$ & 1 & 0 & 1 & 1 & 0 & 0 & 0 & 1 & 50 \\
+\hline
+$Z$ & $-2$ & $-1$ & $-3$ & $-1$ & $-2$ & 0 & 0 & 0 & 0 \\
+\end{tabular}
+\end{center}
+\solstep{Számítás} Egy báziscserénél két választás van. A belépő változó egy negatív redukált
+költségű oszlop a $Z$ sorban: a Dantzig-szabály a legnegatívabbat, a Bland-szabály a legkisebb
+indexűt választja. A kilépő változót a hányadosteszt adja, a pozitív elemekre vett legkisebb
+jobb oldal/oszlopelem hányados, egyezésnél a legkisebb index dönt. A notebook
+\texttt{simplex\_max(c, A, b, rule)} függvényével: a Dantzig-szabálynál $x_3$ lép be ($Z = 150$),
+majd $x_5$ ($Z = 210$) és $x_1$ ($Z = 230$): három báziscsere. A Bland-szabálynál $x_1$ lép be
+($Z = 100$), majd $x_2$ (125), $x_3$ (175), $x_5$ (190), végül $x_1$ újra belép, miközben $x_2$
+kilép ($Z = 230$): öt báziscsere.
+\solstep{Eredmény} Mindkettő az $\vect x^* = (20;\ 0;\ 30;\ 0;\ 50)$, $Z^* = 230$ pontban áll meg; a
+Bland-szabálynak két báziscserével több kell.
+\solstep{Értelmezés} A legmeredekebb redukált költség jó heurisztika a gyors haladáshoz; a
+Bland-szabály lassabb, de degenerált feladatokon is garantálja a véges lépésszámot, ahol a
+Dantzig-szabály ciklizálhat. A gyakorlati megoldók a gyors árazási szabályokat (steepest edge)
+ciklizálás elleni védelemmel kombinálják.
 \end{solution}
 
 \begin{exercise}[A szűk keresztmetszet feloldása][exr:lp-mixB]
@@ -357,9 +398,26 @@ Duplázza meg \azr{ex:lp-mix}.~példában a B hatóanyag rendelkezésre álló m
 kerül be a tervbe, és melyik hatóanyag válik aktív korláttá? Mi történik, ha B-t tovább növeljük?
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} Oldjuk meg újra az LP-t B több rendelkezésre álló mennyiségére, és jegyezzük
-fel a tervet, az aktív hatóanyagokat és B duális értékét (határfedezetét).
-\solstep{Számítás}
+\solstep{Modell} Döntési változók: $x_1,\dots,x_5$, az I--V. termék gyártott mennyisége
+[ezer t]. A cél a nyereség [k\euro], és minden A--G hatóanyag egy feltételt ad: szükséglet
+$\le$ rendelkezésre álló mennyiség [ezer t]:
+\begin{align*}
+  \max\; & 350x_1 + 440x_2 + 500x_3 + 300x_4 + 400x_5 \\
+  \text{f.h.}\; & x_1 + 1{,}4x_2 + 2x_3 + 0{,}8x_4 + 2{,}2x_5 \le 10 && \text{(A)}\\
+  & x_1 + 1{,}6x_2 + 3x_3 + x_4 + 2{,}6x_5 \le b_B && \text{(B)}\\
+  & x_1 \le 7{,}5, \quad x_2 \le 5, \quad x_3 \le 1, \quad x_4 \le 9, \quad x_5 \le 3
+    && \text{(C--G)}\\
+  & \vect x \ge \vect 0,
+\end{align*}
+ahol \azr{ex:lp-mix}.~példában $b_B = 1{,}5$, most pedig $b_B = 3$.
+\solstep{Számítás} Az LP-t $b_B$ több értékére megoldjuk, és feljegyezzük a tervet, az aktív
+feltételeket és B duális értékét (B egy további tonnájával elérhető többletnyereséget):
+\begin{lstlisting}
+for bB in (1.5, 3, 7.5, 9, 12):
+    b = [10, bB, 7.5, 5, 1, 9, 3]
+    r = linprog(-profit, A_ub=need.T, b_ub=b, method="highs")
+    print(bB, r.x, -r.ineqlin.marginals[1])
+\end{lstlisting}
 \begin{center}\small
 \begin{tabular}{@{}rrrlr@{}}
 \toprule
@@ -387,21 +445,28 @@ Három, 85, 92 és 100 oktánszámú, 0,6, 0,7 és 0,9~\euro/l árú komponenst 
 termékké keverünk (térfogat szerint lineáris keveredés). Minimalizálja a literenkénti költséget!
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} Változók: az $x_1, x_2, x_3\ge0$ térfogattörtek.
+\solstep{Modell} Döntési változók: $x_1, x_2, x_3\ge0$, a 85-ös, 92-es és 100-as oktánszámú
+komponens térfogattörtje egy liter termékben. A cél a literenkénti költség; a törtek összege egy, és
+lineáris keverésnél a termék oktánszáma a komponensek térfogattal súlyozott átlaga:
 \begin{equation*}
   \min\; 0{,}6x_1 + 0{,}7x_2 + 0{,}9x_3 \quad\text{f.h.}\quad x_1+x_2+x_3 = 1,\quad
-  85x_1 + 92x_2 + 100x_3 \ge 95 .
+  85x_1 + 92x_2 + 100x_3 \ge 95,\quad \vect x\ge\vect 0 .
 \end{equation*}
-\solstep{Számítás} Két feltétel esetén egy csúcsnak két nem nulla komponense van. A 92-es és a
-100-as keverése: $x_3 = 3/8$, költség $0{,}7\cdot5/8 + 0{,}9\cdot3/8 = 0{,}775$~\euro/l. A 85-ös és a
-100-as keverése: $x_3 = 2/3$, költség 0,800~\euro/l. A \texttt{linprog} eredménye
-$\vect x = (0; 0{,}625; 0{,}375)$, a duális érték oktánszámonként 0,025~\euro/l.
+\solstep{Számítás} Két feltétel mellett egy csúcsnak legfeljebb két nem nulla komponense van, így a
+jelöltek a párok. A 92-es és a 100-as keveréke: $92(1 - x_3) + 100x_3 = 95$-ből $x_3 = 3/8$, a
+költség $0{,}7\cdot5/8 + 0{,}9\cdot3/8 = 0{,}775$~\euro/l. A 85-ös és a 100-as keveréke:
+$x_3 = 2/3$, 0,800~\euro/l. A 85--92 pár nem éri el a 95-öt. \texttt{linprog}-gal:
+\begin{lstlisting}
+r = linprog([0.6, 0.7, 0.9], A_ub=[[-85, -92, -100]], b_ub=[-95],
+            A_eq=[[1, 1, 1]], b_eq=[1], method="highs")
+r.x, r.fun, -r.ineqlin.marginals    # (0, 0.625, 0.375), 0.775, 0.025
+\end{lstlisting}
 \solstep{Eredmény} 62,5\,\% 92-es és 37,5\,\% 100-as komponens, 0,775~\euro/l.
 \solstep{Értelmezés} A legolcsóbb komponenst nem használjuk: minden litere annyira lerontja az
-oktánszámot, hogy sok drága 100-as komponens kell a kompenzáláshoz, ami többe kerül, mint a 92-es és
-a 100-as keverése. \Azr{fig:lp-blend}.~ábra a minimális költséget mutatja az előírás
+oktánszámot, hogy sok drága 100-as komponens kell a kiegyenlítéshez, ami többe kerül, mint a 92-es
+és a 100-as keverése. \Azr{fig:lp-blend}.~ábra a minimális költséget mutatja az előírás
 függvényében: szakaszonként lineáris és konvex, 92-nél töréssel, ahol az optimális komponenspár
-változik. Meredeksége 95-nél, oktánszámonként 0,025~\euro/l, a minőség ára.
+megváltozik. Meredeksége, 95-nél 0,025~\euro/l oktánszámonként, a minőség ára.
 \end{solution}
 
 \begin{figure}[ht]
@@ -436,28 +501,38 @@ bevétel [$10^3$~\euro] & 7 & 3 & 2 & \\
 Válassza meg a műveletek szintjét úgy, hogy a bevétel maximális legyen!
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} Legyen $x_j\ge0$ a $j$-edik művelet szintje. Az egyes anyagok nettó
-felhasználása nem haladhatja meg a rendelkezésre álló mennyiséget; a belül termelt C és D a többi
-műveletben felhasználható, ezt fejezik ki a negatív együtthatók:
-\begin{equation*}
-  \max\; 7x_1 + 3x_2 + 2x_3 \quad\text{f.h.}\quad
-  \begin{aligned}[t]
-  2x_1 + 2x_2 - x_3 &\le 8, & x_1 + 4x_2 - x_3 &\le 4,\\
-  -x_1 + 2x_2 - x_3 &\le 1, & 4x_1 - x_2 + 3x_3 &\le 8 .
-  \end{aligned}
-\end{equation*}
-\solstep{Számítás} A \texttt{linprog} eredménye $\vect x^* = (2{,}118; 0{,}471; 0)$, 16,24~k\euro\
-bevétellel. B és D korlátozása aktív, árnyékáruk 1,12, illetve 1,47~k\euro/t; A-ból 2,82~t
-marad, a C melléktermékből pedig nettó 1,18~t keletkezik.
-\solstep{Eredmény} Az M\textsubscript{I}-et 2,12, az M\textsubscript{II}-t 0,47 egységnyi szinten
-működtetjük; a regenerálást nem használjuk.
-\solstep{Értelmezés} Az M\textsubscript{II}-t részben azért érdemes működtetni, mert előállítja azt
-a D-t, amelyet az M\textsubscript{I} felhasznál: az M\textsubscript{II} minden egysége egy tonna D-t
-ad, ami lazítja a jövedelmezőbb M\textsubscript{I} aktív D-korlátozását. A regenerálás nem éri meg:
-három tonna szűkös D-t használ fel, hogy egy-egy tonna A-t, B-t és C-t nyerjen vissza, A és C pedig
-nem szűkös. A gyakorlatban a feladat alulhatározott: az eredmény teljes egészében attól függ, hogyan
+\solstep{Modell} Döntési változók: $x_1, x_2, x_3\ge0$, az M\textsubscript{I},
+M\textsubscript{II} és M\textsubscript{III} művelet szintje [egység]. A cél a bevétel [k\euro].
+Minden anyagra a nettó felhasználás, a táblázat oszlopelemeinek és a szinteknek a szorzatösszege,
+nem haladhatja meg a rendelkezésre álló mennyiséget; a negatív elem termelést jelent, így a házon
+belül keletkező C és D a többi művelethez felhasználható:
+\begin{align*}
+  \max\; & 7x_1 + 3x_2 + 2x_3 \\
+  \text{f.h.}\; & 2x_1 + 2x_2 - x_3 \le 8 && \text{(A)}\\
+  & x_1 + 4x_2 - x_3 \le 4 && \text{(B)}\\
+  & -x_1 + 2x_2 - x_3 \le 1 && \text{(C)}\\
+  & 4x_1 - x_2 + 3x_3 \le 8 && \text{(D)}\\
+  & x_1, x_2, x_3 \ge 0 .
+\end{align*}
+\solstep{Számítás}
+\begin{lstlisting}
+A = [[2, 2, -1], [1, 4, -1], [-1, 2, -1], [4, -1, 3]]; b = [8, 4, 1, 8]
+r = linprog([-7, -3, -2], A_ub=A, b_ub=b, method="highs")
+r.x, -r.fun, -r.ineqlin.marginals
+\end{lstlisting}
+Az eredmény $\vect x^* = (2{,}118;\ 0{,}471;\ 0)$, a bevétel 16,24~k\euro. Behelyettesítve: A-ból
+$4{,}24 + 0{,}94 = 5{,}18 < 8$~t fogy, B-ből $2{,}12 + 1{,}88 = 4$~t (aktív), C: $-2{,}12 + 0{,}94 =
+-1{,}18$ (nettó termelés), D: $8{,}47 - 0{,}47 = 8$~t (aktív). B és D árnyékára 1,12 és
+1,47~k\euro/t.
+\solstep{Eredmény} M\textsubscript{I}-et 2,12, M\textsubscript{II}-t 0,47 egység szinten kell
+működtetni; a regenerálást nem használjuk. A bevétel 16,24~k\euro.
+\solstep{Értelmezés} M\textsubscript{II} részben azért fut, mert előállítja az M\textsubscript{I}
+által felhasznált D-t: M\textsubscript{II} minden egysége egy tonna D-t szabadít fel, ami lazítja a
+jövedelmezőbb M\textsubscript{I} aktív D-korlátját. A regenerálás nem éri meg: a szűkös D-ből három
+tonnát használ fel, hogy A-ból, B-ből és C-ből egy-egy tonnát visszanyerjen, A és C pedig nem
+szűkös. A gyakorlatban a feladat alulhatározott: az eredmény teljes egészében attól függ, hogyan
 definiáljuk az egyes műveletek bevételét, és éppen ezt a modellezési döntést kell a mérnöknek
-kifejezetten rögzítenie.
+egyértelművé tennie.
 \end{solution}
 
 \begin{exercise}[Három szakaszos gyártócella termelési programja][exr:lp-cells]
@@ -479,21 +554,42 @@ gyártani, eladási áruk 4,5, 5,5, 6,5 és 7,0~\euro/kg. Állítsa össze a leg
 termelési programot!
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} Változók: $x_{cp}\ge0$, a $c$ cellában gyártott $p$ termék mennyisége (12
-változó). Maximalizáljuk a $\sum_{c,p}\pi_px_{cp}$ bevételt cellánként a
-$t^{\min}_c\le\sum_p\tau_{cp}x_{cp}\le t^{\max}_c$, termékenként a
-$m^{\min}_p\le\sum_cx_{cp}\le m^{\max}_p$ feltétel mellett.
-\solstep{Számítás} A \texttt{linprog} 34\,800~\euro\ bevételt ad, minden termék a felső határán van
-(1000, 2200, 1400 és 1300~kg). Egy optimális elosztás: az 1. cella 2200~kg B-t, 1400~kg C-t és
-200~kg D-t gyárt (41\,200~min), a 2. cella 1000~kg A-t (14\,000~min), a 3. cella 1100~kg D-t
-(22\,000~min).
-\solstep{Eredmény} Minden termékből a maximumot gyártjuk; a bevétel 34\,800~\euro.
+\solstep{Modell} Döntési változók: $x_{cp}\ge0$, a $c\in\{1,2,3\}$ cellában gyártott
+$p\in\{A,B,C,D\}$ termék mennyisége [kg], 12 változó. A cél a bevétel, az egyes termékek árának és
+teljes mennyiségének szorzatösszege. Minden cella munkaidejére [min] és minden termék teljes
+mennyiségére [kg] alsó és felső korlát vonatkozik:
+\begin{align*}
+  \max\; & 4{,}5\textstyle\sum_cx_{cA} + 5{,}5\sum_cx_{cB} + 6{,}5\sum_cx_{cC} + 7{,}0\sum_cx_{cD} \\
+  \text{f.h.}\; & \num{15000}\le 10x_{1A} + 12x_{1B} + 8x_{1C} + 18x_{1D} \le \num{65000}
+    && \text{(1. cella)}\\
+  & \num{10000}\le 14x_{2A} + 11x_{2B} + 10x_{2C} + 17x_{2D} \le \num{69000} && \text{(2. cella)}\\
+  & \num{22000}\le 13x_{3A} + 10x_{3B} + 11x_{3C} + 20x_{3D} \le \num{68000} && \text{(3. cella)}\\
+  & 650\le x_{1A} + x_{2A} + x_{3A}\le1000, \quad 1700\le x_{1B} + x_{2B} + x_{3B}\le2200,\\
+  & 1100\le x_{1C} + x_{2C} + x_{3C}\le1400, \quad 880\le x_{1D} + x_{2D} + x_{3D}\le1300 .
+\end{align*}
+\solstep{Számítás} A \texttt{linprog}-hoz minden kétoldali feltétel két sor lesz az
+\texttt{A\_ub}-ben, az alsó korlát negatív előjellel:
+\begin{lstlisting}
+tau = np.array([[10, 12, 8, 18], [14, 11, 10, 17], [13, 10, 11, 20]])
+price = np.array([4.5, 5.5, 6.5, 7.0])
+T = np.kron(np.eye(3), np.ones(4)) * tau.ravel()    # cellaidok, sorok = cellak
+M = np.kron(np.ones(3), np.eye(4))                  # termekmennyisegek, sorok = termekek
+A = np.vstack([T, -T, M, -M])
+b = np.r_[[65000, 69000, 68000], [-15000, -10000, -22000],
+          [1000, 2200, 1400, 1300], [-650, -1700, -1100, -880]]
+r = linprog(-np.tile(price, 3), A_ub=A, b_ub=b, method="highs")
+\end{lstlisting}
+A bevétel 34\,800~\euro, minden termék a felső korlátján van (1000, 2200, 1400 és 1300~kg). Egy
+optimális kiosztás: az 1. cella 2200~kg B-t, 1400~kg C-t és 200~kg D-t gyárt (41\,200~min), a 2.
+cella 1000~kg A-t (14\,000~min), a 3. cella 1100~kg D-t (22\,000~min).
+\solstep{Eredmény} Minden termékből a maximumot kell gyártani; a bevétel
+$4{,}5\cdot1000 + 5{,}5\cdot2200 + 6{,}5\cdot1400 + 7{,}0\cdot1300 = 34\,800$~\euro.
 \solstep{Értelmezés} Egyik kapacitáskorlát sem aktív: a cellák együtt legfeljebb 202\,000~percet
-kínálnak, a maximális igényhez pedig az elosztástól függően 65\,000 és 82\,000~perc között kell. Az
-optimum ezért degenerált, és sok elosztás adja ugyanazt a bevételt. A modell túl gyenge ahhoz, hogy
-ezek közül válasszon; egy valósághűbb változat cellánként eltérő percenkénti üzemeltetési költséget
-vagy átállási időket tartalmazna. Felismerni, hogy a megadott korlátozások nem aktívak, ugyanolyan
-fontos, mint megoldani az LP-t.
+kínálnak, a maximális igényhez pedig a kiosztástól függően 65\,000--82\,000~perc kell. Az optimum
+ezért degenerált, és sok kiosztás ugyanazt a bevételt adja. A modell túl gyenge ahhoz, hogy
+válasszon közülük; egy valósághűbb változat a celláról cellára eltérő percenkénti üzemeltetési
+költséget vagy az átállási időket is figyelembe venné. Felismerni, hogy a megadott korlátok nem
+aktívak, ugyanolyan fontos, mint megoldani az LP-t.
 \end{solution}
 
 \begin{exercise}[Három nyersanyag keverése két termékké][exr:lp-rawblend]
@@ -515,19 +611,37 @@ c & 0,2 & 0,5 & 0,2 & 0,3 & 500 & 3,00 \\
 Keresse meg a legolcsóbb receptúrát!
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} Változók: $x_{rP}$, az $r$ nyersanyag tonnái a $P$ termékben. Mivel a
-termelés rögzített, a nyereség maximalizálása a $\sum_{r,P}p_rx_{rP}$ nyersanyagköltség
-minimalizálását jelenti a $\sum_rx_{rP} = D_P$, $\ell_{rP}D_P\le x_{rP}\le u_{rP}D_P$ és a
-$\sum_Px_{rP}\le$ rendelkezésre álló mennyiség feltétel mellett.
-\solstep{Számítás} \texttt{linprog}: az A termék 360~t a-t, 120~t b-t és 120~t c-t tartalmaz
-(törtek: 0,6, 0,2, 0,2), a B termék 420~t a-t, 140~t b-t és 140~t c-t (0,6, 0,2, 0,2). A
-nyersanyagköltség 1950~\euro, a bevétel 11\,600~\euro, a fedezet 9650~\euro.
-\solstep{Eredmény} Mindkét termék ugyanazzal a receptúrával készül: 60\,\% a, 20\,\% b és 20\,\% c.
-\solstep{Értelmezés} A legolcsóbb a nyersanyagot a felső határáig, a legdrágább c-t csak az alsó
-határáig használjuk, b tölti ki a maradékot. Egyik rendelkezésre állási korlát sem aktív, így a
-receptúrát teljes egészében a minőségi határok szabják meg: ezek árnyékárai megmutatják, mennyit
-takarítana meg az egyes előírások lazítása, és ez adja a termelés és a minőségügy közötti egyeztetés
-gazdasági alapját.
+\solstep{Modell} Döntési változók: $x_{rP}\ge0$, az $r\in\{a,b,c\}$ nyersanyag mennyisége a
+$P\in\{A,B\}$ termékben [t], hat változó. A termékek mennyisége és ára rögzített, így a
+$10\cdot600 + 8\cdot700 = \num{11600}$~\euro\ bevétel állandó, és a fedezet maximalizálása a
+nyersanyagköltség minimalizálását jelenti. Minden termék összetevőinek összege a termék
+mennyisége, minden tömegtört a korlátai között van (tört szorozva a termék mennyiségével), és a
+nyersanyagok korlátozottak:
+\begin{align*}
+  \min\; & 1{,}0(x_{aA} + x_{aB}) + 1{,}5(x_{bA} + x_{bB}) + 3{,}0(x_{cA} + x_{cB}) \\
+  \text{f.h.}\; & x_{aA} + x_{bA} + x_{cA} = 600, \qquad x_{aB} + x_{bB} + x_{cB} = 700,\\
+  & 240\le x_{aA}\le360, \quad 60\le x_{bA}\le120, \quad 120\le x_{cA}\le300,\\
+  & 350\le x_{aB}\le420, \quad 70\le x_{bB}\le280, \quad 140\le x_{cB}\le210,\\
+  & x_{aA} + x_{aB}\le2000, \quad x_{bA} + x_{bB}\le1000, \quad x_{cA} + x_{cB}\le500 .
+\end{align*}
+A harmadik és a negyedik sor korlátai a táblázat törtjei szorozva 600, illetve 700~t-val.
+\solstep{Számítás} A törtkorlátok a változók egyszerű korlátai:
+\begin{lstlisting}
+cost = [1.0, 1.5, 3.0, 1.0, 1.5, 3.0]      # x_aA, x_bA, x_cA, x_aB, x_bB, x_cB
+A_eq = [[1, 1, 1, 0, 0, 0], [0, 0, 0, 1, 1, 1]]; b_eq = [600, 700]
+A_ub = [[1, 0, 0, 1, 0, 0], [0, 1, 0, 0, 1, 0], [0, 0, 1, 0, 0, 1]]; b_ub = [2000, 1000, 500]
+bounds = [(240, 360), (60, 120), (120, 300), (350, 420), (70, 280), (140, 210)]
+r = linprog(cost, A_ub=A_ub, b_ub=b_ub, A_eq=A_eq, b_eq=b_eq, bounds=bounds)
+\end{lstlisting}
+Az A termék 360~t a-t, 120~t b-t és 120~t c-t, a B termék 420~t a-t, 140~t b-t és 140~t c-t
+tartalmaz. A költség $1{,}0\cdot780 + 1{,}5\cdot260 + 3{,}0\cdot260 = 1950$~\euro, a fedezet
+$\num{11600} - 1950 = 9650$~\euro.
+\solstep{Eredmény} Mindkét termék ugyanazzal a recepttel készül: 60\,\% a, 20\,\% b és 20\,\% c.
+\solstep{Értelmezés} A legolcsóbb a nyersanyagot a felső korlátjáig használjuk, a legdrágább c-t csak
+az alsó korlátjáig, b pedig kitölti a maradékot. Egyik rendelkezésre állási korlát sem aktív, így a
+receptet teljes egészében a minőségi korlátok határozzák meg: árnyékáraik megmutatják, mennyit
+takarítana meg az egyes előírások lazítása, ami a gyártás és a minőségellenőrzés közötti egyeztetés
+közgazdasági alapja.
 \end{solution}
 
 \begin{exercise}[Egy kis szimplex tábla kézzel][exr:lp-small]
@@ -535,18 +649,31 @@ Maximalizálja a $Q = 4x_1 + 2x_2 + x_3$ célfüggvényt a $2x_1 + x_2\le1$, $x_
 $x_1\le1$, $x_2\le1$, $x_3\le2$, $x_1 + x_2 + x_3 = 1$ és $\vect x\ge\vect 0$ feltételek mellett!
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} Küszöböljük ki az egyenlőséget: $x_3 = 1 - x_1 - x_2$, így
-$Q = 1 + 3x_1 + x_2$; ezután a maradék korlátozások alapján okoskodunk, és a notebook szimplex
-táblájával vagy a \texttt{linprog}-gal ellenőrzünk.
-\solstep{Számítás} $Q$ nő $x_1$-gyel és $x_2$-vel, de a $2x_1 + x_2\le1$ feltétel korlátozza őket,
-és ezen az egyenesen $Q = 1 + 3x_1 + (1-2x_1) = 2 + x_1$, ami a legnagyobb $x_1 = 1/2$, $x_2 = 0$
-esetén. Ekkor $x_3 = 1/2$, és az $x_1 + 2x_3 = 3/2\le2$ feltétel teljesül. A \texttt{linprog}
-megerősíti ezt a csúcspontot.
-\solstep{Eredmény} $\vect x^* = (1/2; 0; 1/2)$, $Q^* = 5/2$.
-\solstep{Értelmezés} Egy egyenlőségi korlátozás egy szabadsági fokot vesz el; kézi kiküszöbölésével
-a háromváltozós feladat kétváltozóssá válik, ami lerajzolható. A hat korlátozás közül az optimumban
-csak kettő aktív, a $2x_1 + x_2\le1$ és az $x_2\ge0$; a többi itt redundáns, amit egy előfeldolgozó
-(presolve) lépés felismerne.
+\solstep{Modell} Három döntési változó, lineáris célfüggvény, öt egyenlőtlenség, egy egyenlőség és
+nemnegativitás:
+\begin{align*}
+  \max\; & Q = 4x_1 + 2x_2 + x_3 \\
+  \text{f.h.}\; & 2x_1 + x_2\le1, \quad x_1 + 2x_3\le2, \quad x_1\le1, \quad x_2\le1,
+    \quad x_3\le2,\\
+  & x_1 + x_2 + x_3 = 1, \qquad x_1, x_2, x_3\ge0 .
+\end{align*}
+\solstep{Számítás} Az egyenlőségből $x_3 = 1 - x_1 - x_2$. Ezt a célfüggvénybe helyettesítve
+$Q = 4x_1 + 2x_2 + 1 - x_1 - x_2 = 1 + 3x_1 + x_2$, a feltételekbe helyettesítve pedig
+$x_1 + 2x_3\le2$-ből $-x_1 - 2x_2\le0$ lesz (mindig teljesül), $x_3\ge0$-ból $x_1 + x_2\le1$. $Q$
+$x_1$-gyel és $x_2$-vel nő, de $2x_1 + x_2\le1$ korlátozza őket; ezen az egyenesen
+$x_2 = 1 - 2x_1$ és $Q = 1 + 3x_1 + (1 - 2x_1) = 2 + x_1$, ami a legnagyobb olyan $x_1$-re
+maximális, amely mellett $x_2\ge0$: $x_1 = 1/2$, $x_2 = 0$, $x_3 = 1/2$. Ellenőrzés:
+$x_1 + 2x_3 = 3/2\le2$. \texttt{linprog}-gal:
+\begin{lstlisting}
+A = [[2, 1, 0], [1, 0, 2]]; b = [1, 2]
+r = linprog([-4, -2, -1], A_ub=A, b_ub=b, A_eq=[[1, 1, 1]], b_eq=[1],
+            bounds=[(0, 1), (0, 1), (0, 2)])          # x = (0.5, 0, 0.5), Q = 2.5
+\end{lstlisting}
+\solstep{Eredmény} $\vect x^* = (1/2;\ 0;\ 1/2)$, $Q^* = 5/2$.
+\solstep{Értelmezés} Egy egyenlőségi feltétel egy szabadsági fokot vesz el; kézi kiküszöbölésével a
+háromváltozós feladatból kétváltozós lesz, ami lerajzolható. A hat feltétel közül az optimumban csak
+kettő aktív, $2x_1 + x_2\le1$ és $x_2\ge0$; a többi itt redundáns, amit egy előfeldolgozó (presolve)
+lépés felismerne.
 \end{solution}
 
 
