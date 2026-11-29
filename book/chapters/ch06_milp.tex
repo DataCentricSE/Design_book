@@ -154,7 +154,7 @@ and 11), which weigh between 3.5 and 5~kg.
 
 \section{Existence variables and big-M constraints}\label{sec:milp-bigm}
 
-In a superstructure (\companion{Representing Process Alternatives}) every candidate unit $k$ gets an \emph{existence variable}
+In a superstructure (\cref{ch:repr}) every candidate unit $k$ gets an \emph{existence variable}
 $e_k\in\{0,1\}$. A continuous variable, such as the throughput $u_k$, is forced to zero when the
 unit does not exist by
 \begin{equation}\label{eq:milp-bigm}
@@ -209,7 +209,7 @@ many units.
 
 \section{Process network synthesis as an MILP}\label{sec:milp-pns}
 
-The superstructure of \companion{Representing Process Alternatives} contains all alternatives; the MILP selects the best
+The superstructure of \cref{ch:repr} contains all alternatives; the MILP selects the best
 sub-network. Mass balances become linear equations in the flows, the existence variables switch
 units on and off through big-M constraints, and logical constraints keep the structure consistent,
 for example ``a splitter exists only if at least two of its downstream units exist''.

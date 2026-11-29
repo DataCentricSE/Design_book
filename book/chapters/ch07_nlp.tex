@@ -238,7 +238,7 @@ When analytic derivatives are not available, they are approximated by finite dif
 $\partial f/\partial x_i\approx[f(\vect x + h\vect e_i) - f(\vect x)]/h$, at the cost of $n$
 extra evaluations per gradient. The step $h$ must balance truncation error against round-off; for
 simulators that converge their internal loops only to a tolerance, finite-difference gradients
-can be very noisy, a theme we return to in \companion{Simulator-Based Optimisation}.
+can be very noisy, a theme we return to in \cref{ch:sim}.
 
 \section{Active sets and sequential quadratic programming}\label{sec:nlp-sqp}
 
@@ -326,7 +326,7 @@ the parameters do not capture model error (\cref{fig:nlp-logistic}).
   \label{fig:nlp-logistic}
 \end{figure}
 
-The same machinery estimates kinetic parameters from batch experiments in \companion{Reactor Design and Kinetic Parameter Estimation}.
+The same machinery estimates kinetic parameters from batch experiments in \cref{ch:reactor}.
 
 \section{Exercises with solutions}\label{sec:nlp-exercises}
 

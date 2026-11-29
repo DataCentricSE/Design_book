@@ -228,8 +228,7 @@ To find the best flowsheet by optimisation, all alternatives must be present in 
 \emph{superstructure} is a flowsheet that contains every candidate unit and every candidate
 connection. Each alternative flowsheet is obtained by switching some units and streams off. In
 the optimisation model each candidate unit gets a binary existence variable, and logical
-constraints keep the selected units consistent (\companion{Integer and Mixed-Integer
-Programming}). The generalised framework of \citet{ryu2020} shows how far this idea can be taken.
+constraints keep the selected units consistent (\cref{ch:milp}). The generalised framework of \citet{ryu2020} shows how far this idea can be taken.
 
 \paragraph{Distillation sequences.} A three-component mixture ABC (in order of volatility) can be
 separated by two simple columns in two ways: the \emph{direct} sequence removes A first (A/BC,
@@ -572,8 +571,7 @@ with the problem size. The decision tree holds 10 flowsheets.
 \solstep{Interpretation} Not all $2^k$ combinations are feasible (a hot stream cannot be cooled
 below the cold-stream inlet temperature), but even a small fraction of $10^{40}$ is beyond
 enumeration. Superstructures are therefore solved as mixed-integer programs whose branch and
-bound eliminates most combinations without evaluating them (\companion{Integer and Mixed-Integer
-Programming}). The decision tree is small because each level is decided separately; cutting the
+bound eliminates most combinations without evaluating them (\cref{ch:milp}). The decision tree is small because each level is decided separately; cutting the
 ``burn'' branch by a heuristic (the vapour contains valuable hydrogen) removes three leaves at
 once.
 \end{solution}

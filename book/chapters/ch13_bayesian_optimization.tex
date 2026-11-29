@@ -26,7 +26,7 @@ worked solutions of the end-of-chapter exercises are in \texttt{notebooks/ch13\_
 
 Many design problems share three features. The objective can only be \emph{evaluated}, not
 written down: it is the result of a laboratory experiment, a pilot-plant run or a rigorous
-flowsheet simulation such as the Aspen Plus column models of \companion{Simulator-Based Optimisation}. Each evaluation is
+flowsheet simulation such as the Aspen Plus column models of \cref{ch:sim}. Each evaluation is
 \emph{expensive}, so the budget is tens, not thousands, of evaluations. And the result is often
 \emph{noisy}, with no derivative information. The gradient-based methods of \cref{ch:nlp} need
 derivatives and many evaluations. The genetic algorithm and particle swarm of
@@ -260,7 +260,7 @@ are typical trade-offs. The goal is then a Pareto front, as in \cref{ch:global}.
 BO uses one GP per objective and acquisition functions such as the expected hypervolume
 improvement, which measures how much a new point would enlarge the area dominated by the current
 front. Libraries such as BoTorch and Optuna provide these methods ready to use. The Aspen Plus
-column optimisation scripts of \companion{Simulator-Based Optimisation}, which use Optuna's NSGA-II sampler, can be switched
+column optimisation scripts of \cref{ch:sim}, which use Optuna's NSGA-II sampler, can be switched
 to a BO sampler by changing a single line.
 
 \paragraph{Parallel experiments.} Laboratories often run several reactors at once, and
@@ -428,8 +428,7 @@ small CCD around it to describe the neighbourhood for the plant engineers.
 \end{solution}
 
 \begin{exercise}[Integer variables: the BTX column][exr:bo-btx]
-Apply BO to the tray number and feed stage of the BTX column of \companion{Simulator-Based
-Optimisation}, using the column model of the companion code if Aspen Plus is not available. How do
+Apply BO to the tray number and feed stage of the BTX column of \cref{ch:sim}, using the column model of the companion code if Aspen Plus is not available. How do
 you handle the integer variables?
 \end{exercise}
 \begin{solution}
@@ -445,7 +444,7 @@ the best at $N = 39$, $N_F = 22$. Each run has 4--6 failed simulations.
 best design found by pattern search, $(38, 22)$ with 459.0~k\$/yr.
 \solstep{Interpretation} Enumerating the candidates is the simplest correct treatment of integer
 variables when there are few of them: it never proposes a non-integer point and never repeats a
-simulation. Rounding a continuous proposal, as in the companion-volume exercise, can propose the
+simulation. Rounding a continuous proposal, as in \cref{exr:sim-bo}, can propose the
 same integer design repeatedly and stall. The TAC surface is flat near the optimum, so the spread
 of 2\,\% between the runs is of little practical importance. Coding failures as bad values is a
 pragmatic choice; a separate classifier for feasibility, as in \cref{exr:bo-constr}, is better

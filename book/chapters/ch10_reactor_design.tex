@@ -35,7 +35,7 @@ by
 \end{itemize}
 \Cref{fig:reac-types} sketches the basic types. Batch reactors are flexible and suit small volumes and multi-product plants, for example in
 pharmaceuticals. Continuous reactors suit large volumes and give a constant product quality.
-Fed-batch operation controls the concentration of one reactant, as in \companion{Global and Derivative-Free Optimisation}.
+Fed-batch operation controls the concentration of one reactant, as in \cref{ch:global}.
 
 \begin{figure}[ht]
 \centering
@@ -155,10 +155,10 @@ minimising the weighted sum of squared residuals between measured and simulated 
   \left(\frac{y_{ij} - \hat y_j(t_i;\vect\theta, T)}{\sigma_j}\right)^2,
 \end{equation}
 where $\hat y_j$ is obtained by integrating the balances. This is the least-squares problem of
-\companion{Nonlinear Programming}; each residual evaluation requires an ODE solution. With the Jacobian
+\cref{ch:nlp}; each residual evaluation requires an ODE solution. With the Jacobian
 $\mat J$ of the scaled residuals at the optimum,
 $\operatorname{Cov}(\hat{\vect\theta})\approx s^2(\mat J\T\mat J)^{-1}$, the inverse of the
-Fisher information matrix of \companion{Model-Based Design of Experiments}. Its diagonal gives standard errors and confidence
+Fisher information matrix of \cref{ch:mbdoe}. Its diagonal gives standard errors and confidence
 intervals, and its normalised off-diagonal elements the correlations of the estimates. The ratio
 $\chi^2/\text{dof}$ of the weighted residual sum of squares to the degrees of freedom should be
 close to one if the model is adequate and the noise level is known.
@@ -195,7 +195,7 @@ pairs would be correlated at 0.999. \Cref{fig:reac-fit} shows the fit.
 \end{figure}
 
 Whether the experiments of \cref{ex:reac-fit} are the best possible is a question of experimental
-design, answered in \companion{Model-Based Design of Experiments}. If several mechanisms are plausible, each is fitted and they
+design, answered in \cref{ch:mbdoe}. If several mechanisms are plausible, each is fitted and they
 are compared by the residuals, by information criteria such as AIC, and by experiments designed to
 discriminate between them.
 
@@ -255,7 +255,7 @@ single reaction A + B $\to$ C with $k = 0.1$~L/(mol\,min), 80\,\% conversion req
 
 The reactor size is an economic optimum. A larger reactor converts more raw material but costs
 more; in networks, too long a residence time destroys the product. The CSTR margin of
-\companion{Nonlinear Programming} is such a trade-off: its optimal residence time of \SI{13}{min} is shorter than
+\cref{ch:nlp} is such a trade-off: its optimal residence time of \SI{13}{min} is shorter than
 the \SI{22}{min} that maximises the yield, because reactor volume has a price.
 
 A cascade of $N$ equal CSTRs approaches a PFR as $N$ grows. For a first-order reaction with
@@ -391,7 +391,7 @@ estimated well.
 information on $E_a$. With a different reference temperature, the estimates would not be exactly
 undetermined but perfectly correlated, which is the same problem in disguise. A temperature
 dependence can only be learned from experiments at several temperatures: the design question of
-\companion{Model-Based Design of Experiments}.
+\cref{ch:mbdoe}.
 \end{solution}
 
 \begin{exercise}[Yield of an intermediate in a CSTR and a PFR][exr:reac-yield]

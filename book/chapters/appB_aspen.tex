@@ -9,7 +9,7 @@ After working through this appendix you will be able to
   \item write robust optimisation loops that survive simulator failures and do not exhaust the
         memory;
   \item connect an Aspen Plus model to an optimiser such as Optuna or the methods of
-        \companion{Global and Derivative-Free Optimisation}.
+        \cref{ch:global}.
 \end{itemize}
 \end{objectives}
 
@@ -143,7 +143,7 @@ duty = aspen.Tree.FindNode(r"\Data\Blocks\B1\Output\REB_DUTY").Value
 \end{lstlisting}
 After every run, check whether the simulation converged, for example by reading the run status or
 the errors of the block, and treat a failed run as an infeasible design. In an optimisation this is
-the extreme barrier of \companion{Global and Derivative-Free Optimisation}: return $+\infty$ (or a large penalty) and let the
+the extreme barrier of \cref{ch:global}: return $+\infty$ (or a large penalty) and let the
 optimiser move on. Results can be saved with \texttt{aspen.Save()}, so that a converged state is
 available when the file is opened again.
 
@@ -184,7 +184,7 @@ del aspen
         initialising from the nearest converged design, makes the objective smoother.
   \item Simulator results are noisy at the level of the convergence tolerances. Finite-difference
         gradients amplify this noise; derivative-free or surrogate-based methods
-        (see the chapters \emph{Global and Derivative-Free Optimisation} and \emph{Surrogate Models and Bayesian Optimisation} of the companion volume) are therefore often the better choice.
+        (\cref{ch:global,ch:bo}) are therefore often the better choice.
   \item Cache results: an optimiser may request the same integer design twice, and a dictionary
         keyed by the design avoids a second simulation.
 \end{itemize}
@@ -212,7 +212,7 @@ study.optimize(objective, n_trials=100, n_jobs=1) # one Aspen instance: n_jobs=1
 print(study.best_params, study.best_value)
 \end{lstlisting}
 For several objectives, pass \texttt{directions=["minimize", "minimize"]}, return a tuple, and use
-\texttt{study.best\_trials} to obtain the Pareto set (\companion{Global and Derivative-Free Optimisation}). In MATLAB the NOMAD
+\texttt{study.best\_trials} to obtain the Pareto set (\cref{ch:global}). In MATLAB the NOMAD
 solver of the OPTI toolbox plays the same role.
 
 \section{Exercises with solutions}\label{sec:aspen-exercises}

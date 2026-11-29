@@ -1,10 +1,8 @@
-% Volume 1: Process Design and Synthesis
-% Main document on Overleaf (repository root). Volume 2 is optimisation_doe.tex.
+% Process Design, Synthesis and Optimisation -- main document on Overleaf (repository root).
 \documentclass[11pt,a4paper,openany]{book}
 \input{book/preamble}
-\newcommand{\othervol}{2}
 
-\title{\textbf{Process Design and Synthesis}\\[0.4em]
+\title{\textbf{Process Design, Synthesis and Optimisation}\\[0.4em]
 \large Theory and Practice with Python}
 \author{Alex Kummer\\[0.3em]\small Department of Process Engineering, University of Pannonia}
 \date{Draft, \today}
@@ -13,7 +11,7 @@
 \frontmatter
 \maketitle
 \tableofcontents
-\input{book/chapters/preface_design}
+\input{book/chapters/preface}
 
 \mainmatter
 \part{Foundations}
@@ -23,7 +21,21 @@
 \input{book/chapters/ch02_representation}
 \input{book/chapters/ch03_flowsheeting}
 
-\part{Unit Design and Structure Selection}
+\part{Mathematical Programming}
+\input{book/chapters/ch04_linear_programming}
+\input{book/chapters/ch05_duality}
+\input{book/chapters/ch06_milp}
+
+\part{Nonlinear, Global and Derivative-Free Optimisation}
+\input{book/chapters/ch07_nlp}
+\input{book/chapters/ch08_global}
+
+\part{Experiments and Data-Driven Optimisation}
+\input{book/chapters/ch11_doe}
+\input{book/chapters/ch12_mbdoe}
+\input{book/chapters/ch13_bayesian_optimization}
+
+\part{Design Applications: Reactors and Superstructures}
 \input{book/chapters/ch10_reactor_design}
 \input{book/chapters/ch09_simulator_optimization}
 

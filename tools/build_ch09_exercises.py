@@ -2,7 +2,7 @@ from nbtools import Notebook
 
 nb = Notebook("ch09_exercises", "ch09")
 nb.md(r"""
-# Chapter 9 (Vol. 1, Chapter 5) – Illustrations and solutions of the exercises
+# Chapter 13 – Illustrations and solutions of the exercises
 
 Companion to `ch09_simulator_optimization.ipynb`. It uses the Python column model of
 `designopt.column`; every call of `prob.evaluate` stands for one simulator run.
