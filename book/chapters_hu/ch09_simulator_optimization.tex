@@ -418,7 +418,7 @@ $N_F$ értékeken:
 \begin{lstlisting}
 p2 = BTXProblem(purity=0.9995)
 for kind in ("direct", "indirect"):
-    c1, c2 = sequence(p2, kind)            # 1. oszlop, majd a 2. a betaplalasan
+    c1, c2 = sequence(p2, kind)            # elobb az 1., majd a 2. oszlop
     print(kind, c1[:2], c2[:2], (c1[2]["TAC"] + c2[2]["TAC"]) / 1e3)
 \end{lstlisting}
 A direkt sorrendnek $N_1 = N_2 = 45$ tányér kell $R_1 = 1{,}54$ és $R_2 = 1{,}53$ refluxaránnyal,
