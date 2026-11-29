@@ -51,9 +51,15 @@ sc = shortcut(ALPHA, z, F, 1, purity=prob.purity)
 fig, axs = plt.subplots(1, 2, figsize=(9.5, 3.3))
 for N in [20, 30, 45]:
     NFs = np.arange(4, N - 2, 2 if N > 30 else 1)
-    Q = [prob.evaluate(N, nf, F, z, 1).get("Q_reb", np.nan) for nf in NFs]
-    axs[0].plot(NFs, Q, ".-", label=f"N = {N}")
-axs[0].set_xlabel("feed stage"); axs[0].set_ylabel("reboiler duty [kW]"); axs[0].set_ylim(0, 4000); axs[0].legend(fontsize=8)
+    Q = np.array([prob.evaluate(N, nf, F, z, 1).get("Q_reb", np.nan) for nf in NFs])
+    l, = axs[0].plot(NFs, Q, ".-", label=f"N = {N}")
+    fail = ~np.isfinite(Q)                       # specification not reached: failed simulation
+    axs[0].plot(NFs[fail], np.full(fail.sum(), 150.0), "x", color=l.get_color(), ms=5)
+    k = np.nanargmin(Q); axs[0].plot(NFs[k], Q[k], "*", color=l.get_color(), ms=11, mec="k", mew=0.5)
+    print(f"N = {N}: best feed stage {NFs[k]}, Q_reb = {Q[k]:.0f} kW, failed feed stages: {NFs[fail].tolist()}")
+axs[0].plot([], [], "kx", ms=5, label="no convergence /\nspec not met")
+axs[0].plot([], [], "k*", ms=9, label="best feed stage")
+axs[0].set_xlabel("feed stage"); axs[0].set_ylabel("reboiler duty [kW]"); axs[0].set_ylim(0, 4000); axs[0].legend(fontsize=7)
 Ns = np.arange(12, 71, 2); R_rig = []
 for N in Ns:
     best = min((prob.evaluate(N, nf, F, z, 1)["R"], nf) for nf in range(max(3, int(0.35 * N)), int(0.65 * N) + 1, max(1, N // 15)))

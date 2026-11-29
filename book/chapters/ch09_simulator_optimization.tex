@@ -129,7 +129,12 @@ evaluation fails like a non-converged simulation. Its numbers are not those of a
 simulation with real thermodynamics; the optimisation methods are the same.
 
 \Cref{fig:sim-stages} shows both effects for the column B $|$ TX. The reboiler duty has a broad
-minimum in the feed stage, with steep walls when the feed is placed far too high or too low. The
+minimum in the feed stage, with steep walls when the feed is placed far too high or too low.
+Crosses mark feed stages for which the specification cannot be met at any reflux, the
+counterpart of a failed simulation. The steep rise of the duty on the right of each curve is
+caused by the feed position, not by the number of stages: with the best feed stage (stars) the
+duty falls monotonically with $N$, from about 2000~kW at $N=20$ to 1140~kW at 30 and 1010~kW at
+45, approaching the minimum-reflux limit. The
 reflux ratio decreases with the number of stages and approaches the Underwood minimum; the shortcut
 curve follows the rigorous one closely for large $N$ but deviates near the minimum number of
 stages. No design with fewer than 16 stages meets the specification.
@@ -151,7 +156,8 @@ be paid for with extra reflux; this is the physical reason for the minimum in
 \begin{figure}[ht]
   \centering
   \includegraphics[width=\textwidth]{ch09/stages_feed.pdf}
-  \caption{Column B $|$ TX. Left: reboiler duty against the feed stage for three column heights.
+  \caption{Column B $|$ TX. Left: reboiler duty against the feed stage for three column heights;
+  stars mark the best feed stage, crosses the feed stages at which the specification is not met.
   Right: reflux ratio against the number of stages (rigorous model with the best feed stage, and
   the Gilliland correlation).}
   \label{fig:sim-stages}
