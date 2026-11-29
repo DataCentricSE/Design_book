@@ -1,0 +1,451 @@
+\chapter{Szimulátoralapú optimalizálás: desztillációs szuperstruktúrák}\label{ch:sim}
+\chaptermark{Szimulátoralapú optimalizálás}
+
+\begin{objectives}
+A fejezet feldolgozása után képes lesz
+\begin{itemize}
+  \item megmagyarázni, miért kapcsolják a folyamatszimulátorokat külső optimalizálókhoz;
+  \item felrajzolni egy háromkomponensű elválasztás egyszerű oszlopokból álló sorrendjeinek
+        szuperstruktúráját;
+  \item egy oszlopot közelítő (shortcut) módszerrel megtervezni, és szigorú tányérmodellel pontosítani;
+  \item a tányérszámot és a betáplálási tányért a teljes éves költségre optimalizálni;
+  \item kiválasztani a legjobb elválasztási sorrendet, külön vagy az oszloptervezéssel egyidejűleg;
+  \item offline szimulációs adatokkal és helyettesítő modellekkel dolgozni.
+\end{itemize}
+\end{objectives}
+
+\begin{notebook}{notebooks/ch09\_simulator\_optimization.ipynb}
+A BTX-oszlopok közelítő és szigorú tervezése, a tányérszám és a betáplálási tányér optimalizálása
+felsorolással, mintakereséssel és Optunával, a direkt és az indirekt sorrend összehasonlítása, valamint
+offline adatokból épített helyettesítő modell. Az oszlopmodellek a \texttt{src/designopt/column.py}
+fájlban vannak; \texttt{USE\_ASPEN = True} beállítással ugyanez a kód az Aspen Plust vezérli
+(\ref{app:aspen}.~függelék). A fejezethez tartozó ábrák és feladatmegoldások a
+\texttt{notebooks/ch09\_exercises.ipynb} fájlban vannak.
+\end{notebook}
+
+\section{Miért van szükség külső optimalizálóra a folyamatszimulátorokhoz?}\label{sec:sim-why}
+
+A kereskedelmi folyamatszimulátorok, például az Aspen Plus, minden egység szigorú modelljét és nagy
+anyagtulajdonság-adatbázisokat tartalmaznak, ezért a folyamattervezés standard eszközei. Optimalizálási
+képességeik azonban korlátozottak. Egy Sensitivity blokk egy vagy két változót pásztáz végig egy rácson;
+több változónál a futtatások száma robbanásszerűen nő. A beépített optimalizáló csak folytonos
+változókat kezel, míg a tányérszám, a betáplálási tányér és a struktúrák közötti választás diszkrét.
+Végül egyes bemenetekre a szimulációk nem konvergálnak, amit a gradiensalapú optimalizálók rosszul
+kezelnek.
+
+A megoldás az, hogy a szimulátort feketedobozként kezeljük, és egy külső programból vezéreljük
+(\ref{fig:aspen-loop}.~ábra). Az optimalizáló javasol egy tervet, a szimulátor kiértékeli, és visszaadja a
+célfüggvényt és a korlátozásokat. Így a könyv optimalizálási fejezeteinek minden eszköze elérhetővé válik:
+a felsorolás, a mintakeresés, a metaheurisztikák és a helyettesítő modellen alapuló optimalizálás. Az ár
+kiértékelésenként egy szimuláció költsége, jellemzően másodpercek vagy percek, így a kiértékelések száma
+minden korábbi fejezetnél fontosabb.
+
+\section{A BTX-elválasztás szuperstruktúrája}\label{sec:sim-btx}
+
+\begin{example}[BTX-elválasztás][ex:sim-btx]
+Benzol (B), toluol (T) és p-xilol (X) \SI{10000}{kg/h}-s, tömegre vonatkoztatva egyharmad-egyharmad arányú
+elegyét (110,25~kmol/h; móltörtek 0,387, 0,328 és 0,285) legalább 99,5\,\%-os tisztaságú három termékre
+kell szétválasztani. Milyen desztillációsoszlop-sorrendet alkalmazzunk, és hogyan tervezzük meg az egyes
+oszlopokat?
+\end{example}
+
+Egyszerű oszlopokkal (egy betáplálás, két termék, éles elválasztás szomszédos komponensek között) egy
+$n$ komponensű elegy
+\begin{equation}
+  S_n = \frac{[2(n-1)]!}{n!\,(n-1)!}
+\end{equation}
+sorrendben választható szét: három komponensre 2, négyre 5, ötre 14 sorrendben. BTX-nél a \emph{direkt}
+sorrend először a legillékonyabb komponenst választja le (B $|$ TX, majd T $|$ X), az \emph{indirekt}
+sorrend a legnehezebbet (BT $|$ X, majd B $|$ T). Egy szuperstruktúra (\ref{ch:repr}.~fejezet) mindkettőt
+tartalmazza, a négy lehetséges oszloppal és a köztes áramokkal. A klasszikus heurisztikák, például
+,,először a legnagyobb mennyiségű komponenst válasszuk le'' vagy ,,részesítsük előnyben a direkt
+sorrendet'', első becslést adnak \citep{douglas1988}; a költségek döntenek. A szuperstruktúrát
+\azr{fig:sim-btx-sts}.~ábra mutatja.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\scriptsize}]
+  \tikzset{col/.style={draw,fill=blue!5,rounded corners=6pt,minimum width=0.95cm,minimum height=1.4cm,align=center}}
+  \node[circle,draw,fill=gray!15,inner sep=1.5pt] (sp) at (0.5,0) {};
+  \draw[arr] (-1.3,0) node[left,align=right] {BTX\\110,25 kmol/h} -- (sp);
+  \node[col] (c1) at (2,1.5) {B $|$ TX};  \node[col] (c3) at (4.6,1.5) {T $|$ X};
+  \node[col] (c2) at (2,-1.5) {BT $|$ X}; \node[col] (c4) at (4.6,-1.5) {B $|$ T};
+  \draw[arr] (sp) |- node[pos=0.25,left] {$y_D$} (c1.west);
+  \draw[arr] (sp) |- node[pos=0.25,left] {$y_I$} (c2.west);
+  \draw[arr] (c1.north) |- (6.6,2.7) node[right] {benzol};
+  \draw[arr] (c1.south) -- (2,0.45) -- node[above,pos=0.6] {TX} (3.6,0.45) |- (c3.west);
+  \draw[arr] (c3.north) |- (6.6,2.35) node[right] {toluol};
+  \draw[arr] (c3.south) |- (6.6,0.65) node[right] {p-xilol};
+  \draw[arr] (c2.south) |- (6.6,-2.7) node[right] {p-xilol};
+  \draw[arr] (c2.north) -- (2,-0.45) -- node[below,pos=0.6] {BT} (3.6,-0.45) |- (c4.west);
+  \draw[arr] (c4.north) |- (6.6,-0.65) node[right] {benzol};
+  \draw[arr] (c4.south) |- (6.6,-2.35) node[right] {toluol};
+  \draw[dashed,gray] (1.2,0.2) rectangle (5.8,3.0);
+  \draw[dashed,gray] (1.2,-0.2) rectangle (5.8,-3.0);
+  \node[gray,anchor=east] at (1.1,2.6) {direkt};
+  \node[gray,anchor=east] at (1.1,-2.6) {indirekt};
+\end{tikzpicture}
+\caption{A BTX-elválasztás szuperstruktúrája egyszerű oszlopokkal. Az $y_D$ és $y_I$ bináris változók
+($y_D + y_I = 1$) a direkt vagy az indirekt sorrendet választják ki; minden oszlopnak saját tányérszáma,
+betáplálási tányérja és refluxaránya van.}
+\label{fig:sim-btx-sts}
+\end{figure}
+
+Minden oszlopnak van refluxaránya, tányérszáma és betáplálási tányérja. A refluxarányt a tisztasági
+előírás határozza meg (az Aspen Plusban egy \emph{design specification}), így egy oszlop döntési változói
+két egész szám, $N$ és $N_F$, a struktúra pedig egy bináris választást ad hozzá.
+
+\section{Közelítő és szigorú oszlopmodellek}\label{sec:sim-models}
+
+\paragraph{Közelítő modell (DSTWU).} Az Aspen Plusban DSTWU néven megvalósított
+Fenske--Underwood--Gilliland--Kirkbride-módszer a kulcskomponensekre vonatkozó előírásokból első tervet
+ad:
+\begin{itemize}
+  \item Fenske: a minimális tányérszám teljes refluxnál,
+        $N_{\min} = \ln\!\left[\frac{(d/b)_{LK}}{(d/b)_{HK}}\right]/\ln\alpha_{LK,HK}$;
+  \item Underwood: a minimális refluxarány a
+        $\sum_i\alpha_iz_i/(\alpha_i-\vartheta) = 1-q$ egyenlet $\vartheta$ gyökéből;
+  \item Gilliland: tapasztalati összefüggés $N$ és $R$ között véges refluxnál;
+  \item Kirkbride: a betáplálási tányér helye.
+\end{itemize}
+BTX-re 5,4, 2,3 és 1,0 állandó relatív illékonysággal és 99,8\,\%-os (moláris alapú; ezzel a végtermékek
+99,5\,\%-nál tisztábbak) elválasztással a közelítő módszer eredménye:
+\begin{center}
+\begin{tabular}{lrrrrr}
+\toprule
+Oszlop & $N_{\min}$ & $R_{\min}$ & $R = 1{,}2R_{\min}$ & $N$ & $N_F$ \\
+\midrule
+B $|$ TX & 13,8 & 1,46 & 1,75 & 31,2 & 16 \\
+BT $|$ X & 14,0 & 0,68 & 0,82 & 34,4 & 20 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\paragraph{Szigorú modell (RadFrac).} A szigorú modell minden tányéron megoldja az anyagmérlegeket, az
+egyensúlyi összefüggéseket, az összegzési egyenleteket és az entalpiamérlegeket (a MESH-egyenleteket). Az
+Aspen Plusban ez a RadFrac. Az Aspen nélküli hallgatók a kísérő kód Python-modelljét használhatják: ez
+állandó relatív illékonyságú és állandó moláris áramú egyensúlyi tányérmodell, amelyet Newton-módszerrel
+oldunk meg. Visszaadja azokat a jellemzőket, amelyek az optimalizálás szempontjából fontosak: a
+betáplálási tányérnak erős hatása van, az előíráshoz szükséges refluxarány a tányérszámmal $R_{\min}$ felé
+csökken, és túl kevés tányérral az előírás nem teljesíthető, ekkor a kiértékelés úgy hiúsul meg, mint egy
+nem konvergáló szimuláció. Számai nem egy valódi termodinamikával végzett szigorú szimuláció számai; az
+optimalizálási módszerek ugyanazok.
+
+\Azr{fig:sim-stages}.~ábra mindkét hatást mutatja a B $|$ TX oszlopra. A visszaforraló hőteljesítményének
+a betáplálási tányér függvényében széles minimuma van, meredek falakkal, ha a betáplálás túl magasan vagy
+túl alacsonyan van. A keresztek azokat a betáplálási tányérokat jelölik, amelyeknél az előírás semmilyen
+refluxnál sem teljesíthető, ez a sikertelen szimuláció megfelelője. Az egyes görbék jobb oldalán a
+hőteljesítmény meredek emelkedését a betáplálás helye okozza, nem a tányérszám: a legjobb betáplálási
+tányérral (csillagok) a hőteljesítmény $N$-nel monoton csökken, $N=20$-nál nagyjából 2000~kW-ról 30-nál
+1140~kW-ra és 45-nél 1010~kW-ra, a minimális reflux határához közelítve. A refluxarány a tányérszámmal
+csökken, és az Underwood-féle minimumhoz közelít; a közelítő görbe nagy $N$-nél szorosan követi a
+szigorút, de a minimális tányérszám közelében eltér tőle. 16-nál kevesebb tányérral egyetlen terv sem
+teljesíti az előírást.
+
+\Azr{fig:sim-profile}.~ábra az optimális oszlop ($N=37$, $N_F=21$) folyadékösszetétel-profilját mutatja.
+A benzol a betáplálás felett dúsul, a p-xilol a fenéktermékkel távozik, a toluolnak, a nehéz
+kulcskomponensnek pedig közvetlenül a betáplálás alatt van maximuma. A túl magas vagy túl alacsony
+betáplálási tányér a betáplálást olyan helyre teszi, ahol az oszlop összetétele eltér a betáplálásétól, és
+a keveredési veszteséget többletrefluxszal kell megfizetni; ez \azr{fig:sim-stages}.~ábra minimumának
+fizikai oka.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.58\textwidth]{ch09/column_profile.pdf}
+  \caption{A B $|$ TX oszlop folyadékösszetétel-profilja $N=37$ és $N_F=21$ esetén ($R=1{,}56$).}
+  \label{fig:sim-profile}
+\end{figure}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\textwidth]{ch09/stages_feed.pdf}
+  \caption{A B $|$ TX oszlop. Balra: a visszaforraló hőteljesítménye a betáplálási tányér függvényében
+  három oszlopmagasságra; a csillagok a legjobb betáplálási tányért, a keresztek azokat a betáplálási
+  tányérokat jelölik, ahol az előírás nem teljesül. Jobbra: a refluxarány a tányérszám függvényében
+  (szigorú modell a legjobb betáplálási tányérral, és a Gilliland-korreláció).}
+  \label{fig:sim-stages}
+\end{figure}
+
+\section{A Python és az Aspen Plus összekapcsolása}\label{sec:sim-coupling}
+
+Az összekapcsolást \azr{app:aspen}.~függelék írja le részletesen. Röviden: a \texttt{pywin32} megnyitja a
+szimulációs fájlt, a változófa hozzáférést ad minden bemenethez (RadFrac esetén: \texttt{NSTAGE},
+\texttt{FEED\_STAGE}) és kimenethez (hőteljesítmények, refluxarány, tisztaságok), az
+\texttt{Engine.Run2()} pedig lefuttatja a szimulációt. A kísérő kód ezt egy olyan osztályba csomagolja,
+amelynek ugyanolyan \texttt{evaluate(N, NF)} metódusa van, mint a Python-modellnek, így a fejezet
+optimalizáló kódja változtatás nélkül fut bármelyiken. Két szabály elengedhetetlen: az eredmények
+kiolvasása előtt várjuk meg, amíg a motor befejezi a futtatást, és minden sikertelen futtatást alakítsunk
+nem megengedett ponttá (extrém barrier, \ref{ch:global}.~fejezet).
+
+\section{A tányérszám és a betáplálási tányér optimalizálása}\label{sec:sim-trays}
+
+A célfüggvény a teljes éves költség (total annual cost, TAC), az évesített beruházási költség (köpeny,
+tányérok, visszaforraló és kondenzátor, hároméves megtérülési idővel) és a segédanyag-, segédenergia-költség
+(gőz 8,22~\$/GJ, hűtővíz 0,354~\$/GJ, 8000~óra/év) összege. Több tányér több beruházást igényel, de kevesebb
+reflux és így kevesebb energia kell hozzá (\ref{fig:sim-tac}.~ábra). A B $|$ TX oszlop optimumának
+megtalálására három módszert hasonlítottunk össze:
+\begin{center}
+\begin{tabular}{lccc}
+\toprule
+Módszer & $N$, $N_F$ & TAC [k\$/év] & szimulációk \\
+\midrule
+Felsorolás durva rácson & 37, 21 & 459,0 & 178 \\
+Mintakeresés egész rácson & 38, 22 & 459,0 & 82 \\
+Optuna (TPE-mintavételező) & 39, 22 & 459,2 & 64 \\
+\bottomrule
+\end{tabular}
+\end{center}
+Mindhárom gyakorlatilag ugyanazt a tervet találja meg. Az optimum a minimális tányérszám nagyjából
+2,7-szeresénél van, $R = 1{,}54$, azaz $1{,}05R_{\min}$ értékkel: ezeken az energiaárakon megéri magas
+oszlopot építeni és gőzt megtakarítani. Ez magasabb az $R = 1{,}2$--$1{,}3R_{\min}$ ökölszabálynál, amely
+az acél és az energia régebbi árarányait tükrözi. A felsorolás nem igényel hangolást, és a teljes
+tájképet megmutatja, de költsége a változók számával exponenciálisan nő. A mintakeresésnek és a
+TPE-mintavételezőnek itt nagyjából feleannyi szimuláció kell; előnyük a változók számával nő.
+\Azr{fig:sim-landscape}.~ábra azt a tájképet mutatja, amelyben az optimalizálók keresnek: egy $N$ mentén
+húzódó hosszú, lapos völgy, a betáplálási tányér irányában meredek falakkal, a minimális tányérszám felé
+meredeken emelkedő költségek, és sikertelen szimulációk, ha a betáplálás túl közel van a
+visszaforralóhoz.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.62\textwidth]{ch09/tac_landscape.pdf}
+  \caption{A B $|$ TX oszlop TAC-ja a tányérszám és a betáplálási tányér függvényében (pontonként egy
+  szimuláció). Keresztek: az előírás nem teljesíthető.}
+  \label{fig:sim-landscape}
+\end{figure}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\textwidth]{ch09/tac_tradeoff.pdf}
+  \caption{A B $|$ TX oszlop minden $N \ge 19$ értékre a legjobb betáplálási tányérral. Balra: évesített
+  beruházási költség, segédanyag- és segédenergia-költség, valamint TAC. Jobbra: a beruházás--energia
+  kompromisszum; minden pont nem dominált terv.}
+  \label{fig:sim-tac}
+\end{figure}
+
+\Azr{fig:sim-tac}.~ábra jobb oldali része ugyanezeket az eredményeket a beruházási és az üzemeltetési
+költség Pareto-frontjaként mutatja (\ref{ch:global}.~fejezet). A TAC ennek a frontnak egy pontja, amelyet a
+megtérülési idő választ ki. Egy drága tőkével dolgozó (rövid megtérülési idejű) vállalat kevesebb tányért
+választana.
+
+\section{Struktúraválasztás beruházási és energiaköltség alapján}\label{sec:sim-structure}
+
+\paragraph{Szekvenciális megközelítés.} Minden sorrendet úgy értékelünk ki, hogy oszlopait egymás után
+optimalizáljuk; a második oszlop betáplálása az első terméke.
+\begin{center}
+\begin{tabular}{lcccccc}
+\toprule
+Sorrend & \multicolumn{2}{c}{1. oszlop} & \multicolumn{2}{c}{2. oszlop} & TAC & szimulációk \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+ & $N$, $N_F$, $R$ & $Q_{\mathrm{reb}}$ [kW] & $N$, $N_F$, $R$ & $Q_{\mathrm{reb}}$ [kW] & [k\$/év] & \\
+\midrule
+Direkt & 38, 21, 1,54 & 1036 & 38, 21, 1,53 & 908 & 871 & 242 \\
+Indirekt & 32, 20, 0,76 & 1376 & 35, 20, 1,50 & 983 & 998 & 242 \\
+\bottomrule
+\end{tabular}
+\end{center}
+A direkt sorrend 13\,\%-kal olcsóbb. Az indirekt sorrendben az első oszlop a betáplálás 72\,\%-át
+(benzolt és toluolt) viszi a fejtermékbe, így gőzárama és visszaforraló-teljesítménye nagy, bár
+refluxaránya kicsi. A direkt sorrendben az első oszlopban csak a benzolt párologtatjuk el.
+\Azr{fig:sim-seqcost}.~ábra szétbontja a költségeket: az indirekt sorrend főként a segédanyag- és
+segédenergia-költségen veszít (580, szemben 478~k\$/év-vel), mert első oszlopa 139~kmol/h gőzt forral
+vissza, szemben a direkt sorrend 109~kmol/h-jával.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.55\textwidth]{ch09/sequence_costs.pdf}
+  \caption{A két sorrend évesített beruházási, valamint segédanyag- és segédenergia-költsége, oszloponként
+  szétbontva.}
+  \label{fig:sim-seqcost}
+\end{figure}
+
+\paragraph{Szimultán megközelítés.} A struktúra is lehet a változók egyike. Egy Optuna-vizsgálat, amelyben
+a sorrend kategorikus változó, valamint a két oszlop tányérszáma és betáplálási helye (az $N$ törtrészeként)
+is változó, 150 próbálkozásban és 295 szimulációval a direkt sorrendet találta meg $N_1 = 38$, $N_2 = 40$
+és TAC = 870~k\$/év értékkel, ugyanazt az eredményt, mint a szekvenciális megközelítés. A legjobb kipróbált
+indirekt terv 1033~k\$/év-be került. A mintavételező gyorsan megtanulja, hogy az indirekt ág rosszabb, és
+a próbálkozások többségét a direktre fordítja. Ez megválaszolja a kurzus kérdését: a struktúra és az
+oszloptervezés együtt optimalizálható, ha a struktúra egy vegyes változókat kezelő mintavételező
+kategorikus változója, vagy egy MINLP bináris változója (\ref{ch:milp}.~fejezet).
+
+\section{Offline helyettesítő adatok Aspen nélküli hallgatóknak}\label{sec:sim-offline}
+
+Nem minden hallgató fér hozzá az Aspen Plushoz, és a szimulációk lassúak. Egy egyszer előállított
+szimulációseredmény-táblázat a feladatokban helyettesítheti a szimulátort. A notebook latin hiperkocka
+mintavétellel (\ref{ch:doe}.~fejezet) 40 tervet vesz a B $|$ TX oszlopból, ezeket a
+\texttt{data/ch09\_btx\_column1.csv} fájlba menti (\texttt{N}, \texttt{NF}, \texttt{R},
+\texttt{Q\_reb\_kW}, \texttt{TAC\_k\$} oszlopokkal), és Gauss-folyamatot (\ref{ch:bo}.~fejezet) illeszt a
+TAC logaritmusára. Ugyanez a táblázat az Aspen Plusból egy Sensitivity blokkal vagy a Python-kapcsolattal
+is exportálható, és ugyanazzal a kóddal használható.
+
+A helyettesítő modell minimalizálása $N = 32$, $N_F = 22$ tervet ad 461~k\$/év előre jelzett TAC-cal. Ezt
+a tervet szimulálva 523~k\$/év adódik, 14\,\%-kal rosszabb a valódi optimumnál, pedig maga a táblázat
+tartalmaz egy, az optimumot 0,6\,\%-on belül megközelítő tervet ($N=41$, $N_F=22$). Egy negyven szórt
+pontra illesztett sima helyettesítő modell nem oldja fel \azr{fig:sim-stages}.~ábrán látható, a
+betáplálási tányér irányában keskeny völgyet (\ref{exr:sim-bo}.~feladat). A tanulság általános: a
+helyettesítő modell optimumát mindig ellenőrizni kell a szimulátorral, és a helyettesítő modellt ott kell
+finomítani, ahol számít, és pontosan ezt teszi a bayesi optimalizálás szekvenciális stratégiája.
+
+\begin{keypoint}
+A külső optimalizálók a folyamatszimulátorokat strukturális és egész értékű tervezési döntésekre is
+használhatóvá teszik. A közelítő modellek kiindulópontokat és korlátokat adnak; a szigorú modellek
+döntenek. Ha a sikertelen szimulációkat nem megengedettként kezeljük, a felsorolás, a mintakeresés és az
+olyan mintavételezők, mint a TPE, megtalálják az optimális tányérszámot és betáplálási tányért, egy
+kategorikus változóval pedig a struktúra is optimalizálható ugyanabban a lépésben. Minden helyettesítő
+modellen talált optimumot szimulációval kell igazolni.
+\end{keypoint}
+
+\section{Feladatok megoldással}\label{sec:sim-exercises}
+
+A megoldásokat a \texttt{notebooks/ch09\_exercises.ipynb} számítja ki a Python-oszlopmodellel; az Aspen
+Plusszal a számok eltérnek, a következtetések nem.
+
+\begin{exercise}[Közelítő tervezés kézzel][exr:sim-shortcut]
+Számítsa ki kézzel a B $|$ TX oszlop $N_{\min}$ (Fenske) és $R_{\min}$ (Underwood) értékét: a betáplálás
+110,25~kmol/h, $\vect z = (0{,}387; 0{,}328; 0{,}285)$, $\vect\alpha = (5{,}4; 2{,}3; 1{,}0)$, forrponti
+folyadék, a desztillátum és a fenéktermék tisztasága 99,8\,\%!
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} Éles elválasztás: egy kis veszteség kivételével az összes benzol a $D = Fz_B$
+desztillátumba kerül. A tisztasági előírás rögzíti a kulcskomponensek áramait; a Fenske-egyenlet a
+kulcsarányokat, az Underwood-módszer a kulcsillékonyságok közé eső $\vartheta$ gyököt használja.
+\solstep{Számítás} $D = 42{,}67$, $B = 67{,}57$~kmol/h. A nehéz kulcskomponens a desztillátumban
+$d_{T} = 0{,}002D = 0{,}085$, a könnyű kulcskomponens a fenéktermékben $b_{B} = 0{,}002B = 0{,}135$, így
+$d_{B} = 42{,}54$ és $b_{T} = 36{,}09$~kmol/h. $\alpha_{BT} = 5{,}4/2{,}3 = 2{,}348$ értékkel:
+\begin{equation*}
+  N_{\min} = \frac{\ln\left[(42{,}54/0{,}085)(36{,}09/0{,}135)\right]}{\ln 2{,}348} = \frac{11{,}80}{0{,}854}
+  = 13{,}8 .
+\end{equation*}
+Underwood $q=1$-gyel: $\sum_i\alpha_iz_i/(\alpha_i-\vartheta) = 0$ a $(2{,}3; 5{,}4)$ intervallumban
+$\vartheta = 3{,}213$-at ad; ezután $R_{\min} + 1 = \sum_i\alpha_ix_{D,i}/(\alpha_i-\vartheta)$ a
+$\vect x_D = (0{,}998; 0{,}002; 0)$ összetétellel $R_{\min} = 1{,}46$-ot ad.
+\solstep{Eredmény} $N_{\min} = 13{,}8$ és $R_{\min} = 1{,}46$, ahogy \azr{sec:sim-models}.~szakasz
+közelítő táblázatában.
+\solstep{Értelmezés} A közelítő módszerhez egy számológép elég, és megadja a keresés korlátait: nincs
+olyan terv, amelynek 14-nél kevesebb tányérja vagy 1,46-nál kisebb refluxaránya van. A szigorú
+optimalizálással talált optimum ($N=37$, $R=1{,}56$) $2{,}7N_{\min}$-nél és $1{,}07R_{\min}$-nél van.
+\end{solution}
+
+\begin{exercise}[Kétszeres gőzár][exr:sim-steam]
+Duplázza meg a gőz árát! Hogyan változik a B $|$ TX oszlop optimális tányérszáma és refluxaránya?
+Magyarázza meg \azr{fig:sim-tac}.~ábra segítségével!
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} Megismételjük \azr{sec:sim-trays}.~szakasz felsorolását 16,44~\$/GJ gőzárral, a
+rácsot 110 tányérig kiterjesztve.
+\solstep{Számítás} 8,22~\$/GJ gőzárnál az optimum $N=37$, $N_F=21$, $R=1{,}557$, TAC 459,0~k\$/év
+(beruházás 202,9, segédanyag és segédenergia 256,0). 16,44~\$/GJ mellett $N=40$, $N_F=22$, $R=1{,}519$,
+$Q_{\mathrm{reb}} = \SI{1026}{kW}$ és TAC 703,1~k\$/év lesz (beruházás 207,9, segédanyag és segédenergia
+495,2).
+\solstep{Eredmény} Három tányérral több és 2,4\,\%-kal kisebb refluxarány; a TAC 53\,\%-kal nő, szinte
+teljes egészében a segédenergia miatt.
+\solstep{Értelmezés} Az energia most az acélhoz képest drágább, így az optimum \azr{fig:sim-tac}.~ábra
+beruházás--energia frontja mentén több tányér és kevesebb reflux felé mozdul. Az elmozdulás kicsi, mert
+$R$ már csak 7\,\%-kal van $R_{\min}$ felett: további tányérokkal alig csökkenthető a hőteljesítmény, ahogy
+\azr{fig:sim-stages}.~ábra lapos jobb vége mutatja. Ha az oszlop a minimális reflux közelében van, az
+energiaszámla csak más eszközökkel csökkenthető, például hőintegrációval vagy más sorrenddel. Az optimális
+refluxarányt az árarányok rögzítik, nem a mérnöki ökölszabályok.
+\end{solution}
+
+\begin{exercise}[Szigorúbb előírás][exr:sim-purity]
+Szigorítsa az előírást 99,8-ról 99,95\,\%-ra! Optimális marad-e a direkt sorrend?
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} Megismételjük \azr{sec:sim-structure}.~szakasz szekvenciális optimalizálását
+mindkét sorrendre az új tisztasággal.
+\solstep{Számítás} 99,95\,\%-os tisztasággal a direkt sorrendnek $N_1 = N_2 = 45$ tányér kell
+$R_1 = 1{,}54$ és $R_2 = 1{,}53$ refluxaránnyal, TAC 900,9~k\$/év (99,8\,\%-nál 871). Az indirekt
+sorrendnek $N_1 = 41$, $R_1 = 0{,}76$, $N_2 = 45$, $R_2 = 1{,}45$ kell, TAC 1036,7~k\$/év (99,8\,\%-nál
+998).
+\solstep{Eredmény} Mindkét sorrend nagyjából 3,5--4\,\%-kal drágább lesz, és oszloponként 7--10 tányérral
+többet igényel; a direkt sorrend 13\,\%-kal olcsóbb marad.
+\solstep{Értelmezés} A szigorúbb előírás főként tányérokat ad hozzá ($N_{\min}$ a kulcsarányok
+logaritmusával nő), míg a minimális reflux alig változik; a refluxarány, és vele az energia, szinte
+ugyanaz marad. A sorrendek rangsorát a gőzáramok rögzítik, amelyek a betáplálás megosztásától függenek, nem
+a tisztaságtól: a direkt sorrend optimális marad. A tisztaság tányérokban olcsó, és csak azeotropok
+közelében vagy közeli forráspontú kulcskomponensek esetén drága.
+\end{solution}
+
+\begin{exercise}[Négykomponensű feladat][exr:sim-four]
+Rajzolja fel az etilén (A)--propán (B)--ciklobután (C)--n-pentán (D) elegy szuperstruktúráját, és sorolja
+fel az egyszerű oszlopokból álló sorrendjeit! Milyen hűtőközeg kellene a kondenzátorokhoz?
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} A sorrendek számát a (\ref{eq:repr-seq}) egyenlet adja; a felsorolás
+\azr{exr:repr-sequences}.~feladatot követi. A kondenzátor hőmérsékletét az egyes desztillátumok
+legillékonyabb komponense határozza meg (normál forráspontok: etilén $-104$, propán $-42$, ciklobután
+12,5, n-pentán \SI{36}{\celsius}).
+\solstep{Számítás} Öt sorrend tíz különböző oszlopot használ:
+\begin{center}\small
+\begin{tabular}{@{}cll@{}}
+\toprule
+ & sorrend & hűtőgépes kondenzátorok \\
+\midrule
+1 & A/BCD, B/CD, C/D & 1 (A/BCD) \\
+2 & A/BCD, BC/D, B/C & 1 (A/BCD) \\
+3 & AB/CD, A/B, C/D & 2 (AB/CD, A/B) \\
+4 & ABC/D, A/BC, B/C & 2 (ABC/D, A/BC) \\
+5 & ABC/D, AB/C, A/B & 3 (ABC/D, AB/C, A/B) \\
+\bottomrule
+\end{tabular}
+\end{center}
+Minden olyan oszlophoz, amelynek desztillátuma etilént tartalmaz, mélyhűtés kell (az etilén még 20~bar
+nyomáson is csak nagyjából \SI{-30}{\celsius}-on kondenzál). A propán nagyjából 15--18~bar nyomáson
+hűtővízzel kondenzáltatható, a ciklobután és az n-pentán alacsony nyomáson.
+\solstep{Eredmény} Öt sorrend; a direkt jellegű 1. és 2. sorrendhez csak egy hűtőgépes kondenzátor kell, az
+5. sorrendhez három.
+\solstep{Értelmezés} A mélyhűtés GJ-onként többszörösébe kerül a hűtővíznek, így a ,,először a mélyhűtést
+igénylő komponenst válasszuk le'' heurisztika (és általában a direkt sorrend) itt nagyon erős: az 1. és a
+2. sorrendet érdemes szimulálni. A szuperstruktúra mind az ötöt megtartja, de egy döntési fa
+(\ref{fig:repr-tree}.~ábra) bármely szimuláció előtt hármat kizárhatna közülük.
+\end{solution}
+
+\begin{exercise}[A mintakeresés robusztussága][exr:sim-ps]
+Futtassa \azr{sec:sim-trays}.~szakasz mintakeresését öt kiindulópontból! Mindig ugyanazt a tervet találja
+meg?
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} Az egész értékű mintakeresést a (20; 8), (30; 15), (50; 20), (65; 45) és (45; 35)
+pontból indítjuk, azonos rácsparaméterekkel, és feljegyezzük a végpontot és a szimulációk számát.
+\solstep{Számítás} A (30; 15), (50; 20), (65; 45) és (45; 35) pontból a keresés 82, 56, 93, illetve 74
+szimuláció után $N=38$, $N_F=22$ pontban áll meg 459,0~k\$/év TAC-cal. A (20; 8) pontból 39 szimuláció
+után $N=36$, $N_F=20$ pontban áll meg 459,7~k\$/év-vel.
+\solstep{Eredmény} Az öt indításból négy ugyanahhoz a tervhez jut; egy egy csak 0,15\,\%-kal rosszabb
+szomszédnál áll meg. A költség 39 és 93 szimuláció között változik.
+\solstep{Értelmezés} A mintakeresés lokális módszer: ott áll meg, ahol egyetlen próbapont sem javít, és ez
+egy lapos völgyben egész lépésekkel a legjobb ponttól bizonyos távolságra is lehet. A végpontok TAC-értékei
+mégis közel vannak egymáshoz, mert a völgy $N$ mentén lapos. Több indítás, egy a legjobb pont körüli
+befejező felsorolás vagy egy globális mintavételező véd a korai megállás ellen; a nem megengedett
+tartományból indítás szimulációkba kerül, mielőtt a keresés megengedett terveket talál.
+\end{solution}
+
+\begin{exercise}[A helyettesítő modell finomítása][exr:sim-bo]
+Finomítsa \azr{sec:sim-offline}.~szakasz helyettesítő modelljét tíz bayesi optimalizálási lépéssel
+(várható javulás az egész rácson), és vesse össze az eredményt a valódi optimummal!
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} Illesszük a Gauss-folyamatot a megengedett offline pontokra, értékeljük ki a várható
+javulást az összes egész értékű tervre, szimuláljuk a legjobb jelöltet, adjuk hozzá az adatokhoz, és
+illesszük újra; tízszer.
+\solstep{Számítás} A várható javulás sorrendben a $(70;49)$, $(32;22)$, $(70;48)$, $(69;48)$, $(70;47)$,
+$(69;47)$, $(47;27)$, $(47;26)$, $(42;12)$ és $(40;28)$ tervet javasolja. A tíz tervből négy sikertelen
+(szélsőséges betáplálási hellyel az előírás nem teljesül), a többi 468--570~k\$/év-be kerül. A legjobb
+szimulált terv a táblázatban már szereplő $(41;22)$ marad 461,6~k\$/év-vel; a finomított helyettesítő
+modell minimuma a 522,8-at adó $(32;22)$-ről a 482,8~k\$/év-et adó $(43;30)$-ra kerül.
+\solstep{Eredmény} Tíz lépés a helyettesítő modell javaslatát a valódi optimum (459,0) felett 14\,\%-ról
+5\,\%-ra javítja, de nem talál jobb tervet a táblázat legjobb pontjánál, amely 0,6\,\%-on belül van az
+optimumhoz.
+\solstep{Értelmezés} A betáplálási tányér irányában keskeny völgy nehéz egy 40 pontos sima
+Gauss-folyamatnak: minimuma rossz helyre kerül, a várható javulás pedig először a tartomány sarkait
+tárja fel, ahol a bizonytalanság a legnagyobb, és több terv nem megengedett. Két gyakorlati tanulság
+adódik. Mindig a legjobb \emph{szimulált} tervet közöljük, ne a helyettesítő modell minimumát. A
+sikertelen szimulációkat pedig kezeljük kifejezetten (itt kizárjuk őket a jelöltek közül; egy
+megengedettségi osztályozó, \ref{ch:bo}.~fejezet, jobb lenne), különben az optimalizáló újra és újra
+javasolja őket.
+\end{solution}
+
+\section*{Ajánlott irodalom}
+\addcontentsline{toc}{section}{Ajánlott irodalom}
+\citet{douglas1988} és \citet{dimian2008} az elválasztási sorrendek heurisztikáit és az oszloptervezést
+tárgyalja. \citet{biegler1997} a közelítő módszereket és az oszlopsorrendek MINLP-formulációit tárgyalja;
+\citet{ryu2020} általános szuperstruktúra-keretrendszert mutat be a folyamatszintézishez.
