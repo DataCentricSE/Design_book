@@ -429,15 +429,36 @@ Ismételje meg \azr{ex:doe-factorial}.~példát az $Y_C$ kitermeléssel mint vá
 optimuma, és miért van bármely tartomány határán?
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} Futtassuk ugyanazt a 12 kísérletet (ugyanazzal a véletlenmaggal és
-sorrenddel), becsüljük a hatásokat, alkalmazzuk a \eqref{eq:doe-curvature} görbültségi tesztet, és
-maximalizáljuk a valódi kitermelést a kockában és egy sokkal tágabb téglatestben.
-\solstep{Számítás} A hatások megváltoznak: most a betáplálási aránynak van a legnagyobb hatása
-($+0{,}087$), ezt követi a $\tau\times T$ kölcsönhatás ($-0{,}071$) és $\tau$ ($+0{,}050$). A
-görbültségi teszt $\bar y_F = 0{,}344$, $\bar y_C = 0{,}393$, $t = -13{,}3$, $p<0{,}001$ eredményt ad,
-ugyanazt a $t$-t, mint a fedezetre. A legnagyobb kitermelés a kockában $Y_C = 0{,}468$ a
-$\tau = 20$~min, $T = 334$~K, $r = 1{,}5$ pontban; a $\tau\le120$~min, $T\ge300$~K, $r\le5$
-téglatestben 0,817 a $\tau = 120$, $r = 5$ sarokban.
+\solstep{Modell} \Azr{tab:doe-factors}.~táblázat tényezői és kódolása: $x_1 = (\tau - 14)/6$, $x_2 =
+(T - 340)/10$, $x_3 = (r - 1{,}25)/0{,}25$. Terv: a $2^3$ csúcs és $n_C = 4$ centrumpont, 12 kísérlet
+véletlen sorrendben. Válasz a mért kitermelés: $y = Y_C(\tau, T, r) + \varepsilon$,
+$\varepsilon\sim\mathcal N(0; 0{,}01^2)$, ahol $Y_C = c_C/c_{A0}$ \azr{sec:doe-case}.~szakasz
+CSTR-mérlegeiből adódik. A csúcsok statisztikai modellje a (\ref{eq:doe-factorial-model}) egyenlet,
+$\text{hatás}_i = 2\hat\beta_i$. A görbültségi teszt a (\ref{eq:doe-curvature}) egyenlet $n_F = 8$,
+$n_C = 4$ értékkel és $n_C - 1 = 3$ szabadsági fokkal. Végül az optimalizálási feladat a valódi
+modellen:
+\begin{equation*}
+  \max_{\tau, T, r}\ Y_C(\tau, T, r)\quad\text{f.h.}\quad (\tau, T, r)\in\text{téglatest},
+\end{equation*}
+előbb a $[8; 20]\times[330; 350]\times[1; 1{,}5]$ kockában, majd a tág
+$[1; 120]\times[300; 400]\times[1; 5]$ téglatestben.
+\solstep{Számítás}
+\begin{lstlisting}
+laby = VirtualLab(noise_sd=0.01, seed=42, response="yield")
+dy = run_design(laby, X1[order])                 # ugyanaz a 12 kiserlet
+cy = dy[(dy[["x1", "x2", "x3"]] != 0).any(axis=1)]    # csucsok
+eff = 2 * smf.ols("y ~ x1 * x2 * x3", data=cy).fit().params
+yf, yc, t, p = curvature_test(dy)
+best = minimize(lambda z: -truth.yield_C(*z), x0, bounds=box)
+\end{lstlisting}
+A hatások megváltoznak: most a betáplálási aránynak van a legnagyobb hatása ($+0{,}087$), ezt követi a
+$\tau\times T$ kölcsönhatás ($-0{,}071$) és $\tau$ ($+0{,}050$). A görbültségi teszt behelyettesítve:
+\begin{equation*}
+  t = \frac{\bar y_F - \bar y_C}{s_C\sqrt{1/8 + 1/4}} = \frac{0{,}344 - 0{,}393}{0{,}006\cdot0{,}612} =
+  -13{,}3,\qquad p < 0{,}001,
+\end{equation*}
+ugyanaz a $t$, mint a fedezetre. A legnagyobb kitermelés a kockában $Y_C = 0{,}468$ a $\tau = 20$~min,
+$T = 334$~K, $r = 1{,}5$ pontban; a tág téglatestben 0,817 a $\tau = 120$, $r = 5$ sarokban.
 \solstep{Eredmény} A görbültség továbbra is erősen szignifikáns, de a kitermelés optimuma $\tau$ és $r$
 határán van, bármi is a tartomány.
 \solstep{Értelmezés} A \eqref{eq:doe-margin} fedezet csak $\tau$-ban és $r$-ben lineáris tagokban
@@ -453,13 +474,28 @@ Cserélje a forgatható CCD-t lapközepes CCD-re ($\alpha = 1$)! Hasonlítsa ös
 hibáit és a javasolt munkapontot!
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} A legkisebb négyzetes együtthatók standard hibái
-$\sigma\sqrt{\mathrm{diag}(\mat Z\T\mat Z)^{-1}}$, és csak a tervtől függenek. Számítsuk ki őket mindkét
-20 kísérletes (6 centrumpontos) tervre. Ezután ismételjük meg mindkét kísérleti kampányt 20-szor eltérő
-zajjal, és jegyezzük fel a javasolt pontot és annak valódi fedezetét.
-\solstep{Számítás} $\sigma$ egységekben:
+\solstep{Modell} A (\ref{eq:doe-quadratic}) másodrendű modell a kódolt tényezőkben:
+\begin{equation*}
+  y = \beta_0 + \sum_{i=1}^3\beta_ix_i + \sum_{i=1}^3\beta_{ii}x_i^2 + \sum_{i<j}\beta_{ij}x_ix_j +
+  \varepsilon,\qquad \varepsilon\sim\mathcal N(0, \sigma^2),
+\end{equation*}
+tíz együttható, $\mat Z$ modellmátrix ($20\times10$). Tervek, egyenként 20 kísérlettel: 8 csúcs, 6
+tengelyirányú pont, $(\pm\alpha; 0; 0), \dots$, és 6 centrumpont, $\alpha = 8^{1/4} = 1{,}682$
+(forgatható) vagy $\alpha = 1$ (lapközepes). A legkisebb négyzetes becslések kovarianciája,
+$\operatorname{Cov}(\hat{\vect\beta}) = \sigma^2(\mat Z\T\mat Z)^{-1}$, csak a tervtől függ, így a
+standard hibák $\sigma$ egységekben $\sqrt{\mathrm{diag}(\mat Z\T\mat Z)^{-1}}$. A javasolt munkapont az
+illesztett modellt maximalizálja a kockában, $\max_{\vect x\in[-1, 1]^3}\hat y(\vect x)$; minden
+kampányt 20-szor megismétlünk eltérő zajjal ($\sigma = 0{,}01$), és feljegyezzük a javaslat valódi
+$\Phi$ fedezetét.
+\solstep{Számítás}
+\begin{lstlisting}
+for a in (8**0.25, 1.0):
+    Z = model_matrix(ccd(a, n_c=6))
+    print(a, np.sqrt(np.diag(np.linalg.inv(Z.T @ Z))))
+\end{lstlisting}
+$\sigma$ egységekben:
 \begin{center}
-\begin{tabular}{lccccc}
+\begin{tabular}{lcccc}
 \toprule
 terv & $\beta_0$ & $\beta_i$ & $\beta_{ii}$ & $\beta_{ij}$ \\
 \midrule
@@ -468,9 +504,10 @@ lapközepes, $\alpha = 1$ & 0,34 & 0,32 & 0,60 & 0,35 \\
 \bottomrule
 \end{tabular}
 \end{center}
-A medián javaslat a forgatható tervre $(\SI{16.2}{min}; \SI{336.7}{K}; 1{,}21)$, a lapközepes tervre
-$(\SI{12.6}{min}; \SI{340.8}{K}; 1{,}00)$. Mindkettő medián valódi fedezete 0,273, legrosszabb esetük
-0,262 és 0,263.
+Az $x_ix_j$ kölcsönhatási oszlopok a tengelyirányú és a centrumpontokban nullák, ezért mindkét tervben
+$\mathrm{se}(\beta_{ij}) = 1/\sqrt8 = 0{,}35$. A medián javaslat a forgatható tervre $(\SI{16.2}{min};
+\SI{336.7}{K}; 1{,}21)$, a lapközepes tervre $(\SI{12.6}{min}; \SI{340.8}{K}; 1{,}00)$. Mindkettő medián
+valódi fedezete 0,273, legrosszabb esetük 0,262 és 0,263.
 \solstep{Eredmény} A lapközepes terv a négyzetes együtthatókat több mint kétszer pontatlanabbul
 becsli, mert tengelyirányú pontjai közelebb vannak a centrumhoz. A kölcsönhatási együtthatók
 ugyanazok. A javasolt pontok különböznek, de az elért fedezet ugyanaz.
@@ -486,11 +523,28 @@ Növelje a mérési zajt \texttt{noise\_sd=0.03}-ra! Hány centrumpontbeli ismé
 görbültséget $p<0{,}01$ szinten kimutassuk?
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} A csúcsok és a centrum átlaga közötti valódi különbség $-0{,}054$. Becsüljük
-kimutatásának valószínűségét (a próba \emph{erejét}) úgy, hogy a faktoriális tervet
-$n_C = 2,\dots,12$ centrumponttal egyenként 400-szor megismételjük.
-\solstep{Számítás} Az erő 2 centrumpontnál 2\,\%, 6-nál 42\,\%, 8-nál 62\,\%, 12-nél 79\,\%
-(\ref{fig:doe-power}.~ábra).
+\solstep{Modell} Terv: $2^3$ csúcs és $n_C$ centrumpont; mérés: $y = \Phi + \varepsilon$,
+$\varepsilon\sim\mathcal N(0; 0{,}03^2)$. Hipotézisek: $H_0$: $\mu_F = \mu_C$ (nincs görbültség),
+$H_1$: $\mu_F\ne\mu_C$. A próbastatisztika a (\ref{eq:doe-curvature}) egyenlet:
+\begin{equation*}
+  t = \frac{\bar y_F - \bar y_C}{s_C\sqrt{1/8 + 1/n_C}},\qquad
+  H_0\text{ elvetése, ha } |t| > t_{0{,}995;\,n_C-1} .
+\end{equation*}
+A valódi különbség $\Delta = \bar\Phi_F - \Phi_C = -0{,}054$. A próba ereje az elvetés valószínűsége
+$\Delta = -0{,}054$ mellett; a feladat a legalább 80\,\%-os erőt adó legkisebb $n_C$. A várható
+jel-zaj arány, $|\Delta|/[0{,}03\sqrt{1/8 + 1/n_C}]$, $n_C = 4$-nél csak 2,9, $n_C = 12$-nél 3,9, a
+$t_{0{,}995;\,n_C-1}$ kritikus értékek pedig $n_C = 2, 3, 4, 6, 12$ esetén 63,7, 9,9, 5,8, 4,0 és 3,1.
+\solstep{Számítás} Monte Carlo-szimuláció, minden $n_C = 2, \dots, 12$ értékre 400 kampány:
+\begin{lstlisting}
+for nc in range(2, 13):
+    hits = 0
+    for s in range(400):
+        lab_ = VirtualLab(noise_sd=0.03, seed=10_000 * nc + s)
+        d = run_design(lab_, np.vstack([ff2n(3), np.zeros((nc, 3))]))
+        hits += curvature_test(d)[3] < 0.01
+    power[nc] = hits / 400
+\end{lstlisting}
+Az erő 2 centrumpontnál 2\,\%, 6-nál 42\,\%, 8-nál 62\,\%, 12-nél 79\,\% (\ref{fig:doe-power}.~ábra).
 \solstep{Eredmény} Kb.\ 12--13 centrumpont kell ahhoz, hogy 80\,\% eséllyel kimutassuk a görbültséget
 $p<0{,}01$ szinten, szemben az eredeti zajnál szükséges 4-gyel.
 \solstep{Értelmezés} $n_C$ növelésével két dolog javul: $\bar y_C$ standard hibája csökken, és az
@@ -515,15 +569,35 @@ emelkedés módszerével közelítse meg az optimumot, és fejezze be egy CCD-ve
 kísérleteket, és hasonlítsa össze \azr{ex:doe-ccd}.~példa 20 kísérletével!
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} Futtassunk $2^3$-as tervet három centrumponttal a kezdőpont körül, \azr{tab:doe-factors}.~táblázat fél tartományaival. Illesszünk elsőrendű modellt, és haladjunk
-gradiense mentén 0,5 kódolt egységnyi lépésekben, lépésenként egy kísérlettel, amíg két egymást követő
-lépés nem javít. Ezután futtassunk a legjobb pontra központosított CCD-t (14 + 4 kísérlet), és
-maximalizáljuk az illesztett kvadratikus modellt a kockáján belül.
-\solstep{Számítás} Az elsőrendű együtthatók $(-0{,}047; -0{,}099; -0{,}023)$: mindhárom tényezőt
-csökkenteni kell, főleg a hőmérsékletet. Az út 0,226, 0,262, 0,265, 0,263 és 0,240 értéket ad; a
-legjobb pont 16 kísérlet után $(\SI{16.2}{min}; \SI{336.7}{K}; 1{,}42)$. Az itteni CCD a
-$(\SI{15.0}{min}; \SI{338.3}{K}; 1{,}17)$ pontot javasolja 0,277 valódi fedezettel, szemben a
-kezdőpont 0,162-jével (\ref{fig:doe-steepest}.~ábra).
+\solstep{Modell} Kódolt változók az aktuális $\vect\xi_0$ centrum körül: $x_i = (\xi_i -
+\xi_{i,0})/\Delta\xi_i$, a $\Delta\vect\xi = (6\ \mathrm{min}; 10\ \mathrm K; 0{,}25)$ fél
+tartományokkal; kezdőpont $\vect\xi_0 = (20; 350; 1{,}5)$. 1. szakasz: $2^3$-as terv három
+centrumponttal (11 kísérlet) és az $y = \beta_0 + \beta_1x_1 + \beta_2x_2 + \beta_3x_3 + \varepsilon$
+elsőrendű modell. A legmeredekebb emelkedés útja
+\begin{equation*}
+  \vect\xi^{(k)} = \vect\xi_0 + k\cdot0{,}5\,\frac{\hat{\vect\beta}}{\|\hat{\vect\beta}\|}\odot
+  \Delta\vect\xi,\qquad k = 1, 2, \dots,
+\end{equation*}
+lépésenként egy kísérlettel, a $\tau\in[1; 40]$, $T\in[310; 370]$, $r\in[0{,}8; 2{,}5]$ tartományra
+vágva, és két javulás nélküli lépés után leállítva. 2. szakasz: forgatható CCD (8 csúcs, 6
+tengelyirányú pont $\alpha = 1{,}682$-vel, 4 centrumpont) az út legjobb pontja körül, a
+(\ref{eq:doe-quadratic}) másodrendű modell, és $\max_{\vect x\in[-1, 1]^3}\hat y(\vect x)$.
+\solstep{Számítás} Az elsőrendű együtthatók $\hat{\vect\beta} = (-0{,}047; -0{,}099; -0{,}023)$,
+$\|\hat{\vect\beta}\| = 0{,}112$: mindhárom tényezőt csökkenteni kell, főleg a hőmérsékletet. Egy lépés
+természetes egységekben $0{,}5\cdot(-0{,}42; -0{,}88; -0{,}21)\odot(6; 10; 0{,}25) =
+(-1{,}26\ \mathrm{min}; -4{,}4\ \mathrm K; -0{,}026)$.
+\begin{lstlisting}
+m1 = smf.ols("y ~ x1 + x2 + x3", data=d).fit()
+g = m1.params[["x1", "x2", "x3"]].values
+step = g / np.linalg.norm(g) * 0.5                 # kodolt egyseg
+while fails < 2:
+    x = np.clip(x + step * half, lo_nat, hi_nat); y = lab4.run(*x)
+    ...                                            # legjobb pont, kudarcok szama
+d2 = run_design(lab4, ccd(8**0.25, n_c=4), centre=best_x)
+\end{lstlisting}
+Az út 0,226, 0,262, 0,265, 0,263 és 0,240 értéket ad; a legjobb pont 16 kísérlet után
+$(\SI{16.2}{min}; \SI{336.7}{K}; 1{,}42)$. Az itteni CCD a $(\SI{15.0}{min}; \SI{338.3}{K}; 1{,}17)$
+pontot javasolja 0,277 valódi fedezettel, szemben a kezdőpont 0,162-jével (\ref{fig:doe-steepest}.~ábra).
 \solstep{Eredmény} 34 kísérlet a fedezetet 0,277-re, a 0,278-as valódi optimum 99,6\,\%-ára emeli.
 \solstep{Értelmezés} A megközelítés több kísérletbe kerül, mint \azr{ex:doe-ccd}.~példa 20
 kísérlete, amely jól elhelyezett tartományból indult, de olyan tartományból indul, ahol az üzem
@@ -547,14 +621,23 @@ távol elsőrendű, közelében másodrendű, \citet{boxwilson1951} eredeti gond
 rezolúciója?
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} A generátort $x_4$-gyel szorozva kapjuk a definiáló relációt, majd minden
-hatást megszorzunk vele.
-\solstep{Számítás} $I = x_1x_2x_3x_4$. Ebből
+\solstep{Modell} A $2^{4-1}$-es terv 8 kísérletből áll: a teljes $2^3$-as terv $x_1, x_2, x_3$-ban,
+a negyedik oszlopot pedig az $x_4 = x_1x_2x_3$ generátor adja. Mivel $\pm1$ elemű oszlopokra $x_i^2 =
+1$, a generátort $x_4$-gyel szorozva kapjuk az $I = x_1x_2x_3x_4$ definiáló relációt (csupa egyes
+oszlop). Egy hatás keveredő párja a hatás és a definiáló reláció szorzata; a rezolúció a reláció
+legrövidebb szavának hossza.
+\solstep{Számítás} Minden hatást $I = x_1x_2x_3x_4$-gyel szorozva:
 \begin{align*}
   x_1 &= x_2x_3x_4, & x_2 &= x_1x_3x_4, & x_3 &= x_1x_2x_4, & x_4 &= x_1x_2x_3,\\
   x_1x_2 &= x_3x_4, & x_1x_3 &= x_2x_4, & x_1x_4 &= x_2x_3 . &&
 \end{align*}
-A notebook a 8 kísérletes terv oszlopainak összehasonlításával megerősíti ezeket a csoportokat.
+Például $x_1\cdot I = x_1^2x_2x_3x_4 = x_2x_3x_4$. A csoportokat a 8 kísérletes terv oszlopainak
+összehasonlítása erősíti meg:
+\begin{lstlisting}
+D = ff2n(3); X = np.column_stack([D, D.prod(axis=1)])     # x4 = x1 x2 x3
+for w in itertools.chain(*(itertools.combinations(range(4), r) for r in (1, 2, 3))):
+    print(w, X[:, list(w)].prod(axis=1))                   # azonos oszlop = keveredes
+\end{lstlisting}
 \solstep{Eredmény} A definiáló reláció legrövidebb szava négybetűs, így a terv IV. rezolúciójú.
 \solstep{Értelmezés} A főhatások csak háromtényezős kölcsönhatásokkal keverednek, amelyek általában
 elhanyagolhatók, így tisztán becsülhetők. A kéttényezős kölcsönhatások páronként keverednek. Ha az

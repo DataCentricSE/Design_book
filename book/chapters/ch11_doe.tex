@@ -448,14 +448,35 @@ Repeat \cref{ex:doe-factorial} with the yield $Y_C$ as response
 optimum of the yield, and why does it lie on the boundary of any region?
 \end{exercise}
 \begin{solution}
-\solstep{Approach} Run the same 12 experiments (same seed and run order), estimate the effects,
-apply the curvature test \eqref{eq:doe-curvature}, and maximise the true yield in the cube and in
-a much wider box.
-\solstep{Calculation} The effects change: the feed ratio now has the largest effect ($+0.087$),
-followed by the $\tau\times T$ interaction ($-0.071$) and $\tau$ ($+0.050$). The curvature test
-gives $\bar y_F = 0.344$, $\bar y_C = 0.393$, $t = -13.3$, $p<0.001$, the same $t$ as for the margin.
-The maximum yield in the cube is $Y_C = 0.468$ at $\tau = 20$~min, $T = 334$~K, $r = 1.5$; in the
-box $\tau\le120$~min, $T\ge300$~K, $r\le5$ it is 0.817 at the corner $\tau = 120$, $r = 5$.
+\solstep{Model} Factors and coding of \cref{tab:doe-factors}: $x_1 = (\tau - 14)/6$, $x_2 = (T -
+340)/10$, $x_3 = (r - 1.25)/0.25$. Design: the $2^3$ corners plus $n_C = 4$ centre points, 12
+runs in random order. Response: the measured yield $y = Y_C(\tau, T, r) + \varepsilon$,
+$\varepsilon\sim\mathcal N(0, 0.01^2)$, where $Y_C = c_C/c_{A0}$ follows from the CSTR balances of
+\cref{sec:doe-case}. Statistical model of the corners, \cref{eq:doe-factorial-model}, with
+$\text{effect}_i = 2\hat\beta_i$. Curvature test \cref{eq:doe-curvature} with $n_F = 8$,
+$n_C = 4$ and $n_C - 1 = 3$ degrees of freedom. Finally the optimisation problem on the true model,
+\begin{equation*}
+  \max_{\tau, T, r}\ Y_C(\tau, T, r)\quad\text{s.t.}\quad (\tau, T, r)\in\text{box},
+\end{equation*}
+first for the cube $[8, 20]\times[330, 350]\times[1, 1.5]$, then for the wide box
+$[1, 120]\times[300, 400]\times[1, 5]$.
+\solstep{Calculation}
+\begin{lstlisting}
+laby = VirtualLab(noise_sd=0.01, seed=42, response="yield")
+dy = run_design(laby, X1[order])                 # same 12 runs, same order
+cy = dy[(dy[["x1", "x2", "x3"]] != 0).any(axis=1)]    # corner runs
+eff = 2 * smf.ols("y ~ x1 * x2 * x3", data=cy).fit().params
+yf, yc, t, p = curvature_test(dy)
+best = minimize(lambda z: -truth.yield_C(*z), x0, bounds=box)
+\end{lstlisting}
+The effects change: the feed ratio now has the largest effect ($+0.087$), followed by the
+$\tau\times T$ interaction ($-0.071$) and $\tau$ ($+0.050$). The curvature test with the numbers:
+\begin{equation*}
+  t = \frac{\bar y_F - \bar y_C}{s_C\sqrt{1/8 + 1/4}} = \frac{0.344 - 0.393}{0.006\cdot0.612} =
+  -13.3,\qquad p < 0.001,
+\end{equation*}
+the same $t$ as for the margin. The maximum yield in the cube is $Y_C = 0.468$ at $\tau = 20$~min,
+$T = 334$~K, $r = 1.5$; in the wide box it is 0.817 at the corner $\tau = 120$, $r = 5$.
 \solstep{Result} The curvature is still highly significant, but the yield optimum lies on the
 boundary of $\tau$ and $r$, whatever the region.
 \solstep{Interpretation} The margin \eqref{eq:doe-margin} differs from the yield only by terms
@@ -472,13 +493,28 @@ Replace the rotatable CCD with a face-centred CCD ($\alpha = 1$). Compare the st
 the coefficients and the recommended operating point.
 \end{exercise}
 \begin{solution}
-\solstep{Approach} The standard errors of least-squares coefficients are
-$\sigma\sqrt{\mathrm{diag}(\mat Z\T\mat Z)^{-1}}$ and depend only on the design. Compute them for
-both designs with 20 runs (6 centre points). Then repeat each experiment campaign 20 times with
-different noise and record the recommended point and its true margin.
-\solstep{Calculation} In units of $\sigma$:
+\solstep{Model} Second-order model \cref{eq:doe-quadratic} in the coded factors,
+\begin{equation*}
+  y = \beta_0 + \sum_{i=1}^3\beta_ix_i + \sum_{i=1}^3\beta_{ii}x_i^2 + \sum_{i<j}\beta_{ij}x_ix_j +
+  \varepsilon,\qquad \varepsilon\sim\mathcal N(0, \sigma^2),
+\end{equation*}
+ten coefficients, model matrix $\mat Z$ ($20\times10$). Designs, 20 runs each: 8 corners, 6 axial
+points $(\pm\alpha, 0, 0), \dots$ and 6 centre points, with $\alpha = 8^{1/4} = 1.682$ (rotatable)
+or $\alpha = 1$ (face-centred). The covariance of the least-squares estimates,
+$\operatorname{Cov}(\hat{\vect\beta}) = \sigma^2(\mat Z\T\mat Z)^{-1}$, depends only on the design,
+so the standard errors in units of $\sigma$ are $\sqrt{\mathrm{diag}(\mat Z\T\mat Z)^{-1}}$. The
+recommended operating point maximises the fitted model in the cube,
+$\max_{\vect x\in[-1, 1]^3}\hat y(\vect x)$; each campaign is repeated 20 times with different noise
+($\sigma = 0.01$) and the true margin $\Phi$ of the recommendation is recorded.
+\solstep{Calculation}
+\begin{lstlisting}
+for a in (8**0.25, 1.0):
+    Z = model_matrix(ccd(a, n_c=6))
+    print(a, np.sqrt(np.diag(np.linalg.inv(Z.T @ Z))))
+\end{lstlisting}
+In units of $\sigma$:
 \begin{center}
-\begin{tabular}{lccccc}
+\begin{tabular}{lcccc}
 \toprule
 design & $\beta_0$ & $\beta_i$ & $\beta_{ii}$ & $\beta_{ij}$ \\
 \midrule
@@ -487,9 +523,10 @@ face-centred, $\alpha = 1$ & 0.34 & 0.32 & 0.60 & 0.35 \\
 \bottomrule
 \end{tabular}
 \end{center}
-The median recommendation is $(\SI{16.2}{min}, \SI{336.7}{K}, 1.21)$ for the rotatable design
-and $(\SI{12.6}{min}, \SI{340.8}{K}, 1.00)$ for the face-centred design. Both have the same median
-true margin, 0.273, and worst cases of 0.262 and 0.263.
+The interaction columns $x_ix_j$ are zero at the axial and centre points, so $\mathrm{se}(\beta_{ij}) =
+1/\sqrt8 = 0.35$ in both designs. The median recommendation is $(\SI{16.2}{min}, \SI{336.7}{K},
+1.21)$ for the rotatable design and $(\SI{12.6}{min}, \SI{340.8}{K}, 1.00)$ for the face-centred
+design. Both have the same median true margin, 0.273, and worst cases of 0.262 and 0.263.
 \solstep{Result} The face-centred design estimates the quadratic coefficients more than twice as
 imprecisely, because its axial points are closer to the centre. The interaction coefficients
 are the same. The recommended points differ, but the achieved margin is the same.
@@ -505,11 +542,30 @@ Increase the measurement noise to \texttt{noise\_sd=0.03}. How many centre-point
 needed to detect the curvature with $p<0.01$?
 \end{exercise}
 \begin{solution}
-\solstep{Approach} The true difference between the mean of the corners and the centre is
-$-0.054$. Estimate the probability of detecting it (the \emph{power}) by repeating the
-factorial with $n_C = 2,\dots,12$ centre points 400 times each.
-\solstep{Calculation} The power grows from 2\,\% with 2 centre points to 42\,\% with 6, 62\,\%
-with 8 and 79\,\% with 12 (\cref{fig:doe-power}).
+\solstep{Model} Design: $2^3$ corners plus $n_C$ centre points; measurement $y = \Phi + \varepsilon$
+with $\varepsilon\sim\mathcal N(0, 0.03^2)$. Hypotheses: $H_0$: $\mu_F = \mu_C$ (no curvature)
+against $H_1$: $\mu_F\ne\mu_C$. Test statistic \cref{eq:doe-curvature},
+\begin{equation*}
+  t = \frac{\bar y_F - \bar y_C}{s_C\sqrt{1/8 + 1/n_C}},\qquad
+  \text{reject }H_0\text{ if } |t| > t_{0.995,\,n_C-1} .
+\end{equation*}
+The true difference is $\Delta = \bar\Phi_F - \Phi_C = -0.054$. The power is the probability of
+rejection when $\Delta = -0.054$; the task is the smallest $n_C$ with a power of at least 80\,\%.
+The expected signal-to-noise ratio $|\Delta|/[0.03\sqrt{1/8 + 1/n_C}]$ is only 2.9 for
+$n_C = 4$ and 3.9 for $n_C = 12$, while the critical values $t_{0.995,\,n_C-1}$ are 63.7, 9.9, 5.8, 4.0 and 3.1 for $n_C = 2, 3, 4,
+6, 12$.
+\solstep{Calculation} Monte Carlo, 400 simulated campaigns for each $n_C = 2, \dots, 12$:
+\begin{lstlisting}
+for nc in range(2, 13):
+    hits = 0
+    for s in range(400):
+        lab_ = VirtualLab(noise_sd=0.03, seed=10_000 * nc + s)
+        d = run_design(lab_, np.vstack([ff2n(3), np.zeros((nc, 3))]))
+        hits += curvature_test(d)[3] < 0.01
+    power[nc] = hits / 400
+\end{lstlisting}
+The power grows from 2\,\% with 2 centre points to 42\,\% with 6, 62\,\% with 8 and 79\,\% with 12
+(\cref{fig:doe-power}).
 \solstep{Result} About 12--13 centre points are needed for an 80\,\% chance of detecting the
 curvature at $p<0.01$, against 4 with the original noise.
 \solstep{Interpretation} Two things improve with $n_C$: the standard error of $\bar y_C$
@@ -534,16 +590,36 @@ steepest ascent to approach the optimum, and finish with a CCD. Count the experi
 compare with the 20 runs of \cref{ex:doe-ccd}.
 \end{exercise}
 \begin{solution}
-\solstep{Approach} Run a $2^3$ design with three centre points around the start, with the
-half-ranges of \cref{tab:doe-factors}. Fit a first-order model and move along its gradient in
-steps of 0.5 coded units, one experiment per step, until two steps in a row fail to improve. Then
-run a CCD (14 + 4 runs) centred at the best point and maximise the fitted quadratic within its
-cube.
-\solstep{Calculation} The first-order coefficients are $(-0.047, -0.099, -0.023)$: reduce all
-three factors, mainly the temperature. The path gives 0.226, 0.262, 0.265, 0.263 and 0.240; the
-best point is $(\SI{16.2}{min}, \SI{336.7}{K}, 1.42)$ after 16 experiments. The CCD there
-recommends $(\SI{15.0}{min}, \SI{338.3}{K}, 1.17)$, with a true margin of 0.277 against 0.162 at
-the start (\cref{fig:doe-steepest}).
+\solstep{Model} Coded variables around the current centre $\vect\xi_0$, $x_i = (\xi_i -
+\xi_{i,0})/\Delta\xi_i$, with the half-ranges $\Delta\vect\xi = (6\ \mathrm{min}, 10\ \mathrm K,
+0.25)$; start $\vect\xi_0 = (20, 350, 1.5)$. Stage 1: $2^3$ design with three centre points (11
+runs) and the first-order model $y = \beta_0 + \beta_1x_1 + \beta_2x_2 + \beta_3x_3 + \varepsilon$.
+The path of steepest ascent is
+\begin{equation*}
+  \vect\xi^{(k)} = \vect\xi_0 + k\cdot0.5\,\frac{\hat{\vect\beta}}{\|\hat{\vect\beta}\|}\odot
+  \Delta\vect\xi,\qquad k = 1, 2, \dots,
+\end{equation*}
+one experiment per step, clipped to $\tau\in[1, 40]$, $T\in[310, 370]$, $r\in[0.8, 2.5]$, stopped
+after two steps without improvement. Stage 2: a rotatable CCD (8 corners, 6 axial points with
+$\alpha = 1.682$, 4 centre points) around the best point of the path, the second-order model
+\cref{eq:doe-quadratic}, and $\max_{\vect x\in[-1, 1]^3}\hat y(\vect x)$.
+\solstep{Calculation} The first-order coefficients are $\hat{\vect\beta} = (-0.047, -0.099,
+-0.023)$, $\|\hat{\vect\beta}\| = 0.112$: reduce all three factors, mainly the temperature. One step
+in natural units is $0.5\cdot(-0.42, -0.88, -0.21)\odot(6, 10, 0.25) = (-1.26\ \mathrm{min},
+-4.4\ \mathrm K, -0.026)$.
+\begin{lstlisting}
+m1 = smf.ols("y ~ x1 + x2 + x3", data=d).fit()
+g = m1.params[["x1", "x2", "x3"]].values
+step = g / np.linalg.norm(g) * 0.5                 # coded units
+while fails < 2:
+    x = np.clip(x + step * half, lo_nat, hi_nat); y = lab4.run(*x)
+    ...                                            # keep the best, count failures
+d2 = run_design(lab4, ccd(8**0.25, n_c=4), centre=best_x)
+\end{lstlisting}
+The path gives 0.226, 0.262, 0.265, 0.263 and 0.240; the best point is $(\SI{16.2}{min},
+\SI{336.7}{K}, 1.42)$ after 16 experiments. The CCD there recommends $(\SI{15.0}{min},
+\SI{338.3}{K}, 1.17)$, with a true margin of 0.277 against 0.162 at the start
+(\cref{fig:doe-steepest}).
 \solstep{Result} 34 experiments bring the margin to 0.277, 99.6\,\% of the true optimum 0.278.
 \solstep{Interpretation} The approach costs more runs than the 20 of \cref{ex:doe-ccd}, which
 started from a well-placed region, but it starts from a region where the plant earns 40\,\% less
@@ -567,14 +643,23 @@ Write down the alias structure of a $2^{4-1}$ design with generator $x_4 = x_1x_
 its resolution?
 \end{exercise}
 \begin{solution}
-\solstep{Approach} Multiply the generator by $x_4$ to get the defining relation, then multiply
-every effect by it.
-\solstep{Calculation} $I = x_1x_2x_3x_4$. Hence
+\solstep{Model} A $2^{4-1}$ design has 8 runs: the full $2^3$ design in $x_1, x_2, x_3$ and the
+fourth column set by the generator $x_4 = x_1x_2x_3$. Since $x_i^2 = 1$ for $\pm1$ columns,
+multiplying the generator by $x_4$ gives the defining relation $I = x_1x_2x_3x_4$ (a column of
+ones). The alias of any effect is its product with the defining relation; the resolution is the
+length of the shortest word in it.
+\solstep{Calculation} Multiplying each effect by $I = x_1x_2x_3x_4$:
 \begin{align*}
   x_1 &= x_2x_3x_4, & x_2 &= x_1x_3x_4, & x_3 &= x_1x_2x_4, & x_4 &= x_1x_2x_3,\\
   x_1x_2 &= x_3x_4, & x_1x_3 &= x_2x_4, & x_1x_4 &= x_2x_3 . &&
 \end{align*}
-The notebook confirms these groups by comparing the columns of the 8-run design.
+For example, $x_1\cdot I = x_1^2x_2x_3x_4 = x_2x_3x_4$. The groups are confirmed by comparing the
+columns of the 8-run design:
+\begin{lstlisting}
+D = ff2n(3); X = np.column_stack([D, D.prod(axis=1)])     # x4 = x1 x2 x3
+for w in itertools.chain(*(itertools.combinations(range(4), r) for r in (1, 2, 3))):
+    print(w, X[:, list(w)].prod(axis=1))                   # equal columns = aliases
+\end{lstlisting}
 \solstep{Result} The shortest word in the defining relation has four letters, so the design has
 resolution~IV.
 \solstep{Interpretation} Main effects are aliased only with three-factor interactions, which are
