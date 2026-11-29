@@ -1,0 +1,571 @@
+\chapter{Kísérlettervezés és válaszfelületek}\label{ch:doe}
+
+\begin{objectives}
+A fejezet feldolgozása után képes lesz
+\begin{itemize}
+  \item megmagyarázni, miért nem hatékony és miért lehet félrevezető, ha egy folyamat vizsgálatakor
+        egyszerre csak egy tényezőt változtatunk;
+  \item kódolt változókban kétszintű teljes és részleges faktoriális terveket felállítani, és
+        becsülni a főhatásokat és a kölcsönhatásokat;
+  \item ismételt centrumpontokkal becsülni a tiszta hibát és tesztelni a görbültséget;
+  \item centrális kompozit tervet készíteni, másodrendű válaszfelületet illeszteni, és azt
+        varianciaanalízissel (ANOVA) és illeszkedésihiba-teszttel megítélni;
+  \item egy válaszfelület stacionárius pontját kanonikus analízissel megkeresni és osztályozni, és
+        felismerni a gerincet;
+  \item megmagyarázni, mikor előnyösebb egy térkitöltő terv, például latin hiperkocka.
+\end{itemize}
+\end{objectives}
+
+\begin{notebook}{notebooks/ch11\_design\_of\_experiments.ipynb}
+A fejezet minden számát és ábráját a kísérő notebook állítja elő. A kísérleteket egy szimulált
+reaktoron futtatjuk, így megismételhetők, a terv megváltoztatható, és a következtetések összevethetők a
+valódi válasszal. A fejezet végi feladatok kidolgozott megoldásai és az alábbi OFAT-szemléltetés a
+\texttt{notebooks/ch11\_exercises.ipynb} fájlban vannak.
+\end{notebook}
+
+\section{Miért tervezzünk kísérleteket?}\label{sec:doe-why}
+
+Az előző fejezetek feltételezték, hogy rendelkezésre áll a folyamat modellje. A gyakorlatban a modell
+gyakran kísérletek \emph{eredménye}, vagy egyáltalán nincs megbízható modell, és a mérnöknek közvetlenül
+mérésekből kell javítania a folyamatot. A kísérletek drágák: egy laboratóriumi kísérlet egy napig, egy
+félüzemi kampány egy hónapig, egy optimalizálási hurokban futó szigorú folyamatszimuláció több percig
+tarthat. A kérdés ezért nemcsak az, \emph{mit} mérjünk, hanem az is, \emph{hol}: az üzemi változók mely
+kombinációi adják a legtöbb információt adott számú kísérlet mellett.
+
+Az intuitív megközelítés az, hogy \emph{egyszerre egy tényezőt} változtatunk (one factor at a time,
+OFAT): egy kivételével minden változót rögzítünk, megkeressük ennek legjobb értékét, majd a
+következőre lépünk. Az OFAT-nak két komoly hátránya van. Először is nem tudja kimutatni a
+\emph{kölcsönhatásokat}, azaz azokat a helyzeteket, amelyekben egy tényező hatása egy másik szintjétől
+függ. A kölcsönhatások a vegyipari folyamatokban inkább szabályt, mint kivételt jelentenek: egy reaktor
+legjobb tartózkodási ideje a hőmérsékletétől függ. Másodszor az OFAT minden kísérletből csak egyetlen
+tényezőről tanul, így ugyanakkora pontossághoz több kísérlet kell. A \emph{kísérlettervezés} (design of
+experiments, DoE) az OFAT-ot olyan tervekkel váltja fel, amelyekben több tényezőt egyszerre változtatunk,
+olyan struktúra szerint, amely a hatásokat szétválaszthatóvá teszi \citep{box2005,montgomery2019}.
+
+\Azr{fig:doe-ofat}.~ábra mindkét hátrányt bemutatja a fejezetben vizsgált reaktoron. A tartózkodási
+idő hatása 330 és \SI{350}{K} között előjelet vált. Egy \SI{350}{K}-ről induló OFAT-vizsgálat először
+7,6~min-re rövidíti a tartózkodási időt, majd \SI{347}{K}-re csökkenti a hőmérsékletet, végül csak
+9~min-re növeli a tartózkodási időt. Az átlós gerincen áll meg, 2\,\%-kal a legjobb fedezet alatt, de
+messze a 13~min-es és \SI{340}{K}-es optimális üzemi ponttól. Egy átlós gerinc mentén az OFAT csak kis
+cikcakklépésekben haladhat, és zajos mérésekkel azt sem tudja megállapítani, hogy gerincen van.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\textwidth]{ch11/ofat_interaction.pdf}
+  \caption{Balra: \azr{ex:doe-factorial}.~példa $2^3$-as tervéből készült kölcsönhatási ábra. A
+  hosszabb tartózkodási idő \SI{330}{K}-en segít, \SI{350}{K}-en árt. Jobbra: egyszerre egy tényező
+  változtatása a valódi fedezeten $r = 1{,}25$ mellett, \SI{350}{K}-ről indulva. Minden egytengelyű
+  keresés az átlós gerincen ér véget, messze az optimumtól (csillag).}
+  \label{fig:doe-ofat}
+\end{figure}
+
+A fejezetben a következő fogalmakat használjuk.
+\begin{description}
+  \item[Tényező (faktor)] a kísérletező által beállított bemeneti változó, például a hőmérséklet.
+  \item[Szint] egy tényező tervben használt értéke.
+  \item[Válasz] a mért kimenet, itt egy gazdasági fedezet.
+  \item[Kísérlet (beállítás)] egy mérés a tényezőszintek egy kombinációjánál.
+  \item[Hatás] a válasz megváltozása egy tényező megváltoztatásának következtében.
+\end{description}
+
+\section{Az esettanulmány: egy CSTR mint virtuális laboratórium}\label{sec:doe-case}
+
+A fejezetben végig egy folytonos kevert tartályreaktort (CSTR) vizsgálunk, amelyben a kívánt C termék
+A-ból és B-ből keletkezik, és egy konszekutív mellékreakcióban fogy:
+\begin{equation}
+  \mathrm{A} + \mathrm{B} \xrightarrow{\;r_1\;} \mathrm{C}, \qquad
+  \mathrm{C} \xrightarrow{\;r_2\;} \mathrm{D}, \qquad
+  r_1 = k_1(T)\,c_A c_B, \quad r_2 = k_2(T)\,c_C .
+  \label{eq:doe-network}
+\end{equation}
+A sebességi együtthatók az Arrhenius-egyenletet követik. A mellékreakció aktiválási energiája a
+nagyobb ($E_{a,1} = \SI{50}{kJ/mol}$, $E_{a,2} = \SI{90}{kJ/mol}$), így a magas hőmérséklet gyorsítja
+a reaktort, de rontja a szelektivitást. A $\tau$ tartózkodási idejű és $r = c_{B0}/c_{A0}$
+betáplálási arányú izoterm CSTR stacionárius mérlegei adják C kitermelését, $Y_C = c_C/c_{A0}$. A
+hosszú tartózkodási idő nagy konverziót ad, de nagy reaktort igényel; a B-felesleg gyorsítja a
+főreakciót, de B-t nem nyerjük vissza. Ezért a fajlagos gazdasági fedezetet vizsgáljuk:
+\begin{equation}
+  \Phi(\tau, T, r) = Y_C - c_B\,(r - 1) - c_\tau\,\tau,
+  \label{eq:doe-margin}
+\end{equation}
+ahol C értéke a pénzegység, $c_B = 0{,}2$ a B-felesleg ára, $c_\tau = \SI{0.005}{min^{-1}}$ pedig a
+reaktortérfogat beruházási költségét képviseli.
+
+A notebookban a modellt egy \texttt{VirtualLab} osztály burkolja. Minden hívás $\Phi$-t adja vissza
+0,01 szórású Gauss-mérési zajjal, és az osztály számolja a kísérleteket. Úgy teszünk, mintha a modell
+ismeretlen lenne, és csak a végén használjuk a következtetések ellenőrzésére.
+\begin{lstlisting}
+from designopt import CSTRModel, VirtualLab
+lab = VirtualLab(noise_sd=0.01, seed=42)    # a "laboratórium"
+y = lab.run(tau=14.0, T=340.0, ratio=1.25)  # egy kísérlet
+\end{lstlisting}
+
+A tényezőket és a vizsgált tartományt \azr{tab:doe-factors}.~táblázat tartalmazza. A tartomány egy
+téglatest az üzem jelenlegi munkapontja körül.
+
+\begin{table}[ht]
+\centering
+\caption{A CSTR-vizsgálat tényezői, szintjei és kódolása.}\label{tab:doe-factors}
+\begin{tabular}{llcccc}
+\toprule
+Tényező & Jel & Alsó ($-1$) & Centrum ($0$) & Felső ($+1$) & Egység \\
+\midrule
+Tartózkodási idő & $\tau$ & 8 & 14 & 20 & min \\
+Hőmérséklet & $T$ & 330 & 340 & 350 & K \\
+Betáplálási arány & $r$ & 1,00 & 1,25 & 1,50 & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Kódolt változók}\label{sec:doe-coding}
+
+A terveket \emph{kódolt változókban} írjuk fel:
+\begin{equation}
+  x_i = \frac{\xi_i - \xi_{i,0}}{\Delta \xi_i},
+  \label{eq:doe-coding}
+\end{equation}
+ahol $\xi_i$ a tényező természetes egységekben, $\xi_{i,0}$ a tartománya közepe, $\Delta\xi_i$ pedig a
+fél tartomány. Az alsó és a felső szint $-1$ és $+1$ lesz. A kódolásnak két előnye van. A faktoriális
+terv tervmátrixa ortogonális lesz, így a hatásokat egymástól függetlenül becsüljük. A regressziós
+együtthatók pedig azonos skálára kerülnek, így nagyságuk közvetlenül összehasonlítható, bármilyenek is
+a tényezők mértékegységei.
+
+\section{Kétszintű faktoriális tervek}\label{sec:doe-factorial}
+
+\subsection{A teljes faktoriális terv}
+
+Egy $k$ tényezős kétszintű teljes faktoriális terv a $\pm 1$ szintek mind a $2^k$ kombinációját, a
+kocka csúcsait tartalmazza. $k=3$ esetén a tervmátrix
+\begin{equation}
+  \mat{X}_F =
+  \begin{bmatrix}
+   -1 & -1 & -1\\ +1 & -1 & -1\\ -1 & +1 & -1\\ +1 & +1 & -1\\
+   -1 & -1 & +1\\ +1 & -1 & +1\\ -1 & +1 & +1\\ +1 & +1 & +1
+  \end{bmatrix}.
+\end{equation}
+A nyolc kísérlet lehetővé teszi a
+\begin{equation}
+  y = \beta_0 + \sum_{i=1}^{3}\beta_i x_i + \sum_{i<j}\beta_{ij}x_ix_j
+      + \beta_{123}x_1x_2x_3 + \varepsilon
+  \label{eq:doe-factorial-model}
+\end{equation}
+modell becslését, amelynek pontosan nyolc együtthatója van. Mivel a modellmátrix oszlopai
+ortogonálisak, a legkisebb négyzetes becslések egyszerű átlagok:
+$\hat\beta_i = \frac{1}{8}\sum_u x_{ui}y_u$. Egy tényező \emph{hatása} a válasz átlagos változása,
+amikor a tényező alsó szintjéről felső szintjére megy:
+\begin{equation}
+  \text{hatás}_i = \bar y_{x_i=+1} - \bar y_{x_i=-1} = 2\hat\beta_i ,
+\end{equation}
+a kölcsönhatások pedig ugyanígy, a szorzatoszlopokból definiálhatók. \Azr{fig:doe-cube}.~ábra
+(balra) a geometriát mutatja.
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[font=\small, x={(1.6cm,0cm)}, y={(0.7cm,0.55cm)}, z={(0cm,1.6cm)},
+  pt/.style={circle, fill=blue!70!black, inner sep=1.6pt},
+  cp/.style={circle, fill=red!70!black, inner sep=1.8pt},
+  ax/.style={circle, fill=green!50!black, inner sep=1.6pt}]
+  \foreach \s/\xs in {0/0, 1/7.6}{
+    \begin{scope}[xshift=\xs cm]
+      \draw[gray] (-1,-1,-1) -- (1,-1,-1) -- (1,1,-1) (1,-1,-1) -- (1,-1,1);
+      \draw[gray, dashed] (-1,-1,-1) -- (-1,1,-1) -- (1,1,-1) (-1,1,-1) -- (-1,1,1);
+      \draw[gray] (-1,-1,-1) -- (-1,-1,1) -- (1,-1,1) -- (1,1,1) -- (-1,1,1) -- (-1,-1,1) (1,1,-1) -- (1,1,1);
+      \foreach \a in {-1,1}\foreach \b in {-1,1}\foreach \c in {-1,1} \node[pt] at (\a,\b,\c) {};
+      \node[cp] at (0,0,0) {};
+    \end{scope}}
+  \begin{scope}[xshift=7.6cm]
+    \foreach \p in {(-1.68,0,0),(1.68,0,0),(0,-1.68,0),(0,1.68,0),(0,0,-1.68),(0,0,1.68)}{
+      \draw[green!50!black, thin] (0,0,0) -- \p; \node[ax] at \p {};}
+  \end{scope}
+  \node[font=\footnotesize, align=center] at (0,-1,-2.1) {$2^3$ faktoriális + centrumpontok\\ $8 + n_C$ kísérlet};
+  \node[font=\footnotesize, align=center] at (4.75,-1,-2.1) {centrális kompozit terv\\ $8 + 6 + n_C$ kísérlet, $\alpha = 1{,}682$};
+  \draw[->] (-1.6,-1,-1) -- (-1.0,-1,-1) node[right, font=\footnotesize] {$x_1$};
+  \draw[->] (-1.6,-1,-1) -- (-1.6,-0.3,-1) node[above, font=\footnotesize] {$x_2$};
+  \draw[->] (-1.6,-1,-1) -- (-1.6,-1,-0.4) node[left, font=\footnotesize] {$x_3$};
+\end{tikzpicture}
+\caption{A két klasszikus terv geometriája kódolt változókban. Kék: csúcspontbeli kísérletek; piros:
+ismételt centrumpontok; zöld: a faktoriális tervet centrális kompozit tervvé alakító tengelyirányú
+(csillag-) pontok.}
+\label{fig:doe-cube}
+\end{figure}
+
+Valódi laboratóriumban a kísérletek sorrendjét \emph{véletlenszerűsítjük}, hogy egy észrevétlen
+sodródás, például a katalizátor öregedése vagy a nyersanyagtétel cseréje, ne keveredjen össze egy
+tényező hatásával.
+
+\subsection{Centrumpontok és a görbültségi teszt}
+
+A \eqref{eq:doe-factorial-model} modell nem tartalmaz négyzetes tagokat: minden tengely mentén lineáris
+választ ír le. Jó gyakorlat, ha a terv közepén $n_C$ ismételt kísérletet is végzünk. Ezek olcsók, és két
+információt adnak. Először is az ismétlések szórása becsli a \emph{tiszta hibát}, $s_C$-t, amely
+független bármely modelltől. Másodszor tesztelik a görbültséget: ha a válasz sík, a centrumbeli
+kísérletek átlaga megegyezik az $n_F$ csúcspontbeli kísérlet átlagával. A próbastatisztika
+\begin{equation}
+  t = \frac{\bar y_F - \bar y_C}{s_C\sqrt{1/n_F + 1/n_C}},
+  \label{eq:doe-curvature}
+\end{equation}
+amely a görbültség hiányát állító hipotézis mellett $n_C - 1$ szabadsági fokú $t$-eloszlást követ.
+
+\begin{example}[A CSTR szűrővizsgálata][ex:doe-factorial]
+A $2^3$-as tervet $n_C = 4$ centrumponttal, összesen 12 kísérlettel futtatjuk véletlen sorrendben. \Azr{fig:doe-effects}.~ábra a becsült hatásokat mutatja. Egy hatás dominál: a $\tau\times T$
+kölcsönhatás ($-0{,}071$). Minden főhatás egy nagyságrenddel kisebb. OFAT-fogalmakkal ez azt jelenti,
+hogy a tartózkodási időnek ,,átlagosan'' alig van hatása, alacsony és magas hőmérsékleten viszont erős,
+ellentétes előjelű hatása van. \SI{330}{K}-en a hosszabb tartózkodási idő növeli a fedezetet;
+\SI{350}{K}-en csökkenti, mert C túlreagál D-vé. Bármelyik hőmérsékletről induló OFAT-vizsgálat hibás
+következtetést vonna le a másikra.
+
+A centrumbeli kísérletek $\bar y_C = 0{,}273$-at adnak $s_C = 0{,}006$ tiszta hibaszórással. A
+csúcspontbeli kísérletek $\bar y_F = 0{,}224$-et adnak. A (\ref{eq:doe-curvature}) egyenletből
+$t = -13{,}3$, $p < 0{,}001$. A centrum szignifikánsan jobb az átlagos csúcspontnál, tehát a válasz
+görbült, és a legjobb munkapont valószínűleg a tartomány \emph{belsejében} van. Egy elsőrendű modell
+itt nem megfelelő.
+\end{example}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.62\textwidth]{ch11/effects_pareto.pdf}
+  \caption{A $\Phi$ fedezetre vonatkozó, a $2^3$-as faktoriális tervből becsült hatások nagyság
+  szerint rendezve. A $\tau\times T$ kölcsönhatás dominál.}
+  \label{fig:doe-effects}
+\end{figure}
+
+\subsection{Részleges faktoriális tervek}
+
+A teljes faktoriális terv kísérletszáma $2^k$ szerint nő: hét tényezőhöz 128 kísérlet kell. Sok tényező
+szűrésekor a legtöbb magas rendű kölcsönhatás elhanyagolható, és egy \emph{részleges} faktoriális terv
+a teljes tervnek csak $2^{-p}$ részét futtatja. A $2^{3-1}$ fél terv úgy kapható, hogy felírjuk a
+teljes $2^2$-es tervet $x_1, x_2$-re, a harmadik oszlopot pedig az $x_3 = x_1x_2$ \emph{generátorral}
+állítjuk elő. Az ár a \emph{keveredés} (aliasing): $x_3$ oszlopa azonos az $x_1x_2$ kölcsönhatás
+oszlopával, így a két hatás nem választható szét. A generátort $x_3$-mal szorozva az $I = x_1x_2x_3$
+\emph{definiáló relációt} kapjuk, amelyből minden keveredés következik; például $x_1 = x_2x_3$.
+
+Egy terv \emph{rezolúciója} a definiáló reláció legrövidebb szavának hossza. Egy III. rezolúciójú
+tervben, például a $2^{3-1}$-ben, a főhatások kéttényezős kölcsönhatásokkal keverednek. IV.
+rezolúciónál a főhatások tiszták, de a kéttényezős kölcsönhatások egymással keverednek. V.
+rezolúciónál mindkettő tiszta. A CSTR-re a $2^{3-1}$-es szűrőterv rossz választás lenne: a domináns
+$\tau\times T$ kölcsönhatás a betáplálási arány nagy főhatásaként jelenne meg.
+
+\begin{keypoint}
+A faktoriális tervek becsülni tudják a kölcsönhatásokat, amire az OFAT nem képes. A centrumpontok
+olcsó biztosítékot jelentenek: becsülik a tiszta hibát és felfedik a görbültséget. A részleges tervek
+kísérleteket takarítanak meg a keveredés árán. A rezolúciót úgy válasszuk meg, hogy a számunkra fontos
+hatások ne keveredjenek esetleg nagy hatásokkal.
+\end{keypoint}
+
+\section{Válaszfelület-módszertan}\label{sec:doe-rsm}
+
+A \citet{boxwilson1951} által bevezetett válaszfelület-módszertan (response surface methodology, RSM)
+az ismeretlen választ lokálisan alacsony fokú polinommal közelíti, és a polinom segítségével halad az
+optimum felé \citep{myers2016}. Az optimumtól távol elsőrendű modellt és a \emph{legmeredekebb
+emelkedés módszerét} használjuk. Az optimum közelében, ahol a görbültség szignifikáns, másodrendű
+modell kell:
+\begin{equation}
+  y = \beta_0 + \sum_{i=1}^{k}\beta_i x_i + \sum_{i=1}^{k}\beta_{ii}x_i^2
+      + \sum_{i<j}\beta_{ij}x_ix_j + \varepsilon
+    = \beta_0 + \vect{x}\T\vect{b} + \vect{x}\T\mat{B}\vect{x} + \varepsilon ,
+  \label{eq:doe-quadratic}
+\end{equation}
+ahol $\vect{b} = (\beta_1,\dots,\beta_k)\T$, $\mat{B}$ pedig szimmetrikus, főátlójában $\beta_{ii}$,
+főátlón kívül $\beta_{ij}/2$ elemekkel. $k=3$ esetén a modellnek 10 együtthatója van.
+
+\subsection{Centrális kompozit tervek}
+
+Egy kétszintű terv nem tudja becsülni a tiszta négyzetes $\beta_{ii}$ tagokat, mert minden csúcsban
+$x_i^2 = 1$. A \emph{centrális kompozit terv} (CCD) a faktoriális és a centrumpontokhoz $2k$
+\emph{tengelyirányú} (csillag-) pontot ad minden tengelyen $\pm\alpha$ távolságban. Egy CCD-nek így
+$2^k + 2k + n_C$ kísérlete van (\ref{fig:doe-cube}.~ábra, jobbra). Az
+\begin{equation}
+  \alpha = (2^k)^{1/4}
+\end{equation}
+választással a terv \emph{forgatható} (rotatable): az előrejelzés varianciája csak a centrumtól mért
+távolságtól függ, az iránytól nem. $k=3$ esetén $\alpha = 1{,}682$. A CCD gyakorlati előnye, hogy
+\emph{szekvenciálisan} felépíthető. A szűréshez már elvégzett faktoriális és centrumbeli kísérleteket
+újrahasznosítjuk, és csak a tengelyirányú pontokat adjuk hozzá. Ha a második blokkban egy-két
+centrumpontot megismétlünk, ellenőrizhető, hogy a folyamat nem sodródott el a blokkok között. Ha a
+tengelyirányú pontok a megengedett tartományon kívülre esnének, helyette $\alpha=1$ \emph{lapközepes}
+(face-centred) terv használható.
+
+\subsection{A modell illesztése és ellenőrzése}
+
+A \eqref{eq:doe-quadratic} együtthatóit közönséges legkisebb négyzetek módszerével becsüljük,
+$\hat{\vect{\beta}} = (\mat{Z}\T\mat{Z})^{-1}\mat{Z}\T\vect{y}$, ahol $\mat{Z}$ a modellmátrix.
+Pythonban ez egyetlen sor a \texttt{statsmodels} csomaggal:
+\begin{lstlisting}
+import statsmodels.formula.api as smf
+quad = "y ~ x1 + x2 + x3 + I(x1**2) + I(x2**2) + I(x3**2) + x1:x2 + x1:x3 + x2:x3"
+m2 = smf.ols(quad, data=ccd).fit()
+\end{lstlisting}
+Három ellenőrzés következik.
+\begin{enumerate}
+  \item Az egyes tagok \emph{szignifikanciája}, $t$-statisztikájukból vagy egy ANOVA-táblázatból.
+  \item Az $R^2$ \emph{determinációs együttható} és korrigált változata, amely bünteti a tagok
+        számát.
+  \item Az \emph{illeszkedésihiba-teszt} (lack of fit). A maradék négyzetösszeget az ismételt
+        kísérletekből származó tiszta hibára és illeszkedési hibára bontjuk. Az
+        \begin{equation}
+          F = \frac{SS_{\mathrm{LOF}}/\nu_{\mathrm{LOF}}}{SS_{\mathrm{PE}}/\nu_{\mathrm{PE}}}
+        \end{equation}
+        hányados nagy, ha a modell olyan szisztematikus szerkezetet hagy figyelmen kívül, amelyet a
+        zaj nem magyaráz.
+\end{enumerate}
+
+\subsection{Kanonikus analízis}
+
+Az illesztett modell gradiensét nullával egyenlővé téve a \emph{stacionárius pontot} kapjuk:
+\begin{equation}
+  \vect{x}_s = -\tfrac{1}{2}\,\mat{B}^{-1}\vect{b}.
+  \label{eq:doe-stationary}
+\end{equation}
+Jellegét $\mat{B}$ $\lambda_i$ sajátértékei határozzák meg: ha mind negatív, $\vect{x}_s$ maximum; ha
+mind pozitív, minimum; vegyes előjelek esetén nyeregpont. A sajátvektorok menti elforgatott $\vect{w}$
+koordinátákban a modell $\hat y = \hat y_s + \sum_i \lambda_i w_i^2$ alakú. Egy nullához közeli
+sajátérték azt jelenti, hogy a válasz az adott irány mentén alig változik: a felület \emph{gerinc}.
+Gerincen a stacionárius pont rosszul meghatározott, és messze lehet a kísérleti tartományon kívül.
+Ez hasznos mérnöki információ, mert megmutatja, hogy munkapontok egész családja közel egyformán jó.
+
+\begin{example}[A CSTR válaszfelülete][ex:doe-ccd]
+\Azr{ex:doe-factorial}.~példa 12 kísérletét 6 tengelyirányú ponttal és 2 centrumponttal egészítjük
+ki, összesen 20 kísérletre. $\tau$ tengelyirányú pontjai \SI{3.9}{min}-nél és \SI{24.1}{min}-nél
+vannak, tehát fizikailag még értelmesek. Az illesztett kvadratikus modell $R^2 = 0{,}91$
+(korrigált: $0{,}82$), maradék szórása $0{,}017$. A szignifikáns tagok $x_1^2$, $x_2^2$ és $x_1x_2$,
+ami megerősíti a szűréskor talált görbültséget és $\tau\times T$ kölcsönhatást. Az
+illeszkedésihiba-teszt $F_{5,5} = 10{,}8$, $p = 0{,}01$ értéket ad. A kvadratikus modell a fő alakot
+leírja, de a valódi felület minden részletét nem ezen a tartományon.
+
+$\hat{\mat{B}}$ sajátértékei $-0{,}044$, $-0{,}0075$ és $-0{,}0026$. Mind negatív, de kettő sokkal
+kisebb az elsőnél: a felület gerinc. A stacionárius pont $\tau = \SI{18.5}{min}$,
+$T = \SI{335}{K}$, $r = 0{,}96$, azaz $r$-ben a vizsgált tartományon kívül van. Nem extrapolálunk.
+Ehelyett az illesztett modellt a $-1\le x_i\le 1$ kockán belül maximalizáljuk, ami
+$\tau = \SI{18.2}{min}$, $T = \SI{335.7}{K}$, $r = 1{,}00$ eredményt ad. Az itt jósolt fedezet
+$0{,}282$.
+
+Mivel a laboratórium virtuális, az eredmény ellenőrizhető. A javasolt pontban a valódi fedezet
+$0{,}268$. A valódi optimum ($\tau = \SI{13.1}{min}$, $T = \SI{340}{K}$, $r = 1{,}23$) fedezete
+$0{,}278$. 20 kísérlettel az RSM az elérhető legjobb fedezet 96\,\%-át érte el, ugyanannak a
+gerincnek egy másik pontján. \Azr{fig:doe-contours}.~ábra az illesztett és a valódi felületet veti
+össze. Mindkettőn látszik az átlós gerinc, amely mentén a hosszabb tartózkodási időt alacsonyabb
+hőmérséklet kompenzálja.
+\end{example}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\textwidth]{ch11/ccd_contours.pdf}
+  \caption{A $\Phi$ fedezet szintvonalai a $\tau$--$T$ síkban $r = 1{,}00$ betáplálási aránynál.
+  Balra: az illesztett másodrendű modell a CCD (vetített) kísérleteivel, a vizsgált tartománnyal
+  (szaggatott) és a becsült optimummal. Jobbra: a valódi modell; a csillag a valódi optimumot jelöli,
+  amely $r = 1{,}23$-nál van.}
+  \label{fig:doe-contours}
+\end{figure}
+
+\begin{keypoint}
+A másodrendű modell lokális közelítés. Abban a tartományban bízzunk benne, ahol a kísérletek
+készültek. Ha a stacionárius pont kívül esik, vagy a kanonikus analízis gerincet tár fel, a tartományon
+belüli legjobb pontot javasoljuk, vagy futtassunk egy oda központosított új tervet.
+\end{keypoint}
+
+\section{Térkitöltő tervek}\label{sec:doe-spacefilling}
+
+A klasszikus tervek a kísérletek nagy részét a tartomány határára teszik, mert ott adják egy
+\emph{ismert} alacsony fokú polinom együtthatóinak legpontosabb becslését. Ha a modell alakja nem
+ismert, például ha rugalmas helyettesítő modellt illesztünk az adatokra, vagy ha a kísérletek zaj
+nélküli számítógépes szimulációk, jobb a kísérleteket egyenletesen elosztani az egész tartományon. Az
+ilyen terveket \emph{térkitöltő} terveknek nevezzük.
+
+A legelterjedtebb a \emph{latin hiperkocka mintavétel} (LHS) \citep{mckay1979}. Minden tényező
+tartományát $n$ egyenlő intervallumra osztjuk, és az $n$ kísérletet úgy helyezzük el, hogy minden
+tényező minden intervallumában pontosan egy kísérlet legyen. Az egydimenziós vetületek így
+egyenletesek, bármennyi is a tényezők száma. A sok lehetséges latin hiperkocka közül jó térkitöltő
+tulajdonságút választunk, például a pontok közötti legkisebb távolság maximalizálásával vagy egy
+diszkrepanciamérték minimalizálásával. Pythonban:
+\begin{lstlisting}
+from scipy.stats import qmc
+sampler = qmc.LatinHypercube(d=3, seed=3, optimization="random-cd")
+X_lhs = 2 * sampler.random(n=20) - 1     # 20 kísérlet kódolt egységekben
+\end{lstlisting}
+
+\begin{example}[CCD és latin hiperkocka]
+Ugyanazt a keretet, 20 kísérletet egy latin hiperkockára fordítjuk, és ugyanazt a kvadratikus modellt
+illesztjük. A kockát lefedő $11\times11\times11$-es tesztrácson az előrejelzés négyzetes középhibája a
+CCD-re $0{,}0071$, az LHS-re $0{,}0072$: kvadratikus modellre a két terv itt egyformán jó. \Azr{fig:doe-lhs}.~ábra mutatja a kísérletek elhelyezésének különbségét. Az LHS egyenletesen lefedi a
+belsőt, és nincsenek ismétlései, így nem tudja becsülni a tiszta hibát. Ez \azr{ch:bo}.~fejezet
+Gauss-folyamat modelljeinek és Bayes-optimalizálásának természetes kezdőterve.
+\end{example}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.75\textwidth]{ch11/ccd_vs_lhs.pdf}
+  \caption{A CCD (balra) és egy 20 kísérletes latin hiperkocka (jobbra) vetülete az $x_1$--$x_2$
+  síkra. A szaggatott négyzet a faktoriális tartomány.}
+  \label{fig:doe-lhs}
+\end{figure}
+
+\section{A terv kiválasztása}\label{sec:doe-choice}
+
+\Azr{tab:doe-choice}.~táblázat összefoglalja, mikor melyik tervet használjuk. A fejezet tervei nem
+használnak mechanisztikus modellt. Ha rendelkezésre áll egy ismeretlen paraméterű modell, például egy
+kinetikai modell, a kísérletek úgy tervezhetők, hogy ezeket a paramétereket a lehető legpontosabban
+becsüljék. Ez \azr{ch:mbdoe}.~fejezet modellalapú kísérlettervezésének tárgya.
+
+\begin{table}[ht]
+\centering
+\caption{A kísérleti terv kiválasztása.}\label{tab:doe-choice}
+\begin{tabularx}{\textwidth}{lXc}
+\toprule
+Cél & Terv & Kísérletek $k=3$-ra \\
+\midrule
+Sok tényező szűrése & Részleges faktoriális (III--IV. rezolúció), Plackett--Burman & 4--8 \\
+Főhatások és kölcsönhatások & Teljes faktoriális centrumpontokkal & $8 + n_C$ \\
+Optimum keresése, kvadratikus modell & Centrális kompozit vagy Box--Behnken & 15--20 \\
+Rugalmas helyettesítő modell, szimulációk & Latin hiperkocka vagy más térkitöltő & $\approx 10k$ \\
+Modellparaméterek becslése & Modellalapú optimális terv (\ref{ch:mbdoe}.~fejezet) & feladatfüggő \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Feladatok megoldással}\label{sec:doe-exercises}
+
+\begin{exercise}[A kitermelés mint válasz][exr:doe-yield]
+Ismételje meg \azr{ex:doe-factorial}.~példát az $Y_C$ kitermeléssel mint válasszal
+(\texttt{VirtualLab(response="yield")})! Szignifikáns-e még a görbültség? Hol van a kitermelés
+optimuma, és miért van bármely tartomány határán?
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} Futtassuk ugyanazt a 12 kísérletet (ugyanazzal a véletlenmaggal és
+sorrenddel), becsüljük a hatásokat, alkalmazzuk a \eqref{eq:doe-curvature} görbültségi tesztet, és
+maximalizáljuk a valódi kitermelést a kockában és egy sokkal tágabb téglatestben.
+\solstep{Számítás} A hatások megváltoznak: most a betáplálási aránynak van a legnagyobb hatása
+($+0{,}087$), ezt követi a $\tau\times T$ kölcsönhatás ($-0{,}071$) és $\tau$ ($+0{,}050$). A
+görbültségi teszt $\bar y_F = 0{,}344$, $\bar y_C = 0{,}393$, $t = -13{,}3$, $p<0{,}001$ eredményt ad,
+ugyanazt a $t$-t, mint a fedezetre. A legnagyobb kitermelés a kockában $Y_C = 0{,}468$ a
+$\tau = 20$~min, $T = 334$~K, $r = 1{,}5$ pontban; a $\tau\le120$~min, $T\ge300$~K, $r\le5$
+téglatestben 0,817 a $\tau = 120$, $r = 5$ sarokban.
+\solstep{Eredmény} A görbültség továbbra is erősen szignifikáns, de a kitermelés optimuma $\tau$ és $r$
+határán van, bármi is a tartomány.
+\solstep{Értelmezés} A \eqref{eq:doe-margin} fedezet csak $\tau$-ban és $r$-ben lineáris tagokban
+különbözik a kitermeléstől. A lineáris tagok átlaga a csúcsokban és a centrumban ugyanaz, így nem
+befolyásolják a görbültségi tesztet, és azonos zaj mellett a $t$-érték is azonos. A görbültség a két
+reakció $T$-függéséből ered. Költségek nélkül több B és hosszabb tartózkodási idő mindig segít, így az
+,,optimum'' bármely tartomány szélére fut. Egy csak a konverziót jutalmazó, korlátozatlan válasz hibás
+célfüggvény: a reaktortérfogat és a reagensfelesleg költségei hozzák létre a belső optimumot.
+\end{solution}
+
+\begin{exercise}[Lapközepes terv][exr:doe-face]
+Cserélje a forgatható CCD-t lapközepes CCD-re ($\alpha = 1$)! Hasonlítsa össze az együtthatók standard
+hibáit és a javasolt munkapontot!
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} A legkisebb négyzetes együtthatók standard hibái
+$\sigma\sqrt{\mathrm{diag}(\mat Z\T\mat Z)^{-1}}$, és csak a tervtől függenek. Számítsuk ki őket mindkét
+20 kísérletes (6 centrumpontos) tervre. Ezután ismételjük meg mindkét kísérleti kampányt 20-szor eltérő
+zajjal, és jegyezzük fel a javasolt pontot és annak valódi fedezetét.
+\solstep{Számítás} $\sigma$ egységekben:
+\begin{center}
+\begin{tabular}{lccccc}
+\toprule
+terv & $\beta_0$ & $\beta_i$ & $\beta_{ii}$ & $\beta_{ij}$ \\
+\midrule
+forgatható, $\alpha = 1{,}682$ & 0,41 & 0,27 & 0,26 & 0,35 \\
+lapközepes, $\alpha = 1$ & 0,34 & 0,32 & 0,60 & 0,35 \\
+\bottomrule
+\end{tabular}
+\end{center}
+A medián javaslat a forgatható tervre $(\SI{16.2}{min}; \SI{336.7}{K}; 1{,}21)$, a lapközepes tervre
+$(\SI{12.6}{min}; \SI{340.8}{K}; 1{,}00)$. Mindkettő medián valódi fedezete 0,273, legrosszabb esetük
+0,262 és 0,263.
+\solstep{Eredmény} A lapközepes terv a négyzetes együtthatókat több mint kétszer pontatlanabbul
+becsli, mert tengelyirányú pontjai közelebb vannak a centrumhoz. A kölcsönhatási együtthatók
+ugyanazok. A javasolt pontok különböznek, de az elért fedezet ugyanaz.
+\solstep{Értelmezés} A görbültséget az méri, milyen messze vannak a tengelyirányú pontok a
+centrumtól. A rövidebb karok gyengébb emelőt adnak. A két terv ugyanannak a gerincnek különböző
+pontjaira jut (\ref{fig:doe-contours}.~ábra), ami ismét mutatja, hogy a fedezet a gerinc mentén
+érzéketlen. A lapközepes terv akkor a helyes választás, ha egy forgatható terv tengelyirányú pontjai
+kilépnének a biztonságos vagy megengedett tartományból, például 4~min alatti tartózkodási időnél.
+\end{solution}
+
+\begin{exercise}[Hány centrumpont kell?][exr:doe-power]
+Növelje a mérési zajt \texttt{noise\_sd=0.03}-ra! Hány centrumpontbeli ismétlés kell ahhoz, hogy a
+görbültséget $p<0{,}01$ szinten kimutassuk?
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} A csúcsok és a centrum átlaga közötti valódi különbség $-0{,}054$. Becsüljük
+kimutatásának valószínűségét (a próba \emph{erejét}) úgy, hogy a faktoriális tervet
+$n_C = 2,\dots,12$ centrumponttal egyenként 400-szor megismételjük.
+\solstep{Számítás} Az erő 2 centrumpontnál 2\,\%, 6-nál 42\,\%, 8-nál 62\,\%, 12-nél 79\,\%
+(\ref{fig:doe-power}.~ábra).
+\solstep{Eredmény} Kb.\ 12--13 centrumpont kell ahhoz, hogy 80\,\% eséllyel kimutassuk a görbültséget
+$p<0{,}01$ szinten, szemben az eredeti zajnál szükséges 4-gyel.
+\solstep{Értelmezés} $n_C$ növelésével két dolog javul: $\bar y_C$ standard hibája csökken, és az
+$s_C$ tiszta hiba becslése több szabadsági fokot kap, ami csökkenti a kritikus $t$-értéket (egy
+szabadsági foknál 63,7, tizenegynél 3,1). Kis $n_C$-nél a második hatás dominál. A zaj
+megháromszorozása nagyjából megháromszorozza a szükséges kísérletszámot. Egy kísérleti kampány előtt
+egy ilyen rövid erőszámítás megmutatja, hogy a tervezett terv egyáltalán képes-e megválaszolni a
+kérdést.
+\end{solution}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.55\textwidth]{ch11/curvature_power.pdf}
+  \caption{A CSTR-fedezet görbültségének kimutatási valószínűsége $2^3$-as tervvel és $n_C$
+  centrumponttal, 0,03 mérési zaj mellett (pontonként 400 szimulált kampány).}
+  \label{fig:doe-power}
+\end{figure}
+
+\begin{exercise}[Legmeredekebb emelkedés rossz kezdőpontból][exr:doe-steepest]
+Induljon a $(\tau, T, r) = (20; 350; 1{,}5)$ sarokból! Elsőrendű tervvel és a legmeredekebb
+emelkedés módszerével közelítse meg az optimumot, és fejezze be egy CCD-vel! Számolja meg a
+kísérleteket, és hasonlítsa össze \azr{ex:doe-ccd}.~példa 20 kísérletével!
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} Futtassunk $2^3$-as tervet három centrumponttal a kezdőpont körül, \azr{tab:doe-factors}.~táblázat fél tartományaival. Illesszünk elsőrendű modellt, és haladjunk
+gradiense mentén 0,5 kódolt egységnyi lépésekben, lépésenként egy kísérlettel, amíg két egymást követő
+lépés nem javít. Ezután futtassunk a legjobb pontra központosított CCD-t (14 + 4 kísérlet), és
+maximalizáljuk az illesztett kvadratikus modellt a kockáján belül.
+\solstep{Számítás} Az elsőrendű együtthatók $(-0{,}047; -0{,}099; -0{,}023)$: mindhárom tényezőt
+csökkenteni kell, főleg a hőmérsékletet. Az út 0,226, 0,262, 0,265, 0,263 és 0,240 értéket ad; a
+legjobb pont 16 kísérlet után $(\SI{16.2}{min}; \SI{336.7}{K}; 1{,}42)$. Az itteni CCD a
+$(\SI{15.0}{min}; \SI{338.3}{K}; 1{,}17)$ pontot javasolja 0,277 valódi fedezettel, szemben a
+kezdőpont 0,162-jével (\ref{fig:doe-steepest}.~ábra).
+\solstep{Eredmény} 34 kísérlet a fedezetet 0,277-re, a 0,278-as valódi optimum 99,6\,\%-ára emeli.
+\solstep{Értelmezés} A megközelítés több kísérletbe kerül, mint \azr{ex:doe-ccd}.~példa 20
+kísérlete, amely jól elhelyezett tartományból indult, de olyan tartományból indul, ahol az üzem
+40\,\%-kal kevesebbet keres, és maga találja meg az utat a gerincre. A ráfordítás nagy része a záró
+CCD-re megy. Az elsőrendű szakasz olcsó, de görbültségi tesztje ($p = 0{,}04$) már jelezte, hogy a
+kezdőpont nincs messze a görbült tartománytól. A tervek ilyen szekvenciális használata, az optimumtól
+távol elsőrendű, közelében másodrendű, \citet{boxwilson1951} eredeti gondolata.
+\end{solution}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.6\textwidth]{ch11/steepest_ascent.pdf}
+  \caption{Legmeredekebb emelkedés a $(20; 350; 1{,}5)$ sarokból, a $\tau$--$T$ síkra vetítve, a
+  valódi fedezet felett $r = 1{,}25$-nél. Piros szaggatott: elsőrendű terv; zöld szaggatott: CCD az út
+  legjobb pontja körül; csillag: végső javaslat.}
+  \label{fig:doe-steepest}
+\end{figure}
+
+\begin{exercise}[Keveredési szerkezet][exr:doe-alias]
+Írja fel egy $x_4 = x_1x_2x_3$ generátorú $2^{4-1}$-es terv keveredési szerkezetét! Mekkora a
+rezolúciója?
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} A generátort $x_4$-gyel szorozva kapjuk a definiáló relációt, majd minden
+hatást megszorzunk vele.
+\solstep{Számítás} $I = x_1x_2x_3x_4$. Ebből
+\begin{align*}
+  x_1 &= x_2x_3x_4, & x_2 &= x_1x_3x_4, & x_3 &= x_1x_2x_4, & x_4 &= x_1x_2x_3,\\
+  x_1x_2 &= x_3x_4, & x_1x_3 &= x_2x_4, & x_1x_4 &= x_2x_3 . &&
+\end{align*}
+A notebook a 8 kísérletes terv oszlopainak összehasonlításával megerősíti ezeket a csoportokat.
+\solstep{Eredmény} A definiáló reláció legrövidebb szava négybetűs, így a terv IV. rezolúciójú.
+\solstep{Értelmezés} A főhatások csak háromtényezős kölcsönhatásokkal keverednek, amelyek általában
+elhanyagolhatók, így tisztán becsülhetők. A kéttényezős kölcsönhatások páronként keverednek. Ha az
+$x_1x_2$ oszlop nagy hatást mutat, négy vagy nyolc kísérletes kiegészítés kell $x_1x_2$ és $x_3x_4$
+megkülönböztetéséhez. Egy negyedik tényezővel bővített CSTR-nél a tervezési döntés része lenne, hogy a
+címkéket úgy válasszuk, hogy $\tau$ és $T$ ne kerüljön párba egymás valószínű partnereivel.
+\end{solution}
+
+\section*{Ajánlott irodalom}
+\addcontentsline{toc}{section}{Ajánlott irodalom}
+\citet{box2005} mérnököknek és kutatóknak írt, olvasmányos bevezetés a kísérlettervezésbe.
+\citet{montgomery2019} a DoE és az ANOVA standard tankönyve, \citet{myers2016} pedig részletesen
+tárgyalja a válaszfelület-módszertant. Az RSM eredeti cikke \citet{boxwilson1951}, a latin hiperkocka
+mintavételt \citet{mckay1979} vezette be.
