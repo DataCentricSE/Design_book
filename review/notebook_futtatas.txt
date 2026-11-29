@@ -1,0 +1,29 @@
+Notebookok futtatása: jupyter nbconvert --execute, cellánként 600 s időkorlát (2026-11-29)
+
+appA_python rc=0 9s
+ch01_introduction rc=0 4s
+ch02_representation rc=0 5s
+ch03_flowsheeting rc=0 5s
+ch04_exercises rc=0 4s
+ch04_linear_programming rc=0 4s
+ch05_duality rc=0 4s
+ch05_exercises rc=0 5s
+ch06_exercises rc=0 7s
+ch06_milp rc=0 4s
+ch07_exercises rc=0 5s
+ch07_nlp rc=0 6s
+ch08_exercises rc=0 10s
+ch08_global rc=0 10s
+ch09_exercises rc=1 799s
+ch09_simulator_optimization rc=0 774s
+ch10_reactor_design rc=0 6s
+ch11_design_of_experiments rc=0 9s
+ch11_exercises rc=0 95s
+ch12_exercises rc=0 11s
+ch12_model_based_doe rc=0 44s
+ch13_bayesian_optimization rc=0 91s
+
+ch09_exercises: rc=1 csak időtúllépés miatt (a 600 s korlátot a dupla gőzáras teljes felsorolás cellája lépte túl), nem kódhiba. Hallgatói gépen ez a cella >10 perc: érdemes durvább rácsot vagy gyorsítótárat használni.
+ch13_exercises: a mentéskor még futott (BO-ismétlések).
+
+A ch06/ch07/ch08 exercise notebookok kimenete egyezik a könyv számaival (PSO-táblázat, Rosenbrock-táblázat, ε-front, fed-batch, infeasible start, skálázás 7/8, extrapoláció).

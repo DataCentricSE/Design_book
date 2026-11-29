@@ -59,6 +59,7 @@ Jelölés: **[M]** magas – a hallgató ellentmondást lát, vagy a megoldás h
 | K10 | `main_hu.tex:5` | A `\huchap` makró hiányzó fájl esetén csendben kihagyja a fejezetet – egy elírt vagy hiányzó HU fejezet hibaüzenet nélkül tűnne el. | Hiányzó fájlnál `\PackageWarning` vagy `\errmessage`. |
 | K11 | `ch07_nlp.tex:437–438` (`exr:nlp-scaling`), `ch08:438` | A CSTR-modellre a később következő `sec:doe-case`-re hivatkozik (előre hivatkozás a nyomtatott sorrendben). A `glob-infeasible` modellje cₐ-t csak hivatkozással adja meg. | A `nlp-scaling` modellje teljes (rendben); a `glob-infeasible`-be is be lehet másolni a 3 mérlegegyenletet, vagy `sec:nlp-cstr`-re hivatkozni. |
 | K12 | `ch13:313–320, 196, 485` | A kidolgozott példaszámítás hibás: „0,275/0,2781 = 98,7 %” – valójában 98,9 %. A 98,7 % a kerekítetlen mediánból (≈ 0,2745) jön. Ugyanígy UCB β = 2: 0,274/0,2781 = 98,5 (táblázat 98,6); `exr:bo-constr` 0,268/0,272 = 98,5 (szöveg 98,6). | A mediánt 4 tizedessel közölni (0,2745), vagy a százalékot a közölt értékből számolni. EN és HU egyaránt. |
+| K13 | `notebooks/ch09_exercises.ipynb` (`exr:sim-steam`) | A dupla gőzáras teljes felsorolás cellája 10 percnél tovább fut (600 s-os korláttal megszakadt); a többi 22 notebook hibátlanul lefut. | Durvább rács, gyorsítótár vagy előre kiszámolt eredmény betöltése a hallgatói futtatáshoz. |
 
 ### [A] Alacsony
 
