@@ -305,10 +305,16 @@ Kapcsolja az eredményt a hurokerősítéshez, és vizsgálja meg általánosan,
 iterációszáma a hurokerősítéstől!
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} A hurokerősítés a szakított áram egy változásának az a hányada, amely egy
-körbejárás után visszatér: $a = \xi_{U4}\,\xi_{U3} = 0{,}6\cdot0{,}9 = 0{,}54$. A kezdeti hiba a
-konvergált visszavezetett áram, $e_0 = a\,1750/(1-a)$, az iterációkat a (\ref{eq:fs-iter}) egyenlet
-becsüli.
+\solstep{Modell} Szakítási változó: a recirkuláció $x = F_{04}$ teljes árama. Egy kör az U1--U2--U4--U3
+hurkon a hurokfüggvényt adja:
+\begin{equation*}
+  x = g(x) = \xi_{U3}\,\xi_{U4}\,(F_{01} + F_{02} + x) = a\,(1750 + x),\qquad
+  a = 0{,}9\cdot0{,}6 = 0{,}54,
+\end{equation*}
+ahol az $a$ hurokerősítés a szakított áram változásának az a hányada, amely egy kör után visszatér.
+Fixpont: $x^* = 1750a/(1 - a)$. Az egyszerű helyettesítés, $x^{(k+1)} = g(x^{(k)})$, hibája $e_{k+1} =
+a\,e_k$, így $e_k = a^ke_0$; üres recirkulációból $e_0 = x^*$, és a (\ref{eq:fs-iter}) egyenlet becsli
+az iterációk számát $\varepsilon = 10^{-6}$ tűréshez.
 \solstep{Számítás} $F_{04} = 0{,}54\cdot1750/0{,}46 = \SI{2054.3}{kg/h}$, így
 $k \approx \ln(10^{-6}/2054)/\ln 0{,}54 = 35$. A notebooknak 35 iteráció kell ($a=0{,}24$-nél 15).
 A Wegstein-módszernek mindkét esetben 3. Ha $a$-t 0,1 és 0,98 között változtatjuk, \azr{fig:fs-gain}.~ábrát kapjuk.
@@ -336,8 +342,15 @@ Próbáljon ki két kezdeti becslést: üres S06-ot, és visszavezetés nélkül
 (S01 + S02).
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} A hurok most U4 $\to$ U3 $\to$ U1 $\to$ U2, a szakítási változó S06, és a
-$g_{06}$ hurokfüggvény erősítése ugyanúgy $0{,}24$, mert ugyanazokat az elosztókat tartalmazza.
+\solstep{Modell} Szakítási változó: $x = F_{06}$. A hurok most U4 $\to$ U3 $\to$ U1 $\to$ U2, a
+hurokfüggvény
+\begin{equation*}
+  x = g_{06}(x) = F_{01} + F_{02} + \xi_{U3}\,\xi_{U4}\,x = 1750 + 0{,}24\,x,\qquad
+  x^* = \frac{1750}{1 - 0{,}24} = 2302{,}6\ \mathrm{kg/h},
+\end{equation*}
+tehát az erősítés, $0{,}24$, ugyanaz, mint S04 szakításakor, mert a hurok ugyanazokat az elosztókat
+tartalmazza. A két kezdeti becslés a kezdeti hibában különbözik: üres S06-nál $e_0 = 2302{,}6$, S01 +
+S02 esetén $e_0 = 2302{,}6 - 1750 = 552{,}6$.
 \solstep{Számítás} A szukcesszív helyettesítésnek üres S06-ból 16, S01 + S02-ből 15 iteráció kell; a
 Wegstein-módszernek mindkét esetben 3. Minden szakítási választás $F_{06} = \SI{2302.6}{kg/h}$-ra
 konvergál.
@@ -355,9 +368,11 @@ S04--S10 áramok $m_{k,j} = F_j w_{k,j}$ komponensáramaira, és oldja meg
 \texttt{np.linalg.solve}-val!
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} Minden készülék lineáris egyenleteket ad a komponensáramokra: a keverő
-$m_{\mathrm{out}} = \sum m_{\mathrm{in}}$, az elosztó $m_{\mathrm{out},n} = \xi_n m_{\mathrm{in}}$.
-Az együtthatómátrix minden komponensre ugyanaz; csak a jobb oldal (a betáplálások) különbözik.
+\solstep{Modell} Ismeretlenek: az S04, \dots, S10 áramok $m_{k,j} = F_jw_{k,j}$ komponensáramai minden
+$k$ = A, B, C komponensre. Minden egység lineáris egyenleteket ad: keverő $m_{\mathrm{ki}} = \sum
+m_{\mathrm{be}}$, elosztó $m_{\mathrm{ki},n} = \xi_nm_{\mathrm{be}}$. Komponensenként ez egy $7\times7$-es
+$\mat M\vect m_k = \vect b_k$ rendszer; az $\mat M$ együtthatómátrix minden komponensre ugyanaz, csak a
+jobb oldal (az $m_{01}, m_{02}, m_{03}$ betáplálások) különbözik.
 \solstep{Számítás} Az ismeretleneket S04, \dots, S10 sorrendbe rendezve a hét egyenlet
 \begin{align*}
   \text{U1: } m_{05} - m_{04} &= m_{01}, & \text{U2: } m_{06} - m_{05} &= m_{02}, &
@@ -381,10 +396,12 @@ U2 után egy fűtőt építenek be, amely S06 hőmérsékletét \SI{20}{K}-nel e
 változnak? Mennyivel nő a termékek hőmérséklete, és mekkora a hőteljesítmény?
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} A fűtő egy új készülék $F_\mathrm{out} = F_\mathrm{in}$,
-$w_\mathrm{out} = w_\mathrm{in}$, $T_\mathrm{out} = T_\mathrm{in} + \Delta T$ mérlegekkel és
-$Q = F c_p \Delta T$ hőteljesítménnyel. A hálózat tömeg- és komponensmérlegei nem változnak, csak az
-entalpiamérleg.
+\solstep{Modell} A fűtő egy új egység az $F_\mathrm{ki} = F_\mathrm{be}$, $w_\mathrm{ki} = w_\mathrm{be}$,
+$T_\mathrm{ki} = T_\mathrm{be} + \Delta T$ ($\Delta T = 20$~K) mérlegekkel és a $Q = Fc_p\Delta T$
+hőteljesítménnyel. A hálózat tömeg- és komponensmérlegei nem változnak, csak az entalpiamérleg. Egyenlő
+hőkapacitások mellett a keverők hőmérséklete áramokkal súlyozott átlag, így a hőmérséklet
+hurokegyenletének erősítése ugyanaz, $a = 0{,}24$, mint az áramé: $T_{06} = T_{\mathrm{kev}} + \Delta T$,
+ahol a keverő S04-en keresztül S06 entalpiaáramának $a$ hányadát kapja vissza.
 \solstep{Számítás} A hurkot a fűtővel megoldva $T_{04} = T_{09} = \SI{395.6}{K}$ (korábban 369,3),
 a fűtő belépő hőmérséklete \SI{375.6}{K}, $T_{10} = \SI{372.4}{K}$ (korábban 354,7). A
 hőteljesítmény $Q = 2302{,}6\cdot3{,}890\cdot20/3600 = \SI{49.8}{kW}$.
@@ -403,8 +420,13 @@ Az S04 tömegáramára a hurokfüggvény $g(x) = 0{,}24\,(1750 + x)$. $x^{(0)} =
 egy szukcesszív helyettesítési, majd egy Wegstein-lépést!
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} A szukcesszív helyettesítés $x^{(1)} = g(x^{(0)})$-t adja. A Wegstein-módszer
-a két pont közötti meredekséggel extrapolál.
+\solstep{Modell} Fixpont-feladat S04 teljes áramára: $x = g(x) = 0{,}24\,(1750 + x)$. Egyszerű
+helyettesítés: $x^{(k+1)} = g(x^{(k)})$. Wegstein-módszer: az utolsó két pontból az $s$ szelőmeredekség
+és a $q$ gyorsítási tényező:
+\begin{equation*}
+  s = \frac{g(x^{(k)}) - g(x^{(k-1)})}{x^{(k)} - x^{(k-1)}},\qquad q = \frac{s}{s - 1},\qquad
+  x^{(k+1)} = q\,x^{(k)} + (1 - q)\,g(x^{(k)}) .
+\end{equation*}
 \solstep{Számítás} $x^{(1)} = g(0) = 420$, $g(420) = 520{,}8$; a meredekség
 $s = (520{,}8 - 420)/(420 - 0) = 0{,}24$; $q = s/(s-1) = -0{,}3158$;
 $x^{(2)} = q\,x^{(1)} + (1-q)\,g(x^{(1)}) = -0{,}3158\cdot420 + 1{,}3158\cdot520{,}8 = 552{,}6$.

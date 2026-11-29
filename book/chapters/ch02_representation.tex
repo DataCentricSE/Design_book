@@ -391,10 +391,14 @@ $F_1 = 100$ and $F_2 = 50$~kg/h, the separator sends 80\,\% of $s_4$ to $s_5$, a
 10\,\% of $s_5$. Compute all stream flows from $\mat A\vect F = \vect 0$.
 \end{exercise}
 \begin{solution}
-\solstep{Approach} Units M, R, Se, P; streams $s_1,\dots,s_8$. Write a $+1$ where a stream enters a
-unit and a $-1$ where it leaves; the adjacency matrix has a 1 for each internal stream; the cycle
-is the closed path through the units. For (b) the four mass balances $\mat A\vect F=\vect 0$ are
-completed by four specifications.
+\solstep{Model} Units M, R, Se, P; streams $s_1,\dots,s_8$. Incidence matrix $\mat A$ (units
+$\times$ streams): $A_{ij} = +1$ if stream $j$ enters unit $i$, $-1$ if it leaves, 0 otherwise.
+Adjacency matrix $\mat N$ (units $\times$ units): $N_{ik} = 1$ if a stream goes from unit $i$ to unit
+$k$. Cycle vector $\vect c$: 1 for the streams on the closed path. For (b), the total mass balances
+$\mat A\vect F = \vect 0$ give four equations in eight flows; the four specifications are
+\begin{equation*}
+  F_1 = 100,\qquad F_2 = 50,\qquad F_5 = 0.8\,F_4,\qquad F_8 = 0.1\,F_5\quad[\mathrm{kg/h}].
+\end{equation*}
 \solstep{Calculation}
 \begin{equation*}
 \mat A = \bordermatrix{ & s_1 & s_2 & s_3 & s_4 & s_5 & s_6 & s_7 & s_8 \cr
@@ -426,8 +430,14 @@ Compute $\mat N^k$, $k = 1,\dots,6$, for \cref{ex:repr-mrs} and interpret the di
 changes with the purge splitter of \cref{exr:repr-purge}?
 \end{exercise}
 \begin{solution}
-\solstep{Approach} $(\mat N^k)_{ij}$ counts the paths of length $k$ from unit $i$ to unit $j$, so a
-non-zero diagonal element means that a unit can be reached from itself in $k$ steps.
+\solstep{Model} The adjacency matrix of the loop M $\to$ R $\to$ Se $\to$ M of \cref{ex:repr-mrs},
+\begin{equation*}
+  \mat N = \begin{bmatrix} 0 & 1 & 0\\ 0 & 0 & 1\\ 1 & 0 & 0\end{bmatrix}\quad(\text{rows and columns
+  M, R, Se}).
+\end{equation*}
+$(\mat N^k)_{ij}$ counts the paths of length $k$ from unit $i$ to unit $j$, so a non-zero diagonal
+element $(\mat N^k)_{ii}$ means that unit $i$ can be reached from itself in $k$ steps, i.e.\ lies on a
+closed path of length $k$.
 \solstep{Calculation} $\mat N$ is a cyclic permutation matrix, so $\mat N^2$ is the permutation
 M$\to$Se, R$\to$M, Se$\to$R, and $\mat N^3 = \mat I$. The diagonal is zero for $k=1,2,4,5$ and
 $(1,1,1)$ for $k=3$ and $k=6$; the trace is 3 for $k=3$ and 6.
@@ -446,8 +456,15 @@ volatility), and the distinct columns of their superstructure. Check the count w
 \cref{eq:repr-seq}.
 \end{exercise}
 \begin{solution}
-\solstep{Approach} The first column splits ABCD at one of three places; each product with more than
-one component is split recursively.
+\solstep{Model} A simple sharp column splits a group of components that are adjacent in volatility
+into a lighter and a heavier part; a sequence is a recursive splitting of ABCD until every product
+is pure. The counts follow from \cref{eq:repr-seq} and from the number of distinct sub-groups and
+splits:
+\begin{equation*}
+  S_n = \frac{[2(n - 1)]!}{n!\,(n - 1)!},\qquad T_n = \frac{(n - 1)\,n\,(n + 1)}{6}.
+\end{equation*}
+The first column splits ABCD at one of three places; each product with more than one component is
+split recursively.
 \solstep{Calculation} First split A/BCD: BCD can be split as B/CD then C/D, or BC/D then B/C
 (2 sequences). First split AB/CD: A/B and C/D (1 sequence). First split ABC/D: 2 sequences, as for
 A/BCD. The five sequences are
@@ -508,9 +525,11 @@ calculation order.
 \label{fig:repr-hda}
 \end{figure}
 \begin{solution}
-\solstep{Approach} Build the graph from the stream list (environment omitted), enumerate the
-elementary cycles, compute the strongly connected components, then search the smallest set of
-streams whose removal leaves an acyclic graph, and sort it topologically.
+\solstep{Model} A directed graph $G = (V, E)$: the units are the vertices, the streams the edges
+(feeds and products to the environment are omitted). Four graph problems are solved in turn:
+(a) enumerate the elementary cycles; (b) find the strongly connected components (the partition);
+(c) find a minimum tear set, the smallest set of edges that contains at least one edge of every
+cycle; (d) sort the graph without the tear edges topologically.
 \solstep{Calculation} Two cycles exist:
 $c_1$: M--H--R--F--P--C--M (streams $s_3,s_4,s_5,s_6,s_8,s_9$, the gas recycle) and
 $c_2$: M--H--R--F--S--B--T--M (streams $s_3,s_4,s_5,s_{10},s_{12},s_{14},s_{15}$, the liquid
@@ -536,8 +555,10 @@ F$\to$G, $a_{11}$ G$\to$H, $a_{12}$ (product of H) and $a_{13}$ B$\to$G. Partiti
 choose minimum tear streams and give the calculation order.
 \end{exercise}
 \begin{solution}
-\solstep{Approach} Cycles first, then strongly connected components (\cref{fig:repr-partition}),
-then tearing inside each block separately.
+\solstep{Model} The directed graph of units A--H and streams $a_2,\dots,a_{11}, a_{13}$. Method:
+elementary cycles first, then strongly connected components (\cref{fig:repr-partition}), then a
+minimum tear set inside each component separately, and finally the topological order of the
+components and of the units within each torn component.
 \solstep{Calculation} The cycles are A--B--C, D--E--F and D--E. The strongly connected components
 in topological order are \{A, B, C\}, \{D, E, F\}, \{G\}, \{H\}. Block 1 has one cycle; any of
 $a_2, a_3, a_4$ opens it. Block 2 has two cycles that share $a_6$ (D$\to$E), so tearing $a_6$
@@ -558,9 +579,11 @@ streams with as many stages? (b) How many complete flowsheets does the decision 
 \cref{fig:repr-tree} represent?
 \end{exercise}
 \begin{solution}
-\solstep{Approach} Each candidate exchanger is a binary existence decision, so $k$ candidates give
-at most $2^k$ structures. In a decision tree the leaves are counted by multiplying the options
-along each branch.
+\solstep{Model} Each candidate exchanger is a binary existence variable $y\in\{0, 1\}$, so $k$
+candidates give at most $2^k$ structures. In the stagewise superstructure with $N_H$ hot streams,
+$N_C$ cold streams and $K$ stages, $k = N_HN_CK$ process exchangers plus $N_H + N_C$ utility
+exchangers. In a decision tree the leaves are counted by multiplying the numbers of options along
+each branch and adding the branches.
 \solstep{Calculation} (a) $2\cdot2\cdot2 = 8$ process exchangers give $2^8 = 256$ structures; with
 two coolers and two heaters, $2^{12} = 4096$. With $N_H = N_C = K = 3$, $k = 27 + 6 = 33$ and
 $2^{33} \approx 8.6\times10^9$; with 5 streams $k = 135$, $2^{135}\approx 4\times10^{40}$; with 10

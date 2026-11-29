@@ -303,9 +303,16 @@ result to the loop gain, and examine how the iteration count of both methods dep
 gain in general.
 \end{exercise}
 \begin{solution}
-\solstep{Approach} The loop gain is the fraction of a change in the tear stream that comes back
-after one pass: $a = \xi_{U4}\,\xi_{U3} = 0.6\cdot0.9 = 0.54$. The initial error is the converged
-recycle, $e_0 = a\,1750/(1-a)$, and \cref{eq:fs-iter} estimates the iterations.
+\solstep{Model} Tear variable: the total flow $x = F_{04}$ of the recycle. One pass around the loop
+U1--U2--U4--U3 gives the loop function
+\begin{equation*}
+  x = g(x) = \xi_{U3}\,\xi_{U4}\,(F_{01} + F_{02} + x) = a\,(1750 + x),\qquad
+  a = 0.9\cdot0.6 = 0.54,
+\end{equation*}
+where $a$, the loop gain, is the fraction of a change in the tear stream that comes back after one
+pass. Fixed point: $x^* = 1750a/(1 - a)$. Successive substitution $x^{(k+1)} = g(x^{(k)})$ has the
+error $e_{k+1} = a\,e_k$, so $e_k = a^ke_0$; from an empty recycle $e_0 = x^*$, and
+\cref{eq:fs-iter} estimates the number of iterations for the tolerance $\varepsilon = 10^{-6}$.
 \solstep{Calculation} $F_{04} = 0.54\cdot1750/0.46 = \SI{2054.3}{kg/h}$, so
 $k \approx \ln(10^{-6}/2054)/\ln 0.54 = 35$. The notebook needs 35 iterations (15 for $a=0.24$).
 Wegstein needs 3 in both cases. Varying $a$ from 0.1 to 0.98 gives \cref{fig:fs-gain}.
@@ -331,8 +338,15 @@ Tear S06 instead of S04 in \cref{ex:fs-recycle}. Does the number of iterations c
 initial guesses: an empty S06, and S06 calculated as if there were no recycle (S01 + S02).
 \end{exercise}
 \begin{solution}
-\solstep{Approach} The loop is now U4 $\to$ U3 $\to$ U1 $\to$ U2, the tear variable is S06, and the
-loop function $g_{06}$ has the same gain $0.24$, because it contains the same splitters.
+\solstep{Model} Tear variable: $x = F_{06}$. The loop is now U4 $\to$ U3 $\to$ U1 $\to$ U2, with the
+loop function
+\begin{equation*}
+  x = g_{06}(x) = F_{01} + F_{02} + \xi_{U3}\,\xi_{U4}\,x = 1750 + 0.24\,x,\qquad
+  x^* = \frac{1750}{1 - 0.24} = 2302.6\ \mathrm{kg/h},
+\end{equation*}
+so the gain, $0.24$, is the same as with S04 torn, because the loop contains the same splitters. The
+two initial guesses differ in the initial error: $e_0 = 2302.6$ for an empty S06, $e_0 = 2302.6 - 1750
+= 552.6$ for S01 + S02.
 \solstep{Calculation} Successive substitution needs 16 iterations from an empty S06 and 15 from
 S01 + S02; Wegstein needs 3 in both cases. All tear choices converge to $F_{06} =
 \SI{2302.6}{kg/h}$.
@@ -350,10 +364,11 @@ component flows $m_{k,j} = F_j w_{k,j}$ of the streams S04--S10, and solve it wi
 \texttt{np.linalg.solve}.
 \end{exercise}
 \begin{solution}
-\solstep{Approach} Every unit gives linear equations in the component flows: a mixer
-$m_{\mathrm{out}} = \sum m_{\mathrm{in}}$, a splitter $m_{\mathrm{out},n} = \xi_n
-m_{\mathrm{in}}$. The coefficient matrix is the same for all components; only the right-hand side
-(the feeds) differs.
+\solstep{Model} Unknowns: the component flows $m_{k,j} = F_jw_{k,j}$ of the streams $j$ = S04, \dots,
+S10 for each component $k$ = A, B, C. Every unit gives linear equations: a mixer $m_{\mathrm{out}} =
+\sum m_{\mathrm{in}}$, a splitter $m_{\mathrm{out},n} = \xi_nm_{\mathrm{in}}$. For each component this
+is a $7\times7$ system $\mat M\vect m_k = \vect b_k$; the coefficient matrix $\mat M$ is the same for
+all components, only the right-hand side (the feeds $m_{01}, m_{02}, m_{03}$) differs.
 \solstep{Calculation} With the unknowns ordered S04, \dots, S10, the seven equations are
 \begin{align*}
   \text{U1: } m_{05} - m_{04} &= m_{01}, & \text{U2: } m_{06} - m_{05} &= m_{02}, &
@@ -377,10 +392,13 @@ A heater is installed after U2 that raises the temperature of S06 by \SI{20}{K}.
 change? How much do the product temperatures rise, and what is the heat duty?
 \end{exercise}
 \begin{solution}
-\solstep{Approach} The heater adds one unit with the balances $F_\mathrm{out} = F_\mathrm{in}$,
-$w_\mathrm{out} = w_\mathrm{in}$, $T_\mathrm{out} = T_\mathrm{in} + \Delta T$ and the duty $Q =
-F c_p \Delta T$. The mass and component balances of the network do not change; only the enthalpy
-balance does.
+\solstep{Model} The heater adds one unit with the balances $F_\mathrm{out} = F_\mathrm{in}$,
+$w_\mathrm{out} = w_\mathrm{in}$, $T_\mathrm{out} = T_\mathrm{in} + \Delta T$ ($\Delta T = 20$~K) and
+the duty $Q = Fc_p\Delta T$. The mass and component balances of the network do not change; only the
+enthalpy balance does. With equal heat capacities the mixer temperatures are flow-weighted means, so
+the loop equation for the temperature has the same gain $a = 0.24$ as the flow:
+$T_{06} = T_{\mathrm{mix}} + \Delta T$, where the mixer receives the fraction $a$ of the enthalpy flow
+of S06 back through S04.
 \solstep{Calculation} Solving the loop with the heater gives $T_{04} = T_{09} = \SI{395.6}{K}$ (was
 369.3), the heater inlet \SI{375.6}{K} and $T_{10} = \SI{372.4}{K}$ (was 354.7). The duty is
 $Q = 2302.6\cdot3.890\cdot20/3600 = \SI{49.8}{kW}$.
@@ -399,8 +417,13 @@ For the total flow of S04, the loop function is $g(x) = 0.24\,(1750 + x)$. Start
 = 0$, make one successive-substitution step and then one Wegstein step.
 \end{exercise}
 \begin{solution}
-\solstep{Approach} Successive substitution gives $x^{(1)} = g(x^{(0)})$. Wegstein uses the slope
-between the two points to extrapolate.
+\solstep{Model} Fixed-point problem for the total flow of S04: $x = g(x) = 0.24\,(1750 + x)$.
+Successive substitution: $x^{(k+1)} = g(x^{(k)})$. Wegstein: from the last two points, the secant
+slope $s$ and the acceleration factor $q$,
+\begin{equation*}
+  s = \frac{g(x^{(k)}) - g(x^{(k-1)})}{x^{(k)} - x^{(k-1)}},\qquad q = \frac{s}{s - 1},\qquad
+  x^{(k+1)} = q\,x^{(k)} + (1 - q)\,g(x^{(k)}) .
+\end{equation*}
 \solstep{Calculation} $x^{(1)} = g(0) = 420$, $g(420) = 520.8$; slope $s = (520.8 - 420)/(420 - 0) =
 0.24$; $q = s/(s-1) = -0.3158$;
 $x^{(2)} = q\,x^{(1)} + (1-q)\,g(x^{(1)}) = -0.3158\cdot420 + 1.3158\cdot520.8 = 552.6$.

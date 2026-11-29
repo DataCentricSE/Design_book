@@ -392,10 +392,14 @@ szomszédsági és körmátrixot! (b) A betáplálások $F_1 = 100$ és $F_2 = 5
 $\mat A\vect F = \vect 0$-ból!
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} Készülékek: M, R, Se, P; áramok: $s_1,\dots,s_8$. Ahol áram lép be egy
-készülékbe, $+1$-et, ahol kilép, $-1$-et írunk; a szomszédsági mátrixban minden belső áramnak egy 1
-felel meg; a kör a készülékeken átmenő zárt út. A (b) részben a négy $\mat A\vect F=\vect 0$
-anyagmérleget négy specifikáció egészíti ki.
+\solstep{Modell} Egységek: M, R, Se, P; áramok: $s_1,\dots,s_8$. Incidenciamátrix $\mat A$ (egységek
+$\times$ áramok): $A_{ij} = +1$, ha a $j$ áram belép az $i$ egységbe, $-1$, ha kilép, egyébként 0.
+Szomszédsági mátrix $\mat N$ (egységek $\times$ egységek): $N_{ik} = 1$, ha áram megy az $i$ egységből
+a $k$-ba. Körvektor $\vect c$: 1 a zárt út áramainál. A (b) részben az $\mat A\vect F = \vect 0$
+össztömegmérlegek nyolc áramra négy egyenletet adnak; a négy előírás
+\begin{equation*}
+  F_1 = 100,\qquad F_2 = 50,\qquad F_5 = 0{,}8\,F_4,\qquad F_8 = 0{,}1\,F_5\quad[\mathrm{kg/h}].
+\end{equation*}
 \solstep{Számítás}
 \begin{equation*}
 \mat A = \bordermatrix{ & s_1 & s_2 & s_3 & s_4 & s_5 & s_6 & s_7 & s_8 \cr
@@ -427,9 +431,14 @@ Számítsa ki $\mat N^k$-t ($k = 1,\dots,6$) \azr{ex:repr-mrs}.~példára, és �
 változik \azr{exr:repr-purge}.~feladat lefúvató elosztójával?
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} $(\mat N^k)_{ij}$ az $i$-edik készüléktől a $j$-edikig vezető $k$ hosszúságú
-utakat számolja, így egy nem nulla főátlóbeli elem azt jelenti, hogy a készülék $k$ lépésben
-önmagából elérhető.
+\solstep{Modell} \Azr{ex:repr-mrs}.~példa M $\to$ R $\to$ Se $\to$ M hurkának szomszédsági mátrixa:
+\begin{equation*}
+  \mat N = \begin{bmatrix} 0 & 1 & 0\\ 0 & 0 & 1\\ 1 & 0 & 0\end{bmatrix}\quad(\text{sorok és
+  oszlopok: M, R, Se}).
+\end{equation*}
+$(\mat N^k)_{ij}$ az $i$ egységből a $j$ egységbe vezető $k$ hosszú utakat számolja, így egy nem nulla
+$(\mat N^k)_{ii}$ átlóelem azt jelenti, hogy az $i$ egység $k$ lépésben önmagából elérhető, azaz egy $k$
+hosszú zárt úton fekszik.
 \solstep{Számítás} $\mat N$ ciklikus permutációs mátrix, így $\mat N^2$ az M$\to$Se, R$\to$M,
 Se$\to$R permutáció, és $\mat N^3 = \mat I$. A főátló $k=1,2,4,5$ esetén nulla, $k=3$ és $k=6$ esetén
 $(1,1,1)$; a nyom $k=3$-ra 3, $k=6$-ra is 3.
@@ -448,8 +457,15 @@ kolonnáinak összes sorrendjét és szuperstruktúrájuk különböző kolonná
 (\ref{eq:repr-seq}) egyenlettel!
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} Az első kolonna ABCD-t három helyen vághatja el; minden egynél több komponensű
-terméket rekurzívan tovább bontunk.
+\solstep{Modell} Egy egyszerű, éles elválasztású kolonna az illékonyság szerint szomszédos
+komponensek egy csoportját egy könnyebb és egy nehezebb részre bontja; egy sorrend az ABCD rekurzív
+felbontása, amíg minden termék tiszta. A darabszámok a (\ref{eq:repr-seq}) egyenletből és a különböző
+részcsoportok és vágások számából adódnak:
+\begin{equation*}
+  S_n = \frac{[2(n - 1)]!}{n!\,(n - 1)!},\qquad T_n = \frac{(n - 1)\,n\,(n + 1)}{6}.
+\end{equation*}
+Az első kolonna az ABCD-t három helyen vághatja; minden egynél több komponensű terméket rekurzívan
+tovább bontunk.
 \solstep{Számítás} Első vágás A/BCD: BCD bontható B/CD, majd C/D, vagy BC/D, majd B/C szerint
 (2 sorrend). Első vágás AB/CD: A/B és C/D (1 sorrend). Első vágás ABC/D: 2 sorrend, mint A/BCD-nél.
 Az öt sorrend:
@@ -510,9 +526,11 @@ partíciót, (c) a minimális szakítási halmazokat és (d) egy számítási so
 \label{fig:repr-hda}
 \end{figure}
 \begin{solution}
-\solstep{Megközelítés} Felépítjük a gráfot az áramlistából (a környezet nélkül), felsoroljuk az elemi
-köröket, kiszámítjuk az erősen összefüggő komponenseket, majd megkeressük azt a legkisebb
-áramhalmazt, amelynek eltávolítása után a gráf körmentes, végül topologikusan rendezzük.
+\solstep{Modell} Irányított gráf, $G = (V, E)$: az egységek a csúcsok, az áramok az élek (a környezetbe
+menő és onnan jövő áramokat elhagyjuk). Négy gráfelméleti feladatot oldunk meg egymás után: (a) az
+elemi körök felsorolása; (b) az erősen összefüggő komponensek meghatározása (a partíció); (c) egy
+minimális szakítóhalmaz, azaz az élek legkisebb olyan halmaza, amely minden körből legalább egy élt
+tartalmaz; (d) a szakítóélek nélküli gráf topologikus rendezése.
 \solstep{Számítás} Két kör van:
 $c_1$: M--H--R--F--P--C--M ($s_3,s_4,s_5,s_6,s_8,s_9$ áramok, a gázvisszavezetés) és
 $c_2$: M--H--R--F--S--B--T--M ($s_3,s_4,s_5,s_{10},s_{12},s_{14},s_{15}$ áramok, a
@@ -540,8 +558,10 @@ Particionálja a folyamatábrát, válasszon minimális számú szakított áram
 sorrendet!
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} Először a körök, majd az erősen összefüggő komponensek
-(\ref{fig:repr-partition}.~ábra), végül a szakítás minden blokkon belül külön.
+\solstep{Modell} Az A--H egységek és az $a_2,\dots,a_{11}, a_{13}$ áramok irányított gráfja. Módszer:
+előbb az elemi körök, majd az erősen összefüggő komponensek (\ref{fig:repr-partition}.~ábra), ezután
+minden komponensen belül külön egy minimális szakítóhalmaz, végül a komponensek és a szakított
+komponenseken belüli egységek topologikus sorrendje.
 \solstep{Számítás} A körök: A--B--C, D--E--F és D--E. Az erősen összefüggő komponensek topologikus
 sorrendben: \{A, B, C\}, \{D, E, F\}, \{G\}, \{H\}. Az 1.~blokkban egy kör van; $a_2, a_3, a_4$
 bármelyike felnyitja. A 2.~blokk két köre közös $a_6$ (D$\to$E) élen osztozik, így $a_6$ szakítása
@@ -561,9 +581,11 @@ segédhőcserélő nélkül és velük? Hogyan nő a szám 3, 5 és 10 meleg és
 fokozat esetén? (b) Hány teljes folyamatábrát ábrázol \azr{fig:repr-tree}.~ábra döntési fája?
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} Minden jelölt hőcserélő egy bináris létezési döntés, így $k$ jelölt legfeljebb
-$2^k$ struktúrát ad. Egy döntési fában a leveleket az egyes ágak menti lehetőségek szorzatával
-számoljuk.
+\solstep{Modell} Minden jelölt hőcserélő egy $y\in\{0, 1\}$ bináris létezési változó, így $k$ jelölt
+legfeljebb $2^k$ struktúrát ad. A fokozatos szuperstruktúrában $N_H$ meleg árammal, $N_C$ hideg árammal
+és $K$ fokozattal $k = N_HN_CK$ technológiai hőcserélő és $N_H + N_C$ segédenergia-hőcserélő van.
+Döntési fában a leveleket úgy számoljuk meg, hogy az ágak mentén összeszorozzuk a lehetőségek számát, és
+az ágakat összeadjuk.
 \solstep{Számítás} (a) $2\cdot2\cdot2 = 8$ technológiai hőcserélő $2^8 = 256$ struktúrát ad; két
 hűtővel és két fűtővel $2^{12} = 4096$-ot. $N_H = N_C = K = 3$ esetén $k = 27 + 6 = 33$ és
 $2^{33} \approx 8{,}6\times10^9$; 5 árammal $k = 135$, $2^{135}\approx 4\times10^{40}$; 10 árammal

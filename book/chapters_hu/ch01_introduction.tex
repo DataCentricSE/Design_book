@@ -896,9 +896,16 @@ a minimax sajnálat szerinti döntést, (b) határozza meg a várható érték s
 $P(s) = (0{,}2;\ 0{,}3;\ 0{,}5)$ valószínűségek mellett!
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} A $d_i$ döntés sajnálata az $s_j$ helyzetben a $j$-edik oszlop legjobb
-kifizetése mínusz $V_{ij}$. Az oszlopmaximumok 4, 5 és $-1$.
-\solstep{Számítás} (a) Sajnálatok: $d_1$: $(4-4;\ 5-4;\ -1+2) = (0;\ 1;\ 1)$; $d_2$: $(4;\ 2;\ 0)$;
+\solstep{Modell} Döntések: $d_1, d_2, d_3$; helyzetek: $s_1, s_2, s_3$; a kifizetési mátrix
+\begin{equation*}
+  \mat V = \begin{bmatrix} 4 & 4 & -2\\ 0 & 3 & -1\\ 1 & 5 & -3\end{bmatrix}\quad
+  (\text{sorok: } d_i,\ \text{oszlopok: } s_j).
+\end{equation*}
+Sajnálat: $R_{ij} = \max_kV_{kj} - V_{ij}$, a veszteség az $s_j$ helyzetben legjobb döntéshez képest.
+Minimax sajnálat (Savage): $\min_i\max_jR_{ij}$. Várható érték (Bayes): $\max_i\sum_jP(s_j)V_{ij}$,
+$P(s) = (0{,}2;\ 0{,}3;\ 0{,}5)$.
+\solstep{Számítás} Az oszlopmaximumok 4, 5 és $-1$.
+(a) Sajnálatok: $d_1$: $(4-4;\ 5-4;\ -1+2) = (0;\ 1;\ 1)$; $d_2$: $(4;\ 2;\ 0)$;
 $d_3$: $(3;\ 0;\ 2)$. A legnagyobb sajnálatok 1, 4 és 3, így a minimax sajnálat $d_1$-et választja.
 (b) $E[V(d_1)] = 0{,}2\cdot4 + 0{,}3\cdot4 + 0{,}5\cdot(-2) = 1{,}0$,
 $E[V(d_2)] = 0 + 0{,}9 - 0{,}5 = 0{,}4$, $E[V(d_3)] = 0{,}2 + 1{,}5 - 1{,}5 = 0{,}2$.
@@ -1006,9 +1013,15 @@ részesítsük előnyben; (c) a refluxarány a minimális 1,2--1,3-szorosa legye
 ellenőrzik ezeket, és mire jutnak?
 \end{exercise}
 \begin{solution}
+\solstep{Modell} Minden heurisztika egy olyan optimalizálási vagy tervezési feladat megoldásáról tett
+állítás, amelyet modellel ki lehet számítani: (a) $N$ egyforma, elsőrendű CSTR teljes térfogata,
+$NV_N = N\frac Qk[(1 - X)^{-1/N} - 1]$, a $V_{\mathrm{PFR}} = -\frac Qk\ln(1 - X)$ csőreaktor-térfogathoz
+képest; (b) a direkt és az indirekt sorrend TAC-ja; (c) a TAC-optimális kolonna refluxaránya
+$R_{\min}$-hez viszonyítva.
 \solstep{(a)} A reaktortervezési fejezet kaszkádpéldája (\ref{ex:reac-cascade}.~példa) kiszámítja
-$N$ tartály térfogatát 95\,\%-os konverzióhoz: öt tartályhoz \SI{41}{m^3} kell, szemben a csőreaktor
-\SI{30}{m^3}-ével, tíz tartályhoz még mindig \SI{35}{m^3}. A heurisztika a térfogatra elfogadható
+$N$ tartály térfogatát 95\,\%-os konverzióhoz ($k = 0{,}1$~min$^{-1}$, $Q = 1$~m$^3$/min): öt
+tartályhoz $5\cdot10\,(20^{1/5} - 1) = \SI{41}{m^3}$ kell, szemben a csőreaktor $-10\ln0{,}05 =
+\SI{30}{m^3}$ térfogatával, tíz tartályhoz még mindig \SI{35}{m^3}. A heurisztika a térfogatra elfogadható
 közelítés, de tartályonkénti fix költséggel a költségoptimum csak két tartály.
 \solstep{(b)} A szimulátoros fejezet BTX-vizsgálata (\ref{ch:sim}.~fejezet) megerősíti a
 heurisztikát: a direkt sorrend 13\,\%-kal olcsóbb, mert az indirekt sorrend első kolonnájában a
@@ -1024,6 +1037,9 @@ dominál, megerősíti.
 Egy 3~M\$-os projekt három változatát előzetes becslés szintjéig dolgozzák ki. \Azr{sec:intro-design}.~szakasz táblázata alapján mennyibe kerül ez, és milyen pontosságot kapunk?
 \end{exercise}
 \begin{solution}
+\solstep{Modell} A vizsgálat költsége $=$ (változatok száma) $\times$ (egy, az adott osztályba tartozó
+becslés költsége a projekt méreténél), \azr{sec:intro-design}.~szakasz táblázatából; részaránya a
+költségvetésben $=$ a vizsgálat költsége / a projekt költsége; a pontosság a becslési osztályé.
 \solstep{Számítás} Egy 1--5~M\$-os projekt előzetes becslése 30--60~k\$, így három becslés
 90--180~k\$, azaz a projekt költségvetésének 3--6\,\%-a, és mindegyik pontossága kb.\ $\pm12\,\%$.
 \solstep{Értelmezés} Ha a változatok költsége kb.\ 12\,\%-nál kevésbé tér el, a becslések nem tudják
