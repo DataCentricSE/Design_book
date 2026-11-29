@@ -1,0 +1,424 @@
+\chapter{Egészértékű és vegyes egészértékű programozás szerkezetoptimalizáláshoz}\label{ch:milp}
+\chaptermark{Egészértékű és vegyes egészértékű programozás}
+
+\begin{objectives}
+A fejezet feldolgozása után képes lesz
+\begin{itemize}
+  \item diszkrét döntéseket és logikai feltételeket bináris változókkal modellezni;
+  \item elmagyarázni a korlátozás és szétválasztás módszerét, és egy kis feladaton kézzel
+        végrehajtani;
+  \item létezési változókkal és nagy-M feltételekkel ki- és bekapcsolni készülékeket;
+  \item fix és változó részből álló költségfüggvényeket linearizálni;
+  \item egy folyamathálózat-szintézis feladatot MILP-ként megfogalmazni és Pythonban megoldani.
+\end{itemize}
+\end{objectives}
+
+\begin{notebook}{notebooks/ch06\_milp.ipynb}
+Korlátozás és szétválasztás kézzel és a \texttt{scipy.optimize.milp} függvénnyel, hátizsákfeladat
+logikai feltételekkel, reaktorválasztás létezési változókkal és egy folyamathálózat-szintézis
+feladat. A fejezet végi feladatok kidolgozott megoldásai a \texttt{notebooks/ch06\_exercises.ipynb}
+fájlban vannak.
+\end{notebook}
+
+\section{Egészértékű változók és logikai feltételek}\label{sec:milp-logic}
+
+Sok tervezési döntés diszkrét. Egy készülék megépül vagy nem; egy kolonna tányérszáma egész; egy
+szivattyú három szabványos méret egyike. A \emph{vegyes egészértékű lineáris program} (MILP) olyan
+LP, amelyben egyes változóknak egész értéket kell felvenniük:
+\begin{equation}\label{eq:milp}
+  \min_{\vect x, \vect y}\; \vect c\T\vect x + \vect d\T\vect y \quad\text{f.h.}\quad
+  \mat A\vect x + \mat E\vect y\le\vect b,\quad \vect x\ge\vect 0,\quad
+  \vect y\in\{0,1\}^q .
+\end{equation}
+A tervezésben a bináris változók a leggyakoribb egészek, mert igen/nem döntéseket képviselnek. A
+logikai állítások rájuk vonatkozó lineáris feltételekké alakíthatók:
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+Logikai feltétel & Lineáris feltétel \\
+\midrule
+$A$, $B$, $C$ közül legalább egy & $y_A + y_B + y_C\ge 1$ \\
+$A$, $B$, $C$ közül pontosan egy & $y_A + y_B + y_C = 1$ \\
+$n$ elemből legfeljebb $k$ & $\sum_i y_i\le k$ \\
+$A$-ból következik $B$ & $y_A\le y_B$ \\
+$A$ akkor és csak akkor, ha $B$ & $y_A = y_B$ \\
+$z = A$ és $B$ & $z\le y_A,\; z\le y_B,\; z\ge y_A + y_B - 1$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+Az utolsó sor egy segédbinárist vezet be a konjunkcióhoz; ezt az alábbi hátizsákpéldában használjuk.
+
+Az LP-megoldás kerekítése nem megoldási módszer. A kerekített pont lehet nem megengedett, és még ha
+megengedett is, messze lehet az egészértékű optimumtól. Az egészértékű feladatok alapvetően nehezebbek
+az LP-knél (NP-nehezek), de a modern megoldók olyan hatékonyan kombinálják az LP-relaxációkat, az
+elágazást, a vágósíkokat és a heurisztikákat, hogy a több ezer bináris változós MILP-k megoldása
+rutinfeladat.
+
+\section{Korlátozás és szétválasztás}\label{sec:milp-bb}
+
+Az egészértékűségi követelmény elhagyásával kapjuk az \emph{LP-relaxációt}. Megengedett halmaza
+minden egész pontot tartalmaz, így optimuma korlát: maximalizálásnál egyetlen egész megoldás sem lehet
+jobb. A korlátozás és szétválasztás (branch and bound) erre a tényre építi fel keresőfáját.
+\begin{enumerate}
+  \item Oldjuk meg az aktuális csúcs LP-relaxációját. Ha nem megengedett, a csúcsot elvetjük.
+  \item Ha értéke nem jobb az eddig talált legjobb egész megoldásnál (az \emph{eddigi legjobb},
+        inkumbens megoldásnál), a csúcsot elvetjük: \emph{korlát alapján metszük}.
+  \item Ha az LP-megoldás egész, ez lesz az új eddigi legjobb megoldás.
+  \item Egyébként válasszunk egy tört értékű $x_i = \bar x_i$ változót, és hozzunk létre két
+        gyermekcsúcsot $x_i\le\lfloor\bar x_i\rfloor$ és $x_i\ge\lceil\bar x_i\rceil$ feltétellel. A
+        tört pont kiesik, de egyetlen egész pont sem vész el.
+\end{enumerate}
+A keresés akkor ér véget, ha nem marad nyitott csúcs; ekkor az eddigi legjobb megoldás optimális. Az
+eddigi legjobb megoldás és a nyitott csúcsok legjobb korlátja közötti rés megmutatja, milyen messze
+van a keresés a bizonyított optimalitástól; a megoldók ezt relatív MIP-résként jelentik.
+
+\begin{example}[Korlátozás és szétválasztás kézzel][ex:milp-bb]
+Maximalizáljuk az $5x_1 + 8x_2$ függvényt az $x_1 + x_2\le6$, $5x_1 + 9x_2\le45$,
+$x_1, x_2\in\mathbb N$ feltételek mellett. A notebook kiírja a teljes fát:
+\begin{itemize}
+  \item Gyökér: LP-relaxáció $(2{,}25; 3{,}75)$-ben, korlát 41,25. Elágazás $x_1$ szerint.
+  \item $x_1\le2$: LP $(2; 3{,}89)$-ben, korlát 41,11. Elágazás $x_2$ szerint.
+  \begin{itemize}
+    \item $x_2\le3$: az LP $(2;3)$-ban egész, értéke 34: első eddigi legjobb megoldás.
+    \item $x_2\ge4$: LP $(1{,}8; 4)$-ben, korlát 41,0. Az $x_1$ szerinti elágazás az $(1;4)$ (37) és
+          a $(0;5)$ (40) egész pontot adja; az $x_1\ge2$ csúcs nem megengedett.
+  \end{itemize}
+  \item $x_1\ge3$: LP $(3;3)$-ban 39 értékkel, rosszabb, mint az eddigi legjobb 40: metszük.
+\end{itemize}
+Az optimum $\vect x^* = (0;5)$, értéke 40, amit a \texttt{scipy.optimize.milp} is megerősít.
+Figyeljük meg, hogy a $(2{,}25; 3{,}75)$ gyökérmegoldás kerekítése a nem megengedett $(2; 4)$ pontot
+adja, és hogy az optimum messze van az LP-megoldástól. \Azr{fig:milp-tree}. és \azr{fig:milp-lattice}.~ábra a fát és a geometriát mutatja.
+\end{example}
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[font=\scriptsize, x=1cm, y=1.25cm,
+  nd/.style={draw, rounded corners=2pt, align=center, fill=blue!6, minimum width=1.9cm},
+  inc/.style={nd, fill=green!15}, cut/.style={nd, fill=gray!15}, opt/.style={nd, fill=green!35, very thick},
+  el/.style={midway, fill=white, inner sep=1pt, font=\tiny}]
+  \node[nd]  (r)   at (0,0)    {gyökér\\$(2{,}25;3{,}75)$, 41,25};
+  \node[nd]  (a)   at (-2.6,-1) {$(2;3{,}89)$, 41,11};
+  \node[cut] (b)   at (2.6,-1)  {$(3;3)$, 39\\korlát alapján metszve};
+  \node[inc] (aa)  at (-4.6,-2) {$(2;3)$, 34\\eddigi legjobb};
+  \node[nd]  (ab)  at (-0.8,-2) {$(1{,}8;4)$, 41,0};
+  \node[nd]  (aba) at (-2.6,-3) {$(1;4{,}44)$, 40,56};
+  \node[cut] (abb) at (1.2,-3)  {nem megengedett};
+  \node[inc] (abaa) at (-4.4,-4) {$(1;4)$, 37\\eddigi legjobb};
+  \node[opt] (abab) at (-0.8,-4) {$(0;5)$, 40\\optimum};
+  \draw (r) -- node[el]{$x_1\le2$} (a);   \draw (r) -- node[el]{$x_1\ge3$} (b);
+  \draw (a) -- node[el]{$x_2\le3$} (aa);  \draw (a) -- node[el]{$x_2\ge4$} (ab);
+  \draw (ab) -- node[el]{$x_1\le1$} (aba); \draw (ab) -- node[el]{$x_1\ge2$} (abb);
+  \draw (aba) -- node[el]{$x_2\le4$} (abaa); \draw (aba) -- node[el]{$x_2\ge5$} (abab);
+\end{tikzpicture}
+\caption{\Azr{ex:milp-bb}.~példa korlátozás és szétválasztás fája, először $x_1$ szerint ágaztatva.
+Minden csúcs az LP-megoldást és a korlátját mutatja. Az $x_1\ge3$ csúcsot metszük, mert 39-es korlátja
+kisebb, mint a mélységi keresésben korábban talált 40-es eddigi legjobb érték.}
+\label{fig:milp-tree}
+\end{figure}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.85\textwidth]{ch06/bb_lattice.pdf}
+  \caption{\Azr{ex:milp-bb}.~példa megengedett halmaza. Az LP-relaxáció (négyzet) a sokszög határán,
+  egész pontok között fekszik. Kerekítése nem megengedett pontot ad (kereszt). Az első elágazás a
+  $2<x_1<3$ satírozott sávot távolítja el, amely nem tartalmaz egész pontot. Az optimum (csillag) a
+  megengedett halmaz túlsó végén van.}
+  \label{fig:milp-lattice}
+\end{figure}
+
+A korlátozás és szétválasztás hatékonysága a relaxáció erősségén múlik: minél közelebb van az
+LP-korlát az egészértékű optimumhoz, annál több csúcsot metszünk le. Ezért lehet ugyanaz a feladat egy
+megfogalmazásban könnyű, egy másikban reménytelen, és ezért kell az alábbi nagy-M állandókat a lehető
+legkisebbre választani.
+
+\section{Hátizsák- és ládapakolási feladat}\label{sec:milp-knapsack}
+
+A \emph{hátizsákfeladatban} $w_i$ súlyú és $v_i$ értékű tárgyakat választunk ki úgy, hogy az összérték
+maximális legyen, a $W$ kapacitás túllépése nélkül:
+\begin{equation}
+  \max\sum_i v_iy_i\quad\text{f.h.}\quad\sum_i w_iy_i\le W,\quad y_i\in\{0,1\}.
+\end{equation}
+Ez a legegyszerűbb MILP, és sok nagyobb feladat belsejében megjelenik, például projektek költségkeret
+melletti kiválasztásánál. A \emph{ládapakolás}, a tárgyak legkevesebb tárolóba való elhelyezése,
+ennek általánosítása.
+
+\begin{example}[Hátizsák logikai feltételekkel][ex:milp-knapsack]
+Tizenhárom, 1 és 5~kg közötti tömegű tárgyat kell egy 19~kg-os hátizsákba pakolni; a tárgyak számát
+maximalizáljuk. Ezenkívül a következők közül legalább egynek teljesülnie kell: bepakoljuk a
+horgászbotot (9.), vagy a merítőhálót (12.) és a csizmát (8.) is; bepakoljuk az élelmet (2.), vagy
+a kávét (6.) és a termoszt (7.) is; bepakoljuk a fényképezőgépet (3.) vagy a telefont (5.). A
+$z_a\le y_{12}, z_a\le y_8$ és $z_b\le y_6, z_b\le y_7$ segédbinárisokkal a feltételek
+$y_9 + z_a\ge1$, $y_2 + z_b\ge1$ és $y_3 + y_5\ge1$ alakúak. Az optimum kilenc tárgyat pakol be,
+$\{2,3,5,7,8,9,10,12,13\}$, 16~kg tömeggel. A megmaradó 3~kg-ba egyik kimaradt tárgy sem fér bele
+(1., 4., 6. és 11.), ezek tömege 3,5 és 5~kg között van.
+\end{example}
+
+\section{Létezési változók és nagy-M feltételek}\label{sec:milp-bigm}
+
+Egy szuperstruktúrában (\ref{ch:repr}.~fejezet) minden jelölt $k$ készülék egy $e_k\in\{0,1\}$
+\emph{létezési változót} kap. Egy folytonos változót, például az $u_k$ terhelést, az
+\begin{equation}\label{eq:milp-bigm}
+  0\le u_k\le U_k\,e_k
+\end{equation}
+feltétel kényszeríti nullára, ha a készülék nem létezik; itt $U_k$ a terhelés felső korlátja, a
+,,nagy M''. Ha $e_k=0$, akkor $u_k=0$; ha $e_k=1$, a feltétel inaktív. $U_k$-nak érvényes korlátnak
+kell lennie, de minél kisebb, annál szorosabb az LP-relaxáció.
+
+A beruházási költségek jellemzően hatványfüggvényt követnek, $C_k = K_k u_k^{0{,}6}$, amely konkáv, és
+nullában ugrása van: egy készülék akkor is sokba kerül, ha kicsi. A fix és változó részből álló
+közelítés mindkét tulajdonságot lineárisan írja le:
+\begin{equation}\label{eq:milp-cost}
+  C_k\approx a_k e_k + b_k u_k ,
+\end{equation}
+ahol $a_k$ a készülék létezésekor felmerülő fix költség, $b_k$ pedig az egységnyi terhelésre jutó
+költség. A (\ref{eq:milp-bigm}) egyenlettel együtt a (\ref{eq:milp-cost}) $u_k=0$-ban pontos, az
+üzemi tartományban közelítőleg helyes. Ha nagyobb pontosság kell, a konkáv görbe több lineáris
+szakasszal közelíthető, mindegyik saját binárissal (\ref{fig:milp-cost}.~ábra).
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.95\textwidth]{ch06/cost_linearisation.pdf}
+  \caption{\Azr{ex:milp-reactor}.~példa két reaktorának hatványfüggvény szerinti beruházási
+  költsége (fekete), fix és változó részből álló közelítése (kék, ugrással $u=0$-ban), valamint
+  háromszakaszos, szakaszonként lineáris közelítése (narancs, \ref{exr:milp-pw}.~feladat).}
+  \label{fig:milp-cost}
+\end{figure}
+
+\section{Reaktorhálózat kiválasztása}\label{sec:milp-reactor}
+
+\begin{example}[Reaktorválasztás][ex:milp-reactor]
+B termékből \SI{10}{kmol/h} kell. A-ból az R1 reaktorban 0,8-es, az R2 reaktorban 0,67-es
+kitermeléssel, vagy mindkettőben állítható elő. Az évesített beruházási költségek $5{,}5u_1^{0{,}6}$
+és $4{,}0u_2^{0{,}6}$~\euro/h, ahol $u_i$ az A betáplálása kmol/h-ban, A ára 5~\euro/kmol. A konkáv
+költségeket $0\le u_i\le20$ tartományon $7{,}5e_1 + 1{,}4u_1$ és $5{,}5e_2 + 1{,}0u_2$ alakban
+linearizáljuk, 6,26 és 4,60~\euro/h legnagyobb hibával. A MILP:
+\begin{align*}
+  \min\;& 7{,}5e_1 + 5{,}5e_2 + (1{,}4+5)u_1 + (1{,}0+5)u_2 \\
+  \text{f.h.}\;& 0{,}8u_1 + 0{,}67u_2 = 10,\quad u_1\le20e_1,\quad u_2\le20e_2,\quad e_1+e_2\ge1,\\
+  & u_i\ge0,\; e_i\in\{0,1\}.
+\end{align*}
+Az optimum csak R1-et építi meg, $u_1 = \SI{12.5}{kmol/h}$ mellett, 87,5~\euro/h költséggel. A
+pontos hatványfüggvényes költségekkel számolva R1 egyedül 87,53~\euro/h-ba, R2 egyedül
+94,88~\euro/h-ba kerül, tehát a linearizálás a helyes szerkezetet választja. Mindkét reaktor
+megépítése itt sosem optimális, mert mindkét fix költséget meg kell fizetni.
+\end{example}
+
+A példa a szerkezetoptimalizálás tipikus mintáját mutatja: a bináris változók a szerkezetet
+választják, a folytonos változók méretezik és üzemeltetik, a fix költségek pedig büntetik a sok
+készüléket tartalmazó szerkezeteket.
+
+\section{Folyamathálózat-szintézis MILP-ként}\label{sec:milp-pns}
+
+\Azr{ch:repr}.~fejezet szuperstruktúrája minden változatot tartalmaz; a MILP a legjobb részhálózatot
+választja ki. Az anyagmérlegek az áramokban lineáris egyenletekké válnak, a létezési változók nagy-M
+feltételeken keresztül kapcsolják ki és be a készülékeket, a logikai feltételek pedig a szerkezet
+összhangját biztosítják, például ,,egy elosztó csak akkor létezik, ha legalább két utána következő
+készülék létezik''.
+
+\begin{example}[Folyamathálózat-szintézis][ex:milp-pns]
+\SI{100}{t} betáplálás négy alternatív készülékben (U4--U7) dolgozható fel, 90, 95, 92 és 85\,\%
+kitermeléssel, 10, 8, 9 és 12~\euro/t termékértékkel. Fix költségük 200, 150, 190 és 210~\euro. Az
+U1--U3 elosztók osztják szét a betáplálást: U2 U4 és U5, U3 U6 és U7 között, U1 pedig a két csoport
+között; minden elosztó 50~\euro-ba kerül. Ha $F_{oi}$ az $i$-edik folyamatba küldött betáplálás, a
+nyereség
+\begin{equation*}
+  9{,}00F_{o1} + 7{,}60F_{o2} + 8{,}28F_{o3} + 10{,}20F_{o4} - \sum_k a_k e_k ,
+\end{equation*}
+ahol az együtthatók a kitermelés és a termékérték szorzatai. A feltételek: a betáplálás mérlege
+$\sum_i F_{oi} = 100$, az $F_{oi}\le100\,e_{3+i}$ nagy-M feltételek és az elosztók logikája: $e_2 = 1$
+akkor és csak akkor, ha U4 és U5 is létezik, és hasonlóan $e_3$-ra és $e_1$-re. U5 termékére máshol
+szükség van, ezért $F_{o2}\ge\SI{10}{t}$. \Azr{fig:milp-pns}.~ábra a szuperstruktúrát mutatja.
+
+Az utolsó feltétel nélkül mindent U7-be küldve $1020 - 210 = 810$~\euro\ lenne a nyereség. Az U5-re
+vonatkozó követelmény U5-öt a szerkezetbe kényszeríti. A legolcsóbb módja ennek az, hogy az egész
+betáplálást egyedül U5-be küldjük, ami $760 - 150 = 610$~\euro-t hoz. U5 és U7 kombinálása, amely az
+U1 elosztót is igényelné, csak 584~\euro-t hoz, mert a többlet fix költségek felemésztik U7
+termékének nagyobb értékét. A MILP az egykészülékes szerkezetet találja meg 610~\euro\ nyereséggel.
+\end{example}
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[font=\small, node distance=0.4cm and 1.3cm,
+  sp/.style={draw, circle, fill=orange!15, minimum size=0.8cm, inner sep=0pt},
+  un/.style={blk, minimum width=1.2cm, minimum height=0.6cm}]
+  \node (F) {betáplálás 100 t};
+  \node[sp, right=1.0cm of F] (U1) {U1};
+  \node[sp, above right=0.6cm and 1.3cm of U1] (U2) {U2};
+  \node[sp, below right=0.6cm and 1.3cm of U1] (U3) {U3};
+  \node[un, above right=0.05cm and 1.3cm of U2] (U4) {U4};
+  \node[un, below right=0.05cm and 1.3cm of U2] (U5) {U5};
+  \node[un, above right=0.05cm and 1.3cm of U3] (U6) {U6};
+  \node[un, below right=0.05cm and 1.3cm of U3] (U7) {U7};
+  \draw[arr] (F) -- (U1); \draw[arr] (U1) -- (U2); \draw[arr] (U1) -- (U3);
+  \draw[arr] (U2) -- node[lbl, above]{$F_{o1}$} (U4); \draw[arr] (U2) -- node[lbl, below]{$F_{o2}$} (U5);
+  \draw[arr] (U3) -- node[lbl, above]{$F_{o3}$} (U6); \draw[arr] (U3) -- node[lbl, below]{$F_{o4}$} (U7);
+  \foreach \u/\t in {U4/{90\,\%, 10 \euro/t, 200 \euro}, U5/{95\,\%, 8 \euro/t, 150 \euro},
+                     U6/{92\,\%, 9 \euro/t, 190 \euro}, U7/{85\,\%, 12 \euro/t, 210 \euro}}
+    \node[right=0.2cm of \u, font=\scriptsize] {\t};
+\end{tikzpicture}
+\caption{\Azr{ex:milp-pns}.~példa szuperstruktúrája. Az elosztókra (körök, egyenként 50~\euro)
+csak akkor van szükség, ha mindkét utánuk következő ágat használjuk. A feliratok az egyes folyamatok
+kitermelését, termékértékét és fix költségét adják meg.}
+\label{fig:milp-pns}
+\end{figure}
+
+\section{Változatok összehasonlítása fix és változó költségekkel}\label{sec:milp-compare}
+
+Az utolsó két példa egy általános kompromisszumot mutat. A fix költségek a kevés, nagy készüléknek
+kedveznek; a kitermelés és az érték különbségei több folyamat kombinálásának. Az optimum a mérettől
+függ: nagyobb betáplálásnál a változó tagok dominálnak, és a több készüléket tartalmazó szerkezetek
+vonzóvá válnak. Minden szerkezetoptimalizálás után hasznos ellenőrzés ezért, hogy több méretre vagy
+árra megismételjük, és megnézzük, hol vált az optimális szerkezet. Az ilyen váltási pontok \azr{ch:duality}.~fejezet tartományelemzésének egészértékű megfelelői.
+
+Nemlineáris modellek, például kinetikával leírt reaktorok vagy desztillációs kolonnák esetén a
+MILP-ből MINLP lesz. Szokásos megoldási stratégiái, a külső közelítés (outer approximation) és az
+általánosított Benders-dekompozíció, az ebben a fejezetben bemutatottakhoz hasonló MILP
+mesterfeladatok és \azr{ch:nlp}.~fejezetben tárgyalt NLP-részfeladatok között váltakoznak. A
+gráfelméleti módszerek, például \citet{friedler1992} P-gráf módszere, a folyamathálózatok
+szerkezetét kihasználva szűkítik a keresési teret még az optimalizálás előtt.
+
+\begin{keypoint}
+A bináris változók a készülékek létezését és a köztük lévő logikai kapcsolatokat modellezik. A
+korlátozás és szétválasztás LP-relaxációkkal és szisztematikus elágazással oldja meg a MILP-ket; a
+kis nagy-M értékű, szoros megfogalmazások kicsiben tartják a fát. A folyamatszintézisben a MILP
+választja ki a szerkezetet, a fix és változó költségek pedig a kevés nagy és a több specializált
+készülék közötti kompromisszumot fejezik ki.
+\end{keypoint}
+
+\section{Feladatok megoldással}\label{sec:milp-exercises}
+
+\begin{exercise}[Az elágazás sorrendje][exr:milp-order]
+Oldja meg \azr{ex:milp-bb}.~példát úgy, hogy először $x_2$ szerint ágaztat! Hány csúcs kell? Miért
+számít a sorrend?
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} Futtassuk ugyanazt a mélységi korlátozás és szétválasztás eljárást, de ha
+mindkét változó tört, $x_2$-t válasszuk, és számoljuk meg a megoldott LP-relaxációkat.
+\solstep{Számítás} A gyökér ismét $(2{,}25; 3{,}75)$, korlát 41,25. Az $x_2\le3$ ág azonnal a
+$(3;3)$ egész pontot adja 39 értékkel. Az $x_2\ge4$ ág $(1{,}8;4)$-et ad 41,0 korláttal; az $x_1$
+szerinti elágazás az $(1;4{,}44)$ pontra vezet 40,56 korláttal, majd az $(1;4)$ pontra 37 értékkel,
+amelyet a 39-es eddigi legjobb alapján metszünk, és a $(0;5)$ pontra 40 értékkel. Az $x_1\ge2$ csúcs
+nem megengedett.
+\solstep{Eredmény} Az optimum ugyanaz, $(0;5)$, 40 értékkel, de 9 helyett csak 7 csúcsot kell
+megoldani (\ref{fig:milp-tree}.~ábra).
+\solstep{Értelmezés} Ha először $x_2$ szerint ágaztatunk, azonnal jó eddigi legjobb megoldást (39)
+találunk, és egy jó eddigi legjobb megoldás több csúcsot metsz le. $x_1$-gyel kezdve az első eddigi
+legjobb érték 34 volt, amely semmit sem metszett le. Nagy feladatokon az elágazási szabály és a
+csúcsok bejárási sorrendje dönti el, hogy egy feladat másodpercek vagy órák alatt oldódik-e meg.
+Ezért fordítanak a kereskedelmi megoldók mindkettőre sok energiát.
+\end{solution}
+
+\begin{exercise}[Hátizsák értékekkel][exr:milp-knapvalue]
+\Azr{ex:milp-knapsack}.~példában a tárgyak száma helyett a teljes hasznosságot maximalizálja az
+1--13. tárgyhoz rendelt 8, 3, 2, 9, 2, 6, 3, 2, 1, 5, 10, 1, 4 pontszámokkal! Oldja meg a logikai
+feltételekkel és nélkülük! Melyek válnak aktívvá?
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} Cseréljük a célfüggvényt $\sum_i v_iy_i$-re, és tartsuk meg a
+kapacitáskorlátot. Oldjuk meg egyszer a három logikai feltétel nélkül, egyszer velük, és hasonlítsuk
+össze.
+\solstep{Számítás} A feltételek nélkül az optimum $\{1,3,4,7,10,11,13\}$, tömege 19~kg, értéke 41.
+Ebben nincs sem horgászbot, sem háló és csizma, sem élelem, sem kávé és termosz. A feltételekkel az
+optimum $\{1,2,3,7,9,10,11,13\}$, tömege 19~kg, értéke 36: a 4. tárgyat (4~kg) az élelem (2,5~kg) és
+a bot (1,5~kg) váltja fel.
+\solstep{Eredmény} Az első két feltétel aktív, és 5 pont értékbe kerül. A fényképezőgépre vonatkozó
+feltétel inaktív, mert a fényképezőgép amúgy is bekerül.
+\solstep{Értelmezés} Minden aktív ,,vagy'' feltételt a legkönnyebb alternatíva teljesít: a bot
+(1,5~kg) a háló és a csizma (3,5~kg) helyett, az élelem (2,5~kg) a kávé és a termosz (5,5~kg)
+helyett. A MILP ezt a választást automatikusan, a nullán maradó $z_a, z_b$ segédbinárisokon keresztül
+hozza meg. Az 5 pontos veszteség a követelmények ára, az árnyékár egészértékű megfelelője.
+\end{solution}
+
+\begin{exercise}[Mikor épül meg mindkét reaktor?][exr:milp-scale]
+\Azr{ex:milp-reactor}.~példában B mekkora termelésénél válik optimálissá mindkét reaktor
+megépítése, ha egyáltalán? Magyarázza a költségszerkezettel! A 20~kmol/h-s nagy-M értéket tekintse
+mindkét reaktor kapacitásának.
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} Oldjuk meg a MILP-t 0,5 és 29,4~kmol/h közötti $P$ termelésekre (ennyit tud
+legfeljebb a két reaktor együtt), és jegyezzük fel a szerkezetet.
+\solstep{Számítás} Egyedül R1-gyel a költség $7{,}5 + 6{,}4\cdot P/0{,}8 = 7{,}5 + 8P$; egyedül
+R2-vel $5{,}5 + 6{,}0\cdot P/0{,}67 = 5{,}5 + 8{,}96P$. A kettő $P = 2{,}09$~kmol/h-nál egyenlő. R1
+$P = 16$~kmol/h-nál éri el 20~kmol/h A-kapacitását. \Azr{fig:milp-scale}.~ábra a MILP eredményeit
+mutatja.
+\solstep{Eredmény} Kb.\ 2,1~kmol/h alatt egyedül R2, 2,1 és 16~kmol/h között egyedül R1, 16~kmol/h
+fölött mindkét reaktor optimális.
+\solstep{Értelmezés} R2 fix költsége kisebb, ezért nagyon kis méretnél nyer. R1 költsége kisebb egy
+kmol B-re vetítve, és nyer, amint a változó tag dominál. Mindkettő csak akkor épül meg, ha R1 egyedül
+nem tud eleget termelni: a második reaktor kapacitásdöntés, nem gazdasági, mert megépítése egy
+második, 5,5~\euro/h-s fix költséget jelent, ami $P=16$~kmol/h-nál ugrásként látszik.
+\end{solution}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.6\textwidth]{ch06/reactor_scale.pdf}
+  \caption{Az optimális reaktorszerkezet összköltsége B előírt termelésének függvényében. A
+  szerkezet 2,1~kmol/h-nál R2-ről R1-re vált, és R1 16~kmol/h-s kapacitása fölött mindkét reaktorra
+  szükség van.}
+  \label{fig:milp-scale}
+\end{figure}
+
+\begin{exercise}[Szakaszonként lineáris költségek][exr:milp-pw]
+Helyettesítse \azr{ex:milp-reactor}.~példa fix és változó részből álló költségeit reaktoronként
+háromszakaszos, szakaszonként lineáris közelítéssel, 0, 2, 8 és 20~kmol/h töréspontokkal, és
+hasonlítsa össze az eredményeket!
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} Az $i$-edik reaktor minden $s$ szakasza kapjon egy $z_{is}$ binárist és egy
+$w_{is}$ áramot $l_sz_{is}\le w_{is}\le u_sz_{is}$ feltétellel; legyen $\sum_s z_{is}\le1$, és az
+aktív szakaszon a hatványfüggvény húrja szerint számoljunk költséget. Ekkor $u_i=\sum_s w_{is}$.
+\solstep{Számítás} A legnagyobb hiba R1-re 6,26-ról 1,55~\euro/h-ra, R2-re 4,60-ról 1,13~\euro/h-ra
+csökken (\ref{fig:milp-cost}.~ábra). $P=10$~kmol/h esetén mindkét modell egyedül R1-et építi meg
+$u_1=12{,}5$ mellett. A szakaszonként lineáris modell 86,92~\euro/h-t, a fix és változó részes
+87,50-et jósol, a pontos költség 87,53~\euro/h. $P=15$-nél a becslések 125,48 és 127,50, a pontos
+érték 125,68~\euro/h.
+\solstep{Eredmény} A szerkezet nem változik. A szakaszonként lineáris modell az egész tartományban
+pontosabb, reaktoronként egy helyett három bináris árán.
+\solstep{Értelmezés} A szerkezet kiválasztásához gyakran elég egy durva linearizálás, mert a döntés
+nagy költségkülönbségeken múlik. A pontos költség akkor számít, ha a szerkezetek közel vannak
+egymáshoz, vagy ha magát a költséget jelentjük. Elterjedt stratégia, hogy a szerkezetet az egyszerű
+modellel választjuk ki, majd a méreteket a pontos nemlineáris modellel finomítjuk
+(\ref{ch:nlp}.~fejezet).
+\end{solution}
+
+\begin{exercise}[Szerkezet és méret][exr:milp-pnsscale]
+Hagyja el \azr{ex:milp-pns}.~példában az $F_{o2}\ge10$ feltételt, majd duplázza meg a betáplálást
+\SI{200}{t}-ra! Hogyan változik az optimális szerkezet az egyes esetekben? Melyik betáplálásnál vált?
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} Oldjuk meg a MILP-t a betáplálás és a követelmény négy kombinációjára, majd a
+követelmény megtartásával pásztázzuk végig a betáplálást.
+\solstep{Számítás}
+\begin{center}
+\begin{tabular}{lll r}
+\toprule
+betáplálás & $F_{o2}\ge10$ & szerkezet & nyereség [\euro] \\
+\midrule
+100~t & igen & U5 & 610 \\
+100~t & nem  & U7 & 810 \\
+200~t & igen & U1, U5, U7 (10~t U5-be) & 1604 \\
+200~t & nem  & U7 & 1830 \\
+\bottomrule
+\end{tabular}
+\end{center}
+A követelménnyel egyedül U5 $7{,}6F - 150$-et, U5 és U7 együtt $76 + 10{,}2(F - 10) - 410$-et hoz. A
+kettő $F = 110$~t-nál egyenlő (\ref{fig:milp-pnsscale}.~ábra).
+\solstep{Eredmény} A követelmény nélkül bármely betáplálásnál egyedül U7 optimális. A követelménnyel
+110~t-ig egyedül U5, fölötte az U1 elosztót, U5-öt és U7-et tartalmazó szerkezet optimális.
+\solstep{Értelmezés} Kapacitáskorlátok nélkül egy lineáris modell mindent a legértékesebb folyamatba
+küld, és a méretnek nincs hatása. Egy második folyamatot az üzembe kényszerítő feltétel kompromisszumot
+teremt a fix költségek és U7 termékének nagyobb értéke között. Az értékkülönbség a betáplálással nő,
+így a gazdagabb szerkezet egy küszöb fölött megtérül. A 110~t-s váltási pont pontosan az a fajta szám,
+amelyre a tervezőcsapatnak szüksége van, mielőtt elkötelezi magát egy szerkezet mellett.
+\end{solution}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.6\textwidth]{ch06/pns_scale.pdf}
+  \caption{\Azr{ex:milp-pns}.~példa két jelölt szerkezetének nyeresége a betáplálás függvényében,
+  $F_{o2}\ge10$~t mellett. A MILP-optimum (pontozott) a felső burkológörbét követi, és 110~t-nál vált
+  szerkezetet.}
+  \label{fig:milp-pnsscale}
+\end{figure}
+
+\section*{Ajánlott irodalom}
+\addcontentsline{toc}{section}{Ajánlott irodalom}
+\citet{wolsey1998} az egészértékű programozás alapműve. \citet{floudas1995}, \citet{biegler1997} és
+\citet{grossmann2021} részletesen tárgyalja a folyamatszintézis MILP- és MINLP-megfogalmazásait.
