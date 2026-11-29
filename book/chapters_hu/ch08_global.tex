@@ -1,0 +1,501 @@
+\chapter{Globális és derivált nélküli optimalizálás}\label{ch:global}
+
+\begin{objectives}
+A fejezet feldolgozása után képes lesz
+\begin{itemize}
+  \item megmagyarázni, miért vallanak kudarcot a lokális módszerek multimodális feladatokon, és
+        alkalmazni a többindításos (multistart) módszert;
+  \item leírni és megvalósítani egy genetikus algoritmust és a részecskeraj-optimalizálást;
+  \item sztochasztikus optimalizálókat korrekten összehasonlítani, ismételt futtatásokkal és
+        azonos kerettel;
+  \item a mintakeresést és a hálóadaptív direkt keresést feltételes fekete doboz feladatokra
+        alkalmazni;
+  \item Pareto-frontot számítani súlyozott összeg és $\varepsilon$-korlát módszerrel;
+  \item egy rátáplálásos (fed-batch) reaktor dinamikus betáplálási stratégiáját optimalizálni.
+\end{itemize}
+\end{objectives}
+
+\begin{notebook}{notebooks/ch08\_global.ipynb}
+Többindításos keresés a Rastrigin-függvényen, GA, PSO és differenciális evolúció összehasonlítása,
+mintakeresés a feltételes CSTR-en, egy Pareto-front és egy rátáplálásos reaktor betáplálási
+stratégiája. A GA, a PSO és a mintakeresés megvalósítása a
+\texttt{src/designopt/metaheuristics.py} fájlban van. A fejezet végi feladatok kidolgozott
+megoldásai a \texttt{notebooks/ch08\_exercises.ipynb} fájlban vannak.
+\end{notebook}
+
+\section{Amikor a lokális módszerek nem elegendők}\label{sec:glob-why}
+
+\Azr{ch:nlp}.~fejezet módszereinek sima célfüggvény kell, és a kezdőponthoz legközelebbi lokális
+optimumot találják meg. A tervezésben ezek a feltevések gyakran nem teljesülnek:
+\begin{itemize}
+  \item a feladat \emph{multimodális}: a nemkonvex modelleknek, például reaktorhálózatoknak vagy
+        hőcserélő-hálózatoknak sok lokális optimumuk van;
+  \item a célfüggvény \emph{fekete doboz}: folyamatszimulátor, CFD-program vagy kísérlet számítja,
+        deriváltak nélkül, néha zajjal, és néha nem konvergál;
+  \item a feladatnak \emph{több célja} van, például a költség és a környezeti hatás, amelyek
+        értékítélet nélkül nem vonhatók össze egybe.
+\end{itemize}
+A determinisztikus globális optimalizálás (térbeli korlátozás és szétválasztás konvex
+relaxációkkal, mint a BARON vagy a Couenne megoldóban) közepes méretű algebrai modellekre bizonyítani
+tudja a globális optimalitást. Ez a fejezet a szélesebb körben használt heurisztikus és derivált
+nélküli megközelítéseket tárgyalja, amelyek nem adnak bizonyítást, de bármely kiértékelhető modellel
+működnek.
+
+\section{Többindításos keresés}\label{sec:glob-multistart}
+
+A legegyszerűbb globális stratégia sok kezdőpontból futtat egy lokális optimalizálót, és a legjobb
+eredményt tartja meg. Minden indítás azt a lokális minimumot találja meg, amelynek \emph{vonzási
+tartománya} tartalmazza. A módszer jól működik, ha kevés, nagy vonzási tartományú lokális minimum
+van, mint \azr{sec:nlp-cstr}.~szakasz CSTR-jénél, ahol mind a nyolc indítás ugyanazt az optimumot
+találta.
+
+\begin{example}[Többindításos keresés egy tagolt függvényen][ex:glob-multistart]
+Az $f(\vect x) = 20 + \sum_{i=1}^2\left[x_i^2 - 10\cos(2\pi x_i)\right]$ Rastrigin-függvény globális
+minimuma a $[-5{,}12; 5{,}12]^2$ tartományon az origóban van (0 értékkel), és lokális minimumai
+$11\times11 = 121$ pontból álló szabályos rácsot alkotnak. Száz, véletlen pontokból indított BFGS-futás
+73 különböző lokális minimumot talált, és egyik sem a globálisat: a legjobb érték 0,995 volt, az
+origó egy szomszédjában (\ref{fig:glob-multistart}.~ábra). A globális minimum vonzási tartománya a
+tartománynak csak kb.\ 1\,\%-át fedi le.
+\end{example}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.45\textwidth]{ch08/multistart.pdf}
+  \caption{100 BFGS-futás végpontjai a Rastrigin-függvényen (fehér pontok). A csillag a globális
+  minimumot jelöli.}
+  \label{fig:glob-multistart}
+\end{figure}
+
+\section{Genetikus algoritmusok}\label{sec:glob-ga}
+
+Az evolúciós algoritmusok a természetes szelekciót utánozzák \citep{goldberg1989}. Jelölt megoldások
+\emph{populációja} fejlődik \emph{generációkon} keresztül:
+\begin{enumerate}
+  \item \emph{Szelekció}: a szülőket előnyben részesítve a jobb egyedek közül választjuk, például
+        versengéssel (tournament): két véletlen egyed közül a jobbat tartjuk meg.
+  \item \emph{Keresztezés}: két szülőből egy utód keletkezik. Valós változóknál a keverő keresztezés
+        az utódot a szülőket összekötő szakaszra vagy kicsit azon túlra helyezi,
+        $\vect x_c = \vect\alpha\odot\vect x_a + (1-\vect\alpha)\odot\vect x_b$, ahol
+        $\alpha_i\in[-0{,}25; 1{,}25]$.
+  \item \emph{Mutáció}: kis valószínűséggel egy változót véletlenszerűen megzavarunk. A mutáció
+        fenntartja a diverzitást, és lehetővé teszi a lokális optimumokból való kiszabadulást.
+  \item \emph{Elitizmus}: a legjobb egyedeket változatlanul átmásoljuk a következő generációba, így a
+        legjobb megoldás sosem vész el.
+\end{enumerate}
+A GA-k természetes módon kezelik az egészértékű és kategorikus változókat (bináris vagy permutációs
+kódolással), ezért népszerűek a szerkezettervezésben. A feltételeket általában büntetőtagokkal
+kezelik. \Azr{fig:glob-ga}.~ábra egy generációt foglal össze.
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[font=\small, node distance=0.5cm and 0.9cm]
+  \node[blk] (pop) {populáció\\ $k$. generáció};
+  \node[blk, right=of pop] (sel) {szelekció\\ (versengés)};
+  \node[blk, right=of sel] (cx) {keresztezés\\ (keverő)};
+  \node[blk, below=of cx] (mut) {mutáció\\ (Gauss)};
+  \node[blk, left=of mut] (eval) {$f$ kiértékelése};
+  \node[blk, left=of eval] (eli) {elitizmus: a legjobbak\\ megtartása};
+  \draw[arr] (pop) -- (sel); \draw[arr] (sel) -- (cx); \draw[arr] (cx) -- (mut);
+  \draw[arr] (mut) -- (eval); \draw[arr] (eval) -- (eli); \draw[arr] (eli) -- node[lbl, right]{\ $k+1$} (pop);
+\end{tikzpicture}
+\caption{A \texttt{designopt.metaheuristics} valós kódolású genetikus algoritmusának egy generációja.}
+\label{fig:glob-ga}
+\end{figure}
+
+\section{Részecskeraj-optimalizálás}\label{sec:glob-pso}
+
+A részecskeraj-optimalizálás (PSO) \citep{kennedy1995} egy táplálékot kereső madárrajt modellez. Minden
+$i$ részecskének $\vect x_i$ helyzete és $\vect v_i$ sebessége van, és emlékszik saját legjobb
+$\vect p_i$ helyzetére; a raj ismeri a bárki által talált legjobb $\vect g$ helyzetet. A frissítés
+\begin{align}
+  \vect v_i &\leftarrow w\,\vect v_i + c_1\vect r_1\odot(\vect p_i - \vect x_i)
+               + c_2\vect r_2\odot(\vect g - \vect x_i), \\
+  \vect x_i &\leftarrow \vect x_i + \vect v_i ,
+\end{align}
+$\vect r_1,\vect r_2\in[0,1]^n$ véletlen vektorokkal. A három tag a tehetetlenség, a részecske saját
+legjobbja felé mutató \emph{kognitív} és a raj legjobbja felé mutató \emph{szociális} vonzás. Tipikus
+paraméterek: $w\approx0{,}7$ és $c_1 = c_2\approx1{,}5$. A nagy tehetetlenség a felfedezésnek kedvez;
+a nagy szociális együttható gyors, esetleg idő előtti konvergenciát okoz (\ref{fig:glob-pso}.~ábra).
+A kísérő kódban a teljes megvalósítás kb.\ tizenöt sor.
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[font=\small, >=Stealth]
+  \coordinate (x) at (0,0); \coordinate (p) at (1.5,3); \coordinate (g) at (6.5,1.6);
+  \coordinate (a) at (2.5,-0.6); \coordinate (b) at (3.25,0.9); \coordinate (c) at (5.2,1.38);
+  \draw[dashed, blue!70!black] (x) -- (p); \draw[dashed, red!70!black] (x) -- (g);
+  \fill (x) circle (2pt) node[left] {$\vect x_i$};
+  \fill[blue!70!black] (p) circle (2pt) node[above] {saját legjobb $\vect p_i$};
+  \fill[red!70!black] (g) circle (2pt) node[right] {a raj legjobbja $\vect g$};
+  \draw[->, thick, gray] (x) -- (a) node[midway, below, font=\footnotesize] {tehetetlenség $w\vect v_i$};
+  \draw[->, thick, blue!70!black] (a) -- (b) node[midway, right, font=\footnotesize] {kognitív};
+  \draw[->, thick, red!70!black] (b) -- (c) node[midway, below right, font=\footnotesize] {szociális};
+  \draw[->, very thick] (x) -- (c) node[pos=0.25, above, sloped, font=\footnotesize] {új sebesség};
+\end{tikzpicture}
+\caption{Egy részecske sebességének frissítése: az új sebesség a régi sebesség (tehetetlenség) és a
+részecske saját legjobb, illetve a raj legjobb helyzete felé mutató vonzások véletlen hányadainak
+összege.}
+\label{fig:glob-pso}
+\end{figure}
+
+\section{Sztochasztikus optimalizálók összehasonlítása}\label{sec:glob-compare}
+
+A sztochasztikus módszerek minden futásban más eredményt adnak, így egyetlen futás semmit sem
+bizonyít. A korrekt összehasonlítás azonos függvénykiértékelési keretet használ, minden módszert sokszor
+megismétel különböző véletlenmagokkal, és az eredmények eloszlását közli, például a legjobb érték
+mediánját és a sikeres futások arányát.
+
+\begin{example}[Összehasonlítás a Rastrigin-függvényen][ex:glob-bench]
+A GA, a PSO, a (SciPy-beli) differenciális evolúció (DE) és a tiszta véletlen keresés egyenként 1000
+kiértékelést kapott, módszerenként 20 futással:
+\begin{center}
+\begin{tabular}{lcc}
+\toprule
+Módszer & a végső $f$ mediánja & sikerarány ($f<0{,}01$) \\
+\midrule
+Genetikus algoritmus & 0,0001 & 100\,\% \\
+Részecskeraj & 0,0007 & 80\,\% \\
+Differenciális evolúció & $<10^{-4}$ & 80\,\% \\
+Véletlen keresés & 1,91 & 0\,\% \\
+\bottomrule
+\end{tabular}
+\end{center}
+Mindhárom populációs módszer a legtöbb futásban megtalálja a globális minimumot, amire a többindításos
+BFGS száz lokális kereséssel sem volt képes. \Azr{fig:glob-bench}.~ábra a medián konvergenciát
+mutatja. A GA, a PSO és a DE közötti sorrend a feladattól és a hangolástól függ, és egyetlen
+tesztfüggvényből nem általánosítható.
+\end{example}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.6\textwidth]{ch08/metaheuristics.pdf}
+  \caption{A legjobb érték mediánja 20 futás alapján a Rastrigin-függvényen.}
+  \label{fig:glob-bench}
+\end{figure}
+
+A populációs módszerek ára a kiértékelések száma. Egy algebrai függvény ezer kiértékelése
+ezredmásodpercekig tart, de egy folyamatszimuláció ezer futtatása órákig. Drága célfüggvényekre \azr{ch:bo}.~fejezet helyettesítő modellen alapuló módszerei általában hatékonyabbak.
+
+\section{Mintakeresés és hálóadaptív direkt keresés}\label{sec:glob-mads}
+
+A direkt keresési módszerek konvergenciaelmélettel rendelkező, determinisztikus, derivált nélküli
+lokális módszerek \citep{audet2017}. Az \emph{általánosított mintakeresés} (GPS) a jelenlegi pont körül
+egy $\Delta$ méretű hálón egy \emph{lekérdezési} (poll) ponthalmazt értékel ki, a legegyszerűbb esetben
+az $\vect x\pm\Delta\vect e_i$ pontokat. Ha jobb pontot talál, az lesz az új pont, és a háló durvítható;
+egyébként a hálót finomítja. Egy opcionális \emph{keresési} (search) lépés bármilyen más pontot is
+kipróbálhat, például egy helyettesítő modell által javasoltakat, a konvergencia befolyásolása nélkül.
+
+A feltételeket az \emph{extrém barrier} kezeli: egy nem megengedett pont, vagy egy pont, ahol a
+szimulátor hibát ad, $+\infty$ értéket kap, és egyszerűen sosem fogadjuk el. Ezért a direkt keresés
+jól illik a szimulátorokhoz. Gyengéje, hogy a lekérdezési irányok rögzített halmaza elakadhat egy
+feltétel határán, ahol minden koordinátairány nem megengedett vagy rosszabb pontba vezet, noha létezik
+megengedett csökkenési irány. A \emph{hálóadaptív direkt keresés} (MADS) ezt olyan lekérdezési
+irányokkal orvosolja, amelyek a háló finomításával sűrűvé válnak az irányok terében
+(\ref{fig:glob-poll}.~ábra). A MADS a NOMAD megoldóban van megvalósítva, amely MATLAB-ból (az OPTI-n
+keresztül) és Pythonból (a \texttt{PyNomadBBO} csomaggal) is elérhető.
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[font=\small, >=Stealth]
+  \begin{scope}
+    \fill[orange!15] (-1.8,0.6) -- (1.8,-0.6) -- (1.8,1.8) -- (-1.8,1.8) -- cycle;
+    \draw[orange!70!black, thick] (-1.8,0.6) -- (1.8,-0.6);
+    \node[orange!70!black, font=\footnotesize] at (-0.9,1.5) {nem megengedett};
+    \fill (0,0) circle (2pt);
+    \foreach \d in {(1,0),(-1,0),(0,1),(0,-1)} \draw[->, thick] (0,0) -- \d;
+    \draw[->, thick, green!50!black, dashed] (0,0) -- (1.1,-0.55);
+    \node[font=\footnotesize, align=center] at (0,-1.6) {koordinátairányú lekérdezés (GPS):\\ mind a négy irány kudarcot vall};
+  \end{scope}
+  \begin{scope}[xshift=5cm]
+    \fill[orange!15] (-1.8,0.6) -- (1.8,-0.6) -- (1.8,1.8) -- (-1.8,1.8) -- cycle;
+    \draw[orange!70!black, thick] (-1.8,0.6) -- (1.8,-0.6);
+    \fill (0,0) circle (2pt);
+    \foreach \a in {20,110,200,290} \draw[->, thick] (0,0) -- (\a:1);
+    \foreach \a in {-25,65,155,245} \draw[->, thick, gray] (0,0) -- (\a:1);
+    \node[font=\footnotesize, align=center] at (0,-1.6) {elforgatott lekérdezések (MADS):\\ az irányok sűrűvé válnak};
+  \end{scope}
+\end{tikzpicture}
+\caption{Lekérdezési irányok egy feltétel határán. A szaggatott nyíl megengedett csökkenési irány. Egy
+rögzített koordinátaminta talán sosem tartalmazza; a lekérdezésről lekérdezésre változó irányok
+előbb-utóbb közel mutatnak hozzá.}
+\label{fig:glob-poll}
+\end{figure}
+
+\begin{example}[Mintakeresés a feltételes CSTR-en][ex:glob-ps]
+Maximalizáljuk a CSTR fedezetét az $S_C\ge0{,}95$ feltétel mellett (\ref{sec:nlp-cstr}.~szakasz),
+a modellt extrém barrierrel kezelt fekete dobozként tekintve, a $\tau = \SI{5}{min}$,
+$T = \SI{325}{K}$, $r = 1{,}2$ megengedett pontból indulva. A koordinátairányú lekérdezés 153
+kiértékelés után a $(\SI{5.0}{min}; \SI{333.3}{K}; 1{,}00)$ pontban áll meg 0,180 fedezettel: a pont
+a szelektivitási feltételhez és az $r$ korlátjához szorul. Véletlen ortonormált irányok menti
+lekérdezéssel, a MADS egyszerű utánzatával, 263 kiértékelés után a
+$(\SI{18.1}{min}; \SI{320.6}{K}; 1{,}20)$ pontot érjük el 0,198 fedezettel, közel \azr{ch:nlp}.~fejezetben deriváltakkal talált 0,2001-es értékhez.
+\end{example}
+
+\section{Többcélú optimalizálás és Pareto-frontok}\label{sec:glob-pareto}
+
+A tervezés egymásnak ellentmondó célokkal jár: nyereség és biztonság, költség és kibocsátás,
+kitermelés és reaktorméret. Minimalizálandó $f_1,\dots,f_k$ célok esetén egy $\vect x$ terv
+\emph{dominálja} az $\vect y$ tervet, ha minden célban legalább olyan jó, és legalább egyben szigorúan
+jobb. A nem dominált tervek alkotják a \emph{Pareto-halmazt}, célfüggvényértékeik a
+\emph{Pareto-frontot}. A front minden terve védhető választás; a köztük való választáshoz a
+döntéshozó preferenciái kellenek.
+
+Két klasszikus módszer a feladatot egycélú feladatok sorozatává alakítja:
+\begin{description}
+  \item[Súlyozott összeg] $\min\sum_j w_jf_j$, $w_j\ge0$. Egyszerű, de csak a front konvex részén
+        találhat pontokat, és az egyenletesen elosztott súlyok egyenetlenül elosztott pontokat
+        adhatnak.
+  \item[$\varepsilon$-korlát módszer] $\min f_1$ f.h.\ $f_j\le\varepsilon_j$, $j\ge2$.
+        $\varepsilon$ változtatásával az egész front bejárható, a nemkonvex részekkel együtt.
+\end{description}
+A többcélú evolúciós algoritmusok, például az NSGA-II \citep{deb2001}, a populációt dominancia szerint
+rangsorolva egyetlen futásban közelítik a teljes frontot.
+
+\begin{example}[Kitermelés és reaktorméret][ex:glob-pareto]
+A CSTR-re $r = 1{,}2$ mellett maximalizáljuk C kitermelését és minimalizáljuk a tartózkodási időt,
+amely a reaktortérfogattal arányos; a hőmérséklet szabad. Az $\varepsilon$-korlát módszer
+$\tau\le\varepsilon$ mellett maximalizálja a kitermelést:
+\begin{center}
+\begin{tabular}{cccccccc}
+\toprule
+$\tau$ [min] & 1 & 7,5 & 14 & 20,5 & 27 & 33,5 & 40 \\
+$Y_C$ & 0,221 & 0,348 & 0,388 & 0,413 & 0,431 & 0,445 & 0,456 \\
+$T^*$ [K] & 370 & 347,4 & 339,4 & 334,7 & 331,3 & 328,7 & 326,6 \\
+\bottomrule
+\end{tabular}
+\end{center}
+\Azr{fig:glob-pareto}.~ábra a frontot mutatja. A kis reaktoroknak forrón kell üzemelniük, hogy A
+gyorsan átalakuljon; a nagyobbak hidegebben üzemelnek, ami C-nek kedvez D-vel szemben, és nagyobb
+kitermelést ad. A front maximalizálási értelemben konkáv, így a súlyozott összeg pontjai is rajta
+vannak. A front ellaposodása csökkenő hozadékot mutat: kb.\ \SI{20}{min} fölött a reaktortérfogat
+megduplázása csak négy százalékponttal növeli a kitermelést.
+\end{example}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.6\textwidth]{ch08/pareto.pdf}
+  \caption{A CSTR kitermelésének és tartózkodási idejének Pareto-frontja. Szürke: véletlen tervek.}
+  \label{fig:glob-pareto}
+\end{figure}
+
+\section{Esettanulmány: rátáplálásos reaktor betáplálási stratégiája}\label{sec:glob-fedbatch}
+
+A dinamikus optimalizálás időben változó irányítást keres, például betáplálásisebesség-profilt. A
+legegyszerűbb megközelítés a \emph{szabályozóvektor-paraméterezés} (control vector parametrisation):
+az irányítás $N$ intervallumon szakaszonként állandó, és az $N$ szint egy olyan NLP döntési változói
+lesznek, amelynek célfüggvényéhez a dinamikus modell szimulációja szükséges.
+
+\begin{example}[Betáplálási stratégia][ex:glob-fedbatch]
+Egy rátáplálásos reaktorban az $A + B\to C$ ($k_1 = 0{,}5$~L/(mol\,h)) és a $C + B\to D$
+($k_2 = 0{,}3$~L/(mol\,h)) reakció megy végbe. A reaktorban kezdetben \SI{1}{m^3} \SI{2}{mol/L}
+koncentrációjú A van, és \SI{1}{m^3} \SI{4}{mol/L}-es B-oldatot táplálunk be \SI{10}{h} alatt, öt
+kétórás intervallumban. A döntési változók az egyes intervallumokban betáplált B-hányadok, a
+célfüggvény a végén jelen lévő C mennyisége. Eredmények:
+\begin{itemize}
+  \item ha az összes B-t egyszerre betápláljuk, \SI{0.51}{kmol} C keletkezik: a nagy B-koncentráció
+        elbontja C-t;
+  \item egyenletes betáplálással \SI{0.80}{kmol} keletkezik; C kb.\ \SI{7}{h}-nál maximumon megy át,
+        majd csökken (\ref{fig:glob-fedbatch}.~ábra);
+  \item a PSO 450 szimulációval és az SLSQP 30 szimulációval egyaránt \SI{0.93}{kmol}-t ér el, ami
+        16\,\%-os javulás az egyenletes betápláláshoz képest.
+\end{itemize}
+Az optimális stratégia kezdetben kevés B-t táplál be, nagy részét az utolsó négy órában, így C későn
+keletkezik, és kevés ideje marad B-vel reagálni. A PSO és az SLSQP a középső intervallumokra eltérő
+hányadokat talál ugyanazzal a célfüggvényértékkel: az optimum bizonyos irányokban lapos, ami a
+dinamikus optimalizálási feladatok gyakori tulajdonsága.
+\end{example}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\textwidth]{ch08/fedbatch.pdf}
+  \caption{Betáplálásisebesség-profilok (balra) és C mennyisége (jobbra) egyenletes és optimalizált
+  betáplálás esetén.}
+  \label{fig:glob-fedbatch}
+\end{figure}
+
+A példa azt is megmutatja, mikor előnyösebb a gradiensalapú módszer. A szimuláció sima, és véges
+differenciákkal olcsón deriválható; az SLSQP-nek tizenötször kevesebb szimuláció kellett, mint a
+PSO-nak. A metaheurisztikák tagolt, multimodális vagy nem sima feladatokon térülnek meg, nem a sima
+feladatokon.
+
+\begin{keypoint}
+A többindításos keresés, a populációs metaheurisztikák és a direkt keresés kiterjesztik az
+optimalizálást a multimodális és fekete doboz feladatokra, sok függvénykiértékelés árán és az
+optimalitás bizonyítása nélkül. A sztochasztikus módszereket ismételt futásokkal, azonos kerettel
+hasonlítsuk össze. A szimulátorhibákra és a feltételekre használjunk extrém barriert, és az elakadás
+elkerülésére sűrűvé váló lekérdezési irányokat (MADS). Az ellentmondó célok egyetlen optimum helyett
+Pareto-fronthoz vezetnek.
+\end{keypoint}
+
+\section{Feladatok megoldással}\label{sec:glob-exercises}
+
+\begin{exercise}[Összehasonlítás egy sima függvényen][exr:glob-rosen]
+Ismételje meg \azr{ex:glob-bench}.~példa összehasonlítását a Rosenbrock-függvényen a $[-2,2]^2$
+tartományon, kiegészítve azonos keretű többindításos BFGS-sel és Nelder--Mead-módszerrel! Melyik
+módszer nyer most, és miért?
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} Minden módszer 1000 kiértékelést kap, módszerenként 20 futással. A lokális
+módszereket a keret elfogyásáig véletlen pontokból indítjuk újra, és a BFGS véges differenciás
+gradiens-kiértékelései is a keretből fogynak. Feljegyezzük a végső érték mediánját és az $f<10^{-4}$
+eléréséhez szükséges kiértékeléseket.
+\solstep{Számítás}
+\begin{center}
+\begin{tabular}{lccc}
+\toprule
+Módszer & a végső $f$ mediánja & siker ($f<10^{-4}$) & kiértékelések mediánja $10^{-4}$-ig \\
+\midrule
+Genetikus algoritmus & 0,014 & 10\,\% & 411 \\
+Részecskeraj & 0,0015 & 10\,\% & 847 \\
+Differenciális evolúció & $2\cdot10^{-13}$ & 100\,\% & 340 \\
+Véletlen keresés & 0,039 & 0\,\% & -- \\
+BFGS, többindításos & $8\cdot10^{-12}$ & 100\,\% & 96 \\
+Nelder--Mead, többindításos & $10^{-10}$ & 100\,\% & 104 \\
+\bottomrule
+\end{tabular}
+\end{center}
+\solstep{Eredmény} A lokális módszerek egyértelműen nyernek: a BFGS kb.\ 100 kiértékelésből eléri a
+$10^{-4}$-et, a DE-nek háromszor több kell, a GA és a PSO pedig ritkán jut el odáig
+(\ref{fig:glob-rosen}.~ábra).
+\solstep{Értelmezés} A Rosenbrock-függvénynek egyetlen minimuma van, így egy lokális módszer nem
+ragadhat csapdába, és görbületi információja a keskeny völgyben megtérül. A GA és a PSO a keretet
+felfedezésre költi, és csak lassan finomít a görbült völgy mentén. A DE jobban teljesít, mert
+különbségvektorai a völgy alakjához igazodnak. A Rastrigin-függvényen a sorrend fordított volt. Nincs
+olyan optimalizáló, amely minden feladaton a legjobb, ezért a módszert a feladathoz kell választani:
+sima, unimodális feladatokra lokális módszereket, tagolt, multimodális feladatokra populációs
+módszereket.
+\end{solution}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.8\textwidth]{ch08/bench_rosenbrock.pdf}
+  \caption{A legjobb érték mediánja a Rosenbrock-függvényen, módszerenként 20 futás alapján. A
+  többindításos BFGS és Nelder--Mead kb.\ 100 kiértékelésen belül konvergál, a DE követi, a GA és a
+  PSO elakad.}
+  \label{fig:glob-rosen}
+\end{figure}
+
+\begin{exercise}[A raj hangolása][exr:glob-psoparam]
+Vizsgálja meg a $w$, $c_1$ és $c_2$ PSO-paraméterek hatását a sikerarányra a Rastrigin-függvényen, 20
+részecskével és 1000 kiértékeléssel!
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} Futtassuk a PSO-t 50-szer $w\in\{0{,}4; 0{,}7; 0{,}9\}$ és
+$(c_1, c_2)\in\{(1{,}5;1{,}5), (2{,}5;0{,}5), (0{,}5;2{,}5)\}$ minden kombinációjára, és számoljuk meg
+az $f<0{,}01$-et elérő futásokat.
+\solstep{Számítás} A sikerarányokat \azr{fig:glob-psoparam}.~ábra mutatja. $w = 0{,}4$ és $0{,}7$
+esetén a kiegyensúlyozott beállítás 74--76\,\%-ot, a kognitív hangsúlyú 60--66\,\%-ot, a szociális
+hangsúlyú 46--52\,\%-ot ad. $w = 0{,}9$ esetén szinte egyetlen futás sem sikeres.
+\solstep{Eredmény} A kiegyensúlyozott, $c_1 = c_2 = 1{,}5$ együtthatók 0,4 és 0,7 közötti $w$-vel
+működnek a legjobban. A nagy tehetetlenség kudarcot vall, a domináns szociális tag rosszabb a
+domináns kognitív tagnál.
+\solstep{Értelmezés} $w = 0{,}9$ esetén a részecskék túl sok sebességet tartanak meg: felfedeznek, de
+1000 kiértékelésen belül nem állapodnak meg. Az erős szociális vonzás miatt a raj korán összeomlik az
+első jó ponton, ami gyakran egy origó melletti lokális minimum. Az erős kognitív vonzás távol tartja
+egymástól a részecskéket, ami megőrzi a diverzitást, de lassítja a konvergenciát. A paraméterek a
+felfedezés és a kiaknázás között egyensúlyoznak, és a helyes egyensúly a kerettől függ. Az eredmények
+50 futás átlagai; beállításonként egy futásból levont következtetés értelmetlen lenne.
+\end{solution}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.55\textwidth]{ch08/pso_params.pdf}
+  \caption{Az $f<0{,}01$-et elérő PSO-futások aránya 50 futásból a Rastrigin-függvényen, három
+  tehetetlenségi súlyra és a kognitív és szociális együtthatók három kombinációjára.}
+  \label{fig:glob-psoparam}
+\end{figure}
+
+\begin{exercise}[Indítás nem megengedett pontból][exr:glob-infeasible]
+Indítsa \azr{ex:glob-ps}.~példa mintakeresését a nem megengedett $\tau = \SI{30}{min}$,
+$T = \SI{360}{K}$, $r = 1{,}2$ pontból! Mi történik, és hogyan módosítható a módszer?
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} Először az extrém barrieres változatot futtatjuk. Ezután kétfázisú módszert
+próbálunk: az 1. fázis a $\max(0; 0{,}95 - S_C)$ feltételsértést minimalizálja, amíg megengedett pontot
+nem talál, a 2. fázis innen futtatja az extrém barrieres keresést.
+\solstep{Számítás} A kezdőpontban $S_C = 0{,}22$. Extrém barrierrel minden lekérdezési pont $+\infty$
+értéket kap, egyetlen lépést sem fogadunk el, és a háló 85 kiértékelés után minimumára zsugorodik,
+egyetlen megengedett pont nélkül. Az 1. fázis 117 kiértékelés után eléri a megengedett
+$(\SI{1}{min}; \SI{335}{K}; 2{,}2)$ pontot $S_C = 0{,}988$ értékkel. A 2. fázis véletlen lekérdezési
+irányokkal 229 kiértékelés után a $(\SI{11.4}{min}; \SI{325.0}{K}; 1{,}01)$ pontban ér véget 0,199
+fedezettel.
+\solstep{Eredmény} Az extrém barrierhez megengedett kezdőpont kell, mert nem tud különbséget tenni
+egy majdnem megengedett és egy reménytelen pont között. A kétfázisú módszer összesen 346
+kiértékeléssel eléri a 0,199-et, a 0,2001-es referenciaértéktől 0,5\,\%-on belül.
+\solstep{Értelmezés} A barrier minden információt eldob arról, \emph{mennyire} nem megengedett egy
+pont. Az 1. fázis visszaadja ezt az információt. A MADS \emph{progresszív barrierje} ugyanezt
+elegánsabban teszi: elfogadja azokat a nem megengedett pontokat, amelyek feltételsértése csökken, és
+lépésről lépésre szigorítja a küszöböt. Ugyanez a megközelítés működik szimulátoroknál: ha a feltétel
+értéke kiszámítható, használjuk; $+\infty$-t csak akkor adjunk vissza, ha a szimuláció hibát ad.
+\end{solution}
+
+\begin{exercise}[Fedezet és szelektivitás][exr:glob-paretosel]
+Számítsa ki a CSTR fedezetének és szelektivitásának Pareto-frontját $\varepsilon$-korlát módszerrel!
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} Maximalizáljuk a fedezetet a skálázott változók szerint $S_C\ge\varepsilon$
+mellett, $\varepsilon$ 0,70 és 0,98 közötti értékeire, minden futást az előző megoldásból indítva.
+\solstep{Számítás}
+\begin{center}
+\begin{tabular}{cccccc}
+\toprule
+$\varepsilon$ & fedezet & $\tau$ [min] & $T$ [K] & $r$ & aktív \\
+\midrule
+$\le0{,}79$ & 0,278 & 13,1 & 340,2 & 1,23 & nincs \\
+0,84 & 0,274 & 14,2 & 335,8 & 1,27 & $S_C$ \\
+0,90 & 0,251 & 15,2 & 329,6 & 1,28 & $S_C$ \\
+0,94 & 0,214 & 14,9 & 324,3 & 1,18 & $S_C$ \\
+0,96 & 0,183 & 13,0 & 321,5 & 1,00 & $S_C$, $r$ \\
+0,98 & 0,129 & 7,5 & 320,0 & 1,00 & $S_C$, $r$, $T$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+\solstep{Eredmény} 0,79-es szelektivitás alatt a feltétel inaktív. A szelektivitás 0,90-re emelése a
+fedezet 10\,\%-ába, 0,98-ra emelése több mint felébe kerül (\ref{fig:glob-paretosel}.~ábra).
+\solstep{Értelmezés} A front laposan indul, majd meredeken esik: a szelektivitás első javulásai
+olcsók, mert az alacsonyabb hőmérsékletből származnak, amely az első reakciónak kedvez. Amint $r$ és
+$T$ eléri korlátját, csak a rövidebb tartózkodási idő marad, és ez feláldozza a konverziót. A front
+töréspontja, $S_C = 0{,}90$ körül, természetes kompromisszum. Az elválasztó szakasz mérnökei ezzel a
+görbével dönthetik el, megéri-e a tisztább reaktortermék az elvesztett fedezetet.
+\end{solution}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.6\textwidth]{ch08/pareto_selectivity.pdf}
+  \caption{A CSTR fedezetének és C-szelektivitásának Pareto-frontja (kék) és 600 véletlen terv
+  (szürke). A front $S_C\approx0{,}90$-ig lapos, azon túl meredeken esik.}
+  \label{fig:glob-paretosel}
+\end{figure}
+
+\begin{exercise}[Finomabb irányításparaméterezés][exr:glob-fedN]
+Használjon \azr{ex:glob-fedbatch}.~példában tíz (és húsz) betáplálási intervallumot! Megváltozik-e
+az optimális stratégia alakja?
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} Ismételjük meg az SLSQP-optimalizálást $N = 10$ és $N = 20$ szakaszonként
+állandó intervallummal, egyenletes betáplálásból indulva.
+\solstep{Számítás} Mindhárom paraméterezés $n_C = \SI{0.9295}{kmol}$-t ér el, szemben az egyenletes
+betáplálás \SI{0.80}{kmol}-jával. 30, 55, illetve 106 szimuláció kell hozzájuk. Tíz intervallummal a
+hányadok egyenletesen nőnek 1\,\%-ról 34\,\%-ra; húsznál az első tizenöt intervallum egyenként kb.\
+2\,\%-ot, az utolsó öt 4--23\,\%-ot kap (\ref{fig:glob-fedN}.~ábra).
+\solstep{Eredmény} Az alak ugyanaz, kevés betáplálás kezdetben és rámpa az utolsó órákban, de a
+részletek eltérnek, és C mennyisége nem javul.
+\solstep{Értelmezés} A célfüggvény nagyon lapos a korai betáplálás eloszlására nézve: az számít, hogy
+B nagy része későn érkezzen. A finomabb felosztás ezért változókat és szimulációkat ad hozzá érték
+nélkül. Ez a dinamikus optimalizálásra jellemző. Egy durva paraméterezés gyakran megragadja a
+lényeges stratégiát, finomítása csak annak ellenőrzésére hasznos, hogy az eredmény konvergált-e. Egy
+gyakorlati stratégiát tovább egyszerűsítenénk, például ,,hat órán át lassú betáplálás, majd gyors
+rámpa'' alakra.
+\end{solution}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.6\textwidth]{ch08/fedbatch_N.pdf}
+  \caption{A rátáplálásos reaktor optimális betáplálásisebesség-profiljai 5, 10 és 20 intervallummal.
+  Mindhárom ugyanannyi, 0,93~kmol C-t ad.}
+  \label{fig:glob-fedN}
+\end{figure}
+
+\section*{Ajánlott irodalom}
+\addcontentsline{toc}{section}{Ajánlott irodalom}
+\citet{audet2017} a direkt keresést és a MADS-t konvergenciaelméletükkel együtt tárgyalja.
+\citet{goldberg1989} és \citet{kennedy1995} vezette be a ma használt genetikus algoritmust és
+részecskeraj-optimalizálást; \citet{deb2001} a többcélú evolúciós optimalizálás alapműve.
+\citet{floudas1995} a determinisztikus globális optimalizálást tárgyalja.
