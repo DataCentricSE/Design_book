@@ -1,0 +1,337 @@
+\chapter{Dualitás, érzékenységvizsgálat és árnyékárak}\label{ch:duality}
+
+\begin{objectives}
+A fejezet feldolgozása után képes lesz
+\begin{itemize}
+  \item felírni egy lineáris program duálisát;
+  \item kimondani a gyenge és az erős dualitás tételét és a komplementaritási feltételeket;
+  \item a duális változókat az erőforrások árnyékáraként értelmezni;
+  \item meghatározni azt a tartományt, amelyben egy árnyékár érvényes;
+  \item duális értékekkel beruházási és tervezési döntéseket támogatni.
+\end{itemize}
+\end{objectives}
+
+\begin{notebook}{notebooks/ch05\_duality.ipynb}
+Az erdőfeladat primál és duál alakja, az árnyékárak ellenőrzése újramegoldással, a tőke
+paraméteres vizsgálata, valamint egy négy készülékes termelési terv duális értékeivel. A fejezet végi
+feladatok kidolgozott megoldásai a \texttt{notebooks/ch05\_exercises.ipynb} fájlban vannak.
+\end{notebook}
+
+\section{Primál és duál feladat}\label{sec:dual-def}
+
+Minden LP-nek, a \emph{primál} feladatnak van egy ikerpárja, a \emph{duál}. Az
+\begin{equation}\label{eq:dual-primal}
+  \text{(P)}\qquad \max_{\vect x}\; \vect c\T\vect x \quad\text{f.h.}\quad
+  \mat A\vect x\le\vect b,\; \vect x\ge\vect 0
+\end{equation}
+alakú primál feladat duálisa
+\begin{equation}\label{eq:dual-dual}
+  \text{(D)}\qquad \min_{\vect y}\; \vect b\T\vect y \quad\text{f.h.}\quad
+  \mat A\T\vect y\ge\vect c,\; \vect y\ge\vect 0 .
+\end{equation}
+Minden primál feltételhez egy $y_i$ duális változó, minden primál változóhoz egy duális feltétel
+tartozik. A célfüggvény-együtthatók és a jobb oldalak szerepet cserélnek, a feltételmátrix
+transzponálódik. A duál duálisa ismét a primál. \Azr{fig:dual-map}.~ábra összefoglalja a
+megfeleltetést.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[font=\small,
+  cell/.style={draw, rounded corners=2pt, minimum width=4.6cm, minimum height=0.75cm, align=center},
+  pcell/.style={cell, fill=blue!8}, dcell/.style={cell, fill=orange!12}]
+  \node[font=\bfseries] at (0,0.9) {Primál (P): max};
+  \node[font=\bfseries] at (7,0.9) {Duál (D): min};
+  \foreach \p/\d/\y in {{célfüggvény $\vect c\T\vect x$}/{célfüggvény $\vect b\T\vect y$}/0,
+      {$i$. feltétel: $\vect a_i\T\vect x\le b_i$}/{$y_i\ge0$ változó}/-1,
+      {$i$. feltétel: $\vect a_i\T\vect x= b_i$}/{$y_i$ előjelkötetlen}/-2,
+      {$x_j\ge0$ változó}/{$j$. feltétel: $(\mat A\T\vect y)_j\ge c_j$}/-3,
+      {$x_j$ előjelkötetlen}/{$j$. feltétel: $(\mat A\T\vect y)_j= c_j$}/-4,
+      {együtthatómátrix: $\mat A$}/{együtthatómátrix: $\mat A\T$}/-5}{
+    \node[pcell] (p\y) at (0,\y) {\p};
+    \node[dcell] (d\y) at (7,\y) {\d};
+    \draw[<->, thick, gray] (p\y.east) -- (d\y.west);
+  }
+\end{tikzpicture}
+\caption{Egy maximalizálási LP duálisának felírási szabályai. Minden primál feltétel egy duális
+változót, minden primál változó egy duális feltételt ad. Az egyenlőtlenségeknek előjelkötött, az
+egyenlőségeknek előjelkötetlen változók felelnek meg.}
+\label{fig:dual-map}
+\end{figure}
+
+A duál egy egyszerű korlátozó érvelésből vezethető le. Szorozzuk meg minden primál feltételt egy
+$y_i\ge0$ számmal, és adjuk össze őket: $\vect y\T\mat A\vect x\le\vect y\T\vect b$. Ha
+$\mat A\T\vect y\ge\vect c$, akkor minden megengedett $\vect x\ge\vect 0$-ra
+\begin{equation}\label{eq:dual-weak}
+  \vect c\T\vect x \;\le\; \vect y\T\mat A\vect x \;\le\; \vect b\T\vect y .
+\end{equation}
+Minden duálisan megengedett $\vect y$ felső korlátot ad a primál nyereségre. A duál feladat a
+legszorosabb ilyen korlátot keresi. Ez a \emph{gyenge dualitás}. A központi eredmény erősebb.
+
+\begin{keypoint}
+\textbf{Erős dualitás.} Ha a primálnak véges optimuma van, akkor a duálnak is, és az optimális
+értékek egyenlők: $\vect c\T\vect x^* = \vect b\T\vect y^*$. Ha az egyik feladat nem korlátos, a
+másik nem megengedett.
+
+\textbf{Komplementaritás.} Az optimumban minden feltételre $y_i^*\,(b_i - \vect a_i\T\vect x^*) = 0$,
+és minden változóra $x_j^*\,((\mat A\T\vect y^*)_j - c_j) = 0$: egy nem aktív feltétel duális értéke
+nulla, egy pozitív változóhoz pedig szoros duális feltétel tartozik.
+\end{keypoint}
+
+A dualitásnak gyakorlati haszna van. A megoldók a $\vect b\T\vect y - \vect c\T\vect x$ dualitási
+rést leállási kritériumként használják; a duál szimplex módszer egy új feltétel hozzáadása után
+gyorsan újraoptimalizál, ami a korlátozás és szétválasztás kulcsművelete (\ref{ch:milp}.~fejezet);
+és, ami a mérnöknek a legfontosabb, a duális értékeknek gazdasági jelentésük van.
+
+\section{Gazdasági értelmezés: árnyékárak}\label{sec:dual-shadow}
+
+Legyenek (P)-ben $x_j$ a tevékenységek szintjei, $c_j$ az egységnyi nyereségük, $b_i$ pedig az
+erőforrások rendelkezésre álló mennyiségei. Az erős dualitás miatt az optimális nyereség
+$z^*(\vect b) = \vect b\T\vect y^*$. Amíg az optimális bázis nem változik,
+\begin{equation}\label{eq:dual-shadow}
+  y_i^* = \frac{\partial z^*}{\partial b_i},
+\end{equation}
+azaz az optimális nyereség növekedése az $i$-edik erőforrás egységnyi növelésére. Ez az erőforrás
+\emph{árnyékára} vagy \emph{határértéke}: a legtöbb, amit egy további egységéért érdemes fizetni. A
+komplementaritás most természetes jelentést kap. Egy el nem fogyó erőforrás határértéke nulla, a
+pozitív duális érték pedig szűk keresztmetszetet jelez. A $\sum_i a_{ij}y_i\ge c_j$ duális feltétel
+azt mondja, hogy a $j$-edik tevékenység egy egysége által felhasznált erőforrások árnyékárakon
+számolva legalább annyit érnek, mint a tevékenység nyeresége. Azokat a tevékenységeket, amelyekre
+szigorúan többet érnek, nem érdemes végezni ($x_j^* = 0$).
+
+\begin{example}[Erdőfeladat][ex:dual-forest]
+Egy erdőtulajdonosnak \SI{100}{ha} földje és 4000~\$ tőkéje van. Az 1. módszer (tarvágás)
+10~\$/ha befektetést igényel és 40~\$/ha nyereséget hoz; a 2. módszer (tarvágás és újratelepítés)
+50~\$/ha-t igényel és 70~\$/ha-t hoz. Ha $x_1$, $x_2$ a két módszerrel kitermelt terület,
+\begin{align*}
+  \text{(P)}\quad & \max\; 40x_1 + 70x_2 & \text{(D)}\quad & \min\; 100y_1 + 4000y_2 \\
+  & x_1 + x_2 \le 100 && y_1 + 10y_2 \ge 40 \\
+  & 10x_1 + 50x_2 \le 4000 && y_1 + 50y_2 \ge 70 \\
+  & x_1, x_2 \ge 0 && y_1, y_2\ge 0 .
+\end{align*}
+A primál optimum $\vect x^* = (25; 75)$, 6250~\$ nyereséggel. A duál optimum
+$\vect y^* = (32{,}5; 0{,}75)$, ugyanazzal az értékkel: $100\cdot32{,}5 + 4000\cdot0{,}75 = 6250$, és
+a HiGHS ugyanezeket a számokat adja a primál feltételek határértékeiként (marginals). Az értelmezés:
+egy további hektár föld 32,50~\$-t ér, egy további dollár tőke 0,75~\$-t hoz. A notebook ezt
+újramegoldással ellenőrzi. 4001~\$ tőkével a nyereség 6250,75~\$; \SI{99}{ha} földdel 6217,50~\$-ra
+csökken.
+\end{example}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.6\textwidth]{ch05/parametric_capital.pdf}
+  \caption{Az erdőfeladat optimális nyeresége a rendelkezésre álló tőke függvényében. Minden
+  lineáris szakasz meredeksége a tőke árnyékára; a pontozott vonal az alapesetet jelöli.}
+  \label{fig:dual-parametric}
+\end{figure}
+
+\section{Érzékenységvizsgálat és tartományelemzés}\label{sec:dual-ranging}
+
+A (\ref{eq:dual-shadow}) egyenlet csak addig érvényes, amíg az optimális bázis ugyanaz marad. Ezen a
+tartományon kívül az aktív feltételek halmaza megváltozik, és vele az árnyékár is. Egy
+maximalizálási LP $z^*(\vect b)$ optimális értéke a jobb oldal szakaszonként lineáris, konkáv
+függvénye: az árnyékárak csak csökkenhetnek, ahogy egy erőforrás bőségesebbé válik.
+
+\Azr{fig:dual-parametric}.~ábra ezt mutatja az erdőfeladatra. Az alapesetben mindkét feltétel
+aktív, és az $x_1+x_2=100$, $10x_1+50x_2=K$ rendszer megoldása $x_2=(K-1000)/40$. Ez
+$1000\le K\le5000$~\$ esetén megengedett marad, és ebben az intervallumban a meredekség 0,75.
+1000~\$ alatt csak az 1. módszert használjuk, és minden dollár 4~\$-t hoz; 5000~\$ fölött az egész
+erdőt újratelepítik, a föld az egyetlen szűk keresztmetszet, a további tőke pedig semmit sem ér.
+Hasonló elemzés végezhető a célfüggvény-együtthatókra: az optimális $\vect x^*$ változatlan marad,
+amíg $c_j$ egy olyan tartományban mozog, amelyben a jelenlegi csúcs optimális marad (vö.\ \azr{ch:lp}.~fejezet 1.~feladatával).
+
+A kereskedelmi megoldók érzékenységi jelentései pontosan ezeket a mennyiségeket listázzák: a duális
+értékeket a jobb oldal megengedett növelésével és csökkentésével, valamint a redukált költségeket az
+egyes célfüggvény-együtthatók megengedett tartományával. Pythonban a tartományokat a legegyszerűbben
+paraméteres újramegoldással kapjuk meg, ahogy a notebookban.
+
+\section{Esettanulmány: termeléstervezés}\label{sec:dual-plan}
+
+\begin{example}[Termeléstervezés négy készüléken][ex:dual-plan]
+Három termék, A, B és C négy készüléken (U1--U4) gyártható. Az üzemóránkénti fedezet (\euro/h) és a
+termelési sebesség (t/h) a terméktől és a készüléktől függ:
+\begin{center}
+\begin{tabular}{lcccccccc}
+\toprule
+ & \multicolumn{4}{c}{fedezet [\euro/h]} & \multicolumn{4}{c}{sebesség [t/h]} \\
+\cmidrule(lr){2-5}\cmidrule(lr){6-9}
+ & U1 & U2 & U3 & U4 & U1 & U2 & U3 & U4 \\
+\midrule
+A & 500 & 600 & 400 & 300 & 8 & 2 & 4 & 9 \\
+B & 500 & 400 & 500 & 400 & 7 & 6 & 6 & 3 \\
+C & 600 & 700 & 200 & 800 & 4 & 8 & 5 & 2 \\
+\bottomrule
+\end{tabular}
+\end{center}
+A megrendelések 700, 500 és 400~t, a készülékek 90, 75, 90 és 85~órán át állnak rendelkezésre. Ha
+$h_{pu}$ azoknak az óráknak a száma, amíg a $p$ terméket az $u$ készüléken gyártjuk,
+\begin{equation*}
+  \max\sum_{p,u} \pi_{pu}h_{pu}\quad\text{f.h.}\quad
+  \sum_p h_{pu}\le H_u,\quad \sum_u r_{pu}h_{pu}\le D_p,\quad h_{pu}\ge0 .
+\end{equation*}
+Az optimális terv \num{208083}~\euro-t hoz:
+\begin{center}
+\begin{tabular}{lrrrr}
+\toprule
+ & U1 & U2 & U3 & U4 \\
+\midrule
+A & 32,5 & 75,0 & 6,67 & -- \\
+B & -- & -- & 83,33 & -- \\
+C & 57,5 & -- & -- & 85,0 \\
+\bottomrule
+\end{tabular}
+\end{center}
+Minden készülék teljesen foglalt, a B (500~t) és a C (400~t) megrendelést pontosan teljesítjük, A-ból
+pedig csak 437~t készül. A duális értékek megmondják a tervezőnek, mi a teendő. Egy további óra az
+U1--U4 készüléken 500, 600, 400 és 750~\euro-t ér, így további kapacitást elsőként U4-en érdemes
+vásárolni. Az A megrendelésnek nulla az értéke, mert A-t nem a megrendelés korlátozza. Egy további
+tonna B megrendelés 16,67~\euro-t, egy további tonna C 25~\euro-t ér; ez az információ a vevőkkel
+folytatott ártárgyalásokon használható.
+\end{example}
+
+Figyeljük meg, hogyan foglalják össze a duális értékek egy bonyolult tervet néhány számban, amelyek
+alapján a vezető cselekedhet. Ezek csak kis változásokra érvényesek: nagy beruházásnál, például egy új
+készüléknél, az LP-t a módosított adatokkal újra meg kell oldani.
+
+\begin{keypoint}
+Egy LP duális változói feltételeinek árnyékárai: az optimális célfüggvényérték változása a jobb
+oldal egységnyi változására. A nem aktív feltételek árnyékára nulla. Az árnyékárak csak abban a
+tartományban érvényesek, amelyben az optimális bázis nem változik; ezen kívül az optimális érték egy
+konkáv függvény egy másik lineáris szakasza.
+\end{keypoint}
+
+\section{Feladatok megoldással}\label{sec:dual-exercises}
+
+\begin{exercise}[A duál duálisa][exr:dual-dualdual]
+Mutassa meg, hogy a (\ref{eq:dual-dual}) egyenletbeli (D) duál duálisa a (P) primál! Szemléltesse a
+párt \azr{ex:dual-forest}.~példa erdőfeladatán!
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} Írjuk át (D)-t (P) alakjára, azaz $\le$ feltételekkel és nemnegatív
+változókkal felírt maximalizálásra, majd alkalmazzuk még egyszer a (\ref{eq:dual-dual}) szabályt.
+\solstep{Számítás} (D) egyenértékű a
+$\max_{\vect y}\, (-\vect b)\T\vect y$ f.h.\ $(-\mat A\T)\vect y\le-\vect c$, $\vect y\ge\vect 0$
+feladattal. Ennek duálisa ugyanazzal a szabállyal, $\mat A\to-\mat A\T$, $\vect b\to-\vect c$,
+$\vect c\to-\vect b$ helyettesítéssel
+$\min_{\vect x}\, (-\vect c)\T\vect x$ f.h.\ $(-\mat A)\vect x\ge-\vect b$, $\vect x\ge\vect 0$. A
+célfüggvényt és a feltételeket $-1$-gyel szorozva
+$\max\,\vect c\T\vect x$ f.h.\ $\mat A\vect x\le\vect b$, $\vect x\ge\vect 0$ adódik, ami (P).
+\solstep{Eredmény} A dualitás szimmetrikus. Az erdőfeladatban (\ref{fig:dual-pair}.~ábra) mindkét
+feladat a 6250-es értéket éri el, $\vect x^*=(25;75)$ és $\vect y^*=(32{,}5;0{,}75)$ mellett.
+\solstep{Értelmezés} A primálban a célfüggvény-egyenest felfelé toljuk, amíg el nem hagyja a
+megengedett halmazt. A duálban lefelé toljuk, amíg el nem hagyja a duálisan megengedett halmazt. A
+kettő ugyanannál az értéknél találkozik: ez az erős dualitás. Hogy a kettő közül melyiket nevezzük
+,,primálnak'', csak megállapodás kérdése; a megoldók gyakran azt oldják meg, amelyik olcsóbb.
+\end{solution}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.95\textwidth]{ch05/primal_dual.pdf}
+  \caption{Az erdőfeladat (balra) és duálisa (jobbra). A pontozott vonalak a célfüggvények
+  szinthalmazai. Mindkét, csillaggal jelölt optimum értéke 6250: a legjobb terv pontosan annyit hoz,
+  mint a föld és a tőke legolcsóbb értékelése.}
+  \label{fig:dual-pair}
+\end{figure}
+
+\begin{exercise}[Egyenlőségi feltételek és előjelkötetlen duális változók][exr:dual-equality]
+Írja fel egy egyenlőségi feltételeket tartalmazó LP duálisát! Mi változik a duális változók
+előjelkorlátaiban? Oldja meg az erdőfeladatot a ,,pontosan 100~ha-t kell kitermelni'' feltétellel,
+majd olyan árakkal, amelyeknél mindkét módszer veszteséges, $c = (-5; -10)$!
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} Írjuk az $\vect a_i\T\vect x = b_i$ feltételt az $\vect a_i\T\vect x\le b_i$
+és $-\vect a_i\T\vect x\le -b_i$ párként, $y_i^+, y_i^-\ge0$ duális változókkal.
+\solstep{Számítás} A pár a duálba csak az $y_i = y_i^+ - y_i^-$ különbségen keresztül lép be, amely
+bármilyen előjelű lehet. Az egyenlőségi feltétel tehát \emph{előjelkötetlen} duális változót ad
+(\ref{fig:dual-map}.~ábra). $x_1+x_2=100$ mellett a \texttt{linprog} ugyanazt a $(25;75)$ tervet és
+$y_\text{föld}=32{,}5$-öt adja, mert a földkorlát már eddig is aktív volt. $c=(-5;-10)$ és 4000~\$
+tőke mellett a terv $(100; 0)$, a nyereség $-500$~\$, és $y_\text{föld} = -5$~\$/ha.
+\solstep{Eredmény} Egy egyenlőség duális változója előjelkötetlen. Akkor negatív, ha az egyenlőség
+olyan erőforrás felhasználására kényszerít, amelyet inkább parlagon hagynánk.
+\solstep{Értelmezés} A negatív árnyékár a kötelezettség költsége: minden további kötelezően
+kitermelendő hektár 5~\$-ba kerül, ennyi az olcsóbb módszer vesztesége. A folyamatmodellekben az
+anyagmérlegek egyenlőségek, duálisaik az áramok határértékei, amelyek az elhelyezendő
+hulladékáramokra negatívak lehetnek.
+\end{solution}
+
+\begin{exercise}[Komplementaritás és az érvényességi tartomány][exr:dual-cs]
+Ellenőrizze \azr{ex:dual-forest}.~példában a komplementaritási feltételeket! Ezután számítsa ki,
+hogy a földterület mely tartományában marad érvényes a 32,5~\$/ha-os árnyékár!
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} Ellenőrizzük \azr{fig:dual-map}.~ábra két szorzatát: primál eltérésváltozó
+szorozva duális változóval, és duál eltérésváltozó szorozva primál változóval. A tartományhoz tartsuk
+mindkét feltételt aktívan, és követeljük meg, hogy az adódó terv nemnegatív maradjon.
+\solstep{Számítás} Primál eltérések: $100-25-75=0$ és $4000-250-3750=0$. Duál eltérések:
+$32{,}5+10\cdot0{,}75-40=0$ és $32{,}5+50\cdot0{,}75-70=0$. Mind a négy szorzat nulla. $L$
+földterülettel és mindkét feltételt aktívnak véve $x_2=(4000-10L)/40$ és $x_1=(50L-4000)/40$. Mindkettő
+nemnegatív, ha $80\le L\le400$~ha.
+\solstep{Eredmény} A komplementaritás teljesül, itt triviálisan, mert minden feltétel szoros. A
+32,5~\$/ha-os árnyékár $80\le L\le400$~ha esetén érvényes (\ref{fig:dual-land}.~ábra). 80~ha alatt
+a föld 70~\$/ha-t ér (csak a 2. módszer); 400~ha fölött semmit (csak az 1. módszer, a tőke elfogyott).
+\solstep{Értelmezés} Az alapeset, 100~ha, közel van a tartomány alsó végéhez. Ha 20~ha-nál többet
+eladnánk, megváltozna a terv szerkezete, és nőne a megmaradó föld értéke. A tartomány ugyanolyan
+fontos, mint maga az ár: a tartománya nélkül közölt árnyékár félrevezethet.
+\end{solution}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.55\textwidth]{ch05/parametric_land.pdf}
+  \caption{Az erdőfeladat optimális nyeresége a rendelkezésre álló föld függvényében. A meredekség,
+  a föld árnyékára, 70-ről 32,5-re, majd 0~\$/ha-ra csökken. Az alapeset (100~ha) a középső
+  szakaszon van.}
+  \label{fig:dual-land}
+\end{figure}
+
+\begin{exercise}[Többletkapacitás bérlése][exr:dual-rent]
+\Azr{ex:dual-plan}.~példában a tervező bármelyik készüléken 10 többletórát bérelhet
+5000~\euro-ért. Megéri-e, és melyik készüléken? Ellenőrizze a választ újramegoldással!
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} Becsüljük a nyereséget az árnyékárakból $10\,y_u$ alakban, vessük össze a
+bérleti díjjal, és erősítsük meg az LP $H_u+10$ melletti újramegoldásával.
+\solstep{Számítás}
+\begin{center}
+\begin{tabular}{lrrrr}
+\toprule
+készülék & árnyékár [\euro/h] & becsült nyereség & újramegoldott nyereség & a bérlet után \\
+\midrule
+U1 & 500 & 5000 & 5000 & 0 \\
+U2 & 600 & 6000 & 6000 & 1000 \\
+U3 & 400 & 4000 & 4000 & $-1000$ \\
+U4 & 750 & 7500 & 7500 & 2500 \\
+\bottomrule
+\end{tabular}
+\end{center}
+\solstep{Eredmény} Az órákat U4-en kell bérelni: a nettó nyereség 2500~\euro. U2 is megtérülne, U1
+nullszaldós, U3 veszteséges.
+\solstep{Értelmezés} A becsült és az újramegoldott nyereség pontosan egyezik, tehát 10 óra minden
+árnyékár érvényességi tartományán belül van. A 10 óráért fizetett 5000~\euro\ 500~\euro/h-s árnak
+felel meg; a szabály egyszerűen az, hogy ott béreljünk, ahol az árnyékár meghaladja a bérleti árat.
+\end{solution}
+
+\begin{exercise}[A szűk keresztmetszetet jelentő hatóanyag árazása][exr:dual-mixB]
+Számítsa ki a B hatóanyag árnyékárát \azr{ex:lp-mix}.~példa termékösszetételében! Kapcsolja az I.
+termék fedezetéhez, és számítsa ki a többi termék redukált költségét!
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} Olvassuk ki a hatóanyag-feltételek határértékeit a \texttt{linprog}
+eredményéből. A $j$-edik termék redukált költsége az általa felhasznált hatóanyagok árnyékárakon
+számolt értéke mínusz a fedezete: $(\mat A\T\vect y)_j - c_j$.
+\solstep{Számítás} Csak B-nek van nem nulla duális értéke: $y_B = 350$~\euro/t. Az I. termék
+tonnánként 1~t B-t használ, így $1\cdot350-350=0$. A többiek 1,6, 3,0, 1,0 és 2,6~t B-t
+használnak, ami $560-440=120$, $1050-500=550$, $350-300=50$ és $910-400=510$~\euro/t redukált
+költséget ad.
+\solstep{Eredmény} Egy további tonna B 350~\euro-t ér, pontosan annyit, mint az általa lehetővé tett
+tonna I. termék fedezete. A II--V. termék redukált költsége pozitív, ezeket nem gyártjuk.
+\solstep{Értelmezés} A szűk keresztmetszet árnyékára egyenlő a szűk erőforrás egy tonnájára vetített
+legjobb fedezettel, amelyet bármely termék elérhet. A legközelebbi versenytárs a IV. termék: árának
+csak 50~\euro/t-val kellene nőnie, hogy bekerüljön a tervbe. A redukált költségek a nemnegativitási
+korlátok árnyékárai, és megmutatják, milyen messze van az egyes nem gyártott termékek gyártása attól,
+hogy megérje.
+\end{solution}
+
+\section*{Ajánlott irodalom}
+\addcontentsline{toc}{section}{Ajánlott irodalom}
+\citet{edgar2001} sok vegyipari példán tárgyalja az érzékenységvizsgálatot. A dualitás szigorú
+tárgyalása, a nemlineáris programozás Lagrange-függvényéhez (\ref{ch:nlp}.~fejezet) fűződő
+kapcsolatával együtt, \citet{nocedal2006} könyvében található.

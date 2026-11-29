@@ -1,0 +1,419 @@
+\chapter{Lineáris programozás}\label{ch:lp}
+
+\begin{objectives}
+A fejezet feldolgozása után képes lesz
+\begin{itemize}
+  \item megnevezni egy optimalizálási feladat elemeit: célfüggvény, döntési változók, modell és
+        megengedett halmaz;
+  \item a vegyipar termelési, keverési és elosztási feladatait lineáris programként (LP)
+        megfogalmazni;
+  \item bármely LP-t standard alakra hozni;
+  \item kétváltozós LP-ket grafikusan megoldani, és megmagyarázni, miért csúcspontban van az
+        optimum;
+  \item a szimplex módszert táblás alakban végrehajtani, és az eredményt megoldóprogrammal
+        ellenőrizni;
+  \item LP-ket Pythonban a \texttt{scipy.optimize.linprog} függvénnyel megoldani.
+\end{itemize}
+\end{objectives}
+
+\begin{notebook}{notebooks/ch04\_linear\_programming.ipynb}
+Grafikus megoldás, a szimplex tábla oktatási célú, HiGHS-szal ellenőrzött megvalósítása és egy
+optimális termékösszetétel-feladat. A feladatok ábrái és megoldásai a
+\texttt{notebooks/ch04\_exercises.ipynb} fájlban vannak.
+\end{notebook}
+
+\section{Mi az optimális?}\label{sec:lp-optimal}
+
+Minden optimalizálási feladatnak négy eleme van.
+\begin{description}
+  \item[Célfüggvény] A minőség minimalizálandó vagy maximalizálandó skalár mértéke: költség,
+        nyereség, energiafelhasználás, kitermelés.
+  \item[Döntési változók] A szabadon megválasztható mennyiségek: áramok, hőmérsékletek,
+        készülékméretek, szintézisfeladatokban pedig a készülékek létezése.
+  \item[Modell] A döntési változókat minden más mennyiséggel összekapcsoló egyenletek: mérlegek,
+        tervezési egyenletek, költségkorrelációk.
+  \item[Korlátozó feltételek] Az elfogadható döntéseket meghatározó egyenlőségek és
+        egyenlőtlenségek: specifikációk, kapacitások, biztonsági határok, kereslet.
+\end{description}
+Az összes feltételt kielégítő döntések halmaza a \emph{megengedett halmaz}, $\mathcal F$.
+Általános alakban
+\begin{equation}\label{eq:lp-general}
+  \min_{\vect x\in\mathcal F} f(\vect x), \qquad
+  \mathcal F = \{\vect x : \vect h(\vect x) = \vect 0,\; \vect g(\vect x)\le \vect 0\}.
+\end{equation}
+$f$ maximalizálása ugyanaz, mint $-f$ minimalizálása, ezért alapesetnek a minimalizálást tekintjük.
+\Azr{fig:lp-anatomy}.~ábra mutatja, hogyan illeszkednek egymáshoz az elemek.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\scriptsize}]
+  \node[blk,minimum width=2.4cm,minimum height=1.1cm] (dv) at (0,0) {döntési változók $\vect x$\\áramok, $T$, méretek, $y\in\{0,1\}$};
+  \node[blk,minimum width=2.6cm,minimum height=1.1cm] (md) at (4,0) {modell\\mérlegek, tervezési és\\költségegyenletek};
+  \node[blk,fill=orange!10,minimum width=2.8cm] (ob) at (8,0.75) {célfüggvény $f(\vect x)$\\költség, nyereség, kitermelés};
+  \node[blk,fill=ForestGreen!10,minimum width=2.8cm] (cs) at (8,-0.75) {korlátozó feltételek\\$\vect h = \vect 0$, $\vect g\le\vect 0$};
+  \node[blk,fill=gray!10,minimum width=2.2cm] (op) at (4,-2.0) {optimalizáló\\(LP-, MILP-, NLP-megoldó)};
+  \draw[arr] (dv) -- (md); \draw[arr] (md) -- (ob.west); \draw[arr] (md) -- (cs.west);
+  \draw[arr] (ob.east) -- ++(0.4,0) |- (op.east);
+  \draw[thick] (cs.east) -- ++(0.4,0);
+  \draw[arr] (op.west) -| node[pos=0.25,below] {új $\vect x$} (dv.south);
+\end{tikzpicture}
+\caption{Egy optimalizálási feladat elemei. Az optimalizáló változtatja a döntési változókat, a
+modell kiszámítja a célfüggvényt és a feltételeket, a hurok pedig a legjobb megengedett döntésnél ér
+véget.}
+\label{fig:lp-anatomy}
+\end{figure}
+
+Egy $\vect x^*$ pont \emph{globális} optimum, ha $f(\vect x^*)\le f(\vect x)$ minden
+$\vect x\in\mathcal F$-re, és \emph{lokális} optimum, ha ez $\vect x^*$ egy környezetében teljesül. A
+feladat osztálya határozza meg, mely módszerek alkalmazhatók, és mit garantálhatunk:
+\begin{itemize}
+  \item lineáris programozás (LP): lineáris $f$, $\vect h$, $\vect g$, folytonos változók;
+  \item vegyes egészértékű lineáris programozás (MILP): mint az LP, de egyes változók egészek
+        (\ref{ch:milp}.~fejezet);
+  \item nemlineáris programozás (NLP): nemlineáris függvények, folytonos változók
+        (\ref{ch:nlp}.~fejezet);
+  \item vegyes egészértékű nemlineáris programozás (MINLP): mindkét nehézség együtt.
+\end{itemize}
+\Azr{fig:lp-classes}.~ábra a négy osztályt a két nehézségforrás szerint rendezi. Az LP konvex,
+így minden lokális optimuma globális, és a modern megoldók több millió változós LP-ket is kezelnek.
+Ezért az LP a finomítók és vegyi üzemek termeléstervezésének és ütemezésének igáslova, és a legtöbb
+MILP- és sok NLP-algoritmus építőköve.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\scriptsize,align=center}]
+  \tikzset{cl/.style={draw,rounded corners=3pt,minimum width=3.0cm,minimum height=1.25cm}}
+  \node[cl,fill=ForestGreen!12] (lp) at (0,0) {\textbf{LP}\\lineáris, folytonos\\konvex: lokális = globális};
+  \node[cl,fill=orange!12] (nlp) at (4,0) {\textbf{NLP}\\nemlineáris, folytonos\\lokális optimumok lehetnek};
+  \node[cl,fill=orange!12] (milp) at (0,-1.7) {\textbf{MILP}\\lineáris, egészértékű\\korlátozás és szétválasztás};
+  \node[cl,fill=red!12] (minlp) at (4,-1.7) {\textbf{MINLP}\\nemlineáris, egészértékű\\a legnehezebb};
+  \draw[arr,gray] (-2.0,0.9) -- node[above] {nemlinearitás} (6.0,0.9);
+  \draw[arr,gray] (-2.0,0.9) -- node[left] {egészértékűség} (-2.0,-2.6);
+\end{tikzpicture}
+\caption{Az optimalizálási feladatok osztályai. A nehézség jobbra (nemlinearitás) és lefelé
+(egészértékű változók) nő. A szerkezeti döntéseket tartalmazó folyamatszintézis-feladatok MILP- vagy
+MINLP-feladatok.}
+\label{fig:lp-classes}
+\end{figure}
+
+\section{LP-feladatok a folyamatrendszerekben}\label{sec:lp-process}
+
+Tipikus vegyipari LP-alkalmazások:
+\begin{itemize}
+  \item \emph{termeléstervezés}: mennyit gyártsunk az egyes termékekből korlátozott nyersanyag,
+        energiahordozó és készülékidő mellett;
+  \item \emph{keverés}: köztes áramok keverése minőségi előírásokat teljesítő termékekké, mint a
+        benzinkeverésnél;
+  \item \emph{elosztás és szállítás}: a termékek eljuttatása az üzemekből a vevőkhöz minimális
+        szállítási költséggel;
+  \item \emph{lineáris folyamatábrák}: rögzített hozamú elosztók és keverők hálózatai, ahol az
+        osztási arányok vagy az áramok a döntési változók (\ref{ch:flowsheet}.~fejezet).
+\end{itemize}
+A modellezés lépései mindig ugyanazok: (1) a döntési változók és mértékegységeik megválasztása,
+(2) a célfüggvény felírása ezek lineáris függvényeként, (3) minden korlát felírása lineáris
+egyenlőségként vagy egyenlőtlenségként, és (4) a korlátok, például a nemnegativitás hozzáadása.
+
+\begin{example}[Termékösszetétel][ex:lp-mix]
+Egy üzem öt terméket (I--V) gyárt hét hatóanyagból (A--G). Egy tonna I. termékhez egy-egy tonna A,
+B és C kell; a II. termékhez 1,4~t A, 1,6~t B és 1~t D; és így tovább. A rendelkezésre álló
+mennyiségek 10; 1,5; 7,5; 5; 1; 9 és 3 ezer tonna, a termékek fedezete 350, 440, 500, 300 és
+400 \euro/t. Ha $x_j$ a $j$-edik termék mennyisége ezer tonnában,
+\begin{equation*}
+  \max\; 350x_1 + 440x_2 + 500x_3 + 300x_4 + 400x_5
+  \quad\text{f.h.}\quad \mat A\vect x\le\vect b,\; \vect x\ge\vect 0,
+\end{equation*}
+ahol $\mat A$ $j$-edik oszlopa a $j$-edik termék hatóanyagigénye. A megoldás (notebook, 3.~rész)
+csak az I. terméket gyártja, 1,5 ezer tonnát, \num{525000}~\euro\ nyereséggel. Csak a B hatóanyag
+korlátja aktív: ez a szűk keresztmetszet, és az I. termék hozza a legtöbbet egy tonna B-re vetítve
+(350 \euro, szemben a II. termék 275 és a IV. termék 300 \euro-jával). Minden más hatóanyagból marad.
+\Azr{ch:duality}.~fejezet megmutatja, hogyan rendelhető ár a szűkös hatóanyaghoz.
+\end{example}
+
+\section{Standard alak és átalakítások}\label{sec:lp-standard}
+
+Az algoritmusok egyetlen kanonikus alakkal dolgoznak. Mi a \emph{standard alakot} használjuk:
+\begin{equation}\label{eq:lp-standard}
+  \min_{\vect x}\; \vect c\T\vect x \quad\text{f.h.}\quad \mat A\vect x = \vect b,\quad
+  \vect x\ge\vect 0 ,
+\end{equation}
+ahol $\mat A\in\mathbb R^{m\times n}$, $m<n$ (f.h.: feltéve, hogy). Bármely LP erre az alakra hozható:
+\begin{itemize}
+  \item a maximalizálásból $-\vect c\T\vect x$ minimalizálása lesz;
+  \item az $\vect a_i\T\vect x\le b_i$ egyenlőtlenségből $s_i\ge0$ \emph{eltérésváltozóval} (slack)
+        $\vect a_i\T\vect x + s_i = b_i$ lesz; $\ge$ esetén \emph{többletváltozót} (surplus)
+        vonunk le;
+  \item egy előjelkötetlen $x_j$ változót $x_j = x_j^+ - x_j^-$ alakban írunk, $x_j^\pm\ge0$;
+  \item az $x_j\ge l_j$ alsó korlátú változót eltoljuk: $x_j' = x_j - l_j\ge0$.
+\end{itemize}
+Az eltérésváltozónak fizikai jelentése van: \azr{ex:lp-mix}.~példában az A hatóanyag
+eltérésváltozója a fel nem használt A mennyisége.
+
+\section{Grafikus megoldás}\label{sec:lp-graphical}
+
+Két változó esetén a megengedett halmaz lerajzolható. Minden egyenlőtlenség egy félsík, ezek metszete
+konvex sokszög. A célfüggvény $\vect c\T\vect x = z$ szinthalmazai párhuzamos egyenesek; $z$
+növelésével az egyenes $\vect c$ irányában tolódik, amíg el nem hagyja a sokszöget. Az utolsó érintett
+pont az optimum.
+
+\begin{example}[Grafikus LP][ex:lp-graph]
+Egy üzem A és B terméket gyárt (m/hét). A nyersanyag, a gyártási költség és a segédanyag korlátos:
+\begin{align*}
+  \max\; & 2x_1 + 6x_2 \\
+  \text{f.h.}\; & 2x_1 + 5x_2 \le 3000, \quad 20x_1 + 30x_2 \le \num{18000},\quad
+                 x_1 + 0{,}5x_2 \le 700, \\
+  & x_1 \ge 100, \quad 0\le x_2\le 400 .
+\end{align*}
+\Azr{fig:lp-graph}.~ábra a megengedett halmazt mutatja. A B termék méterenként háromszor annyit
+hoz, így az optimum B kapacitáskorlátjához tolódik. Abban a csúcsban van, ahol az $x_2 = 400$ és a
+gyártásiköltség-korlát metszi egymást: $\vect x^* = (300; 400)$, a nyereség 3000. A nyersanyag- és a
+segédanyag-korlát nem aktív; eltérésváltozóik értéke 400 és 200.
+\end{example}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.6\textwidth]{ch04/graphical_lp.pdf}
+  \caption{\Azr{ex:lp-graph}.~példa grafikus megoldása. Satírozva: megengedett halmaz; piros
+  vonalak: nyereségszintek; csillag: optimum.}
+  \label{fig:lp-graph}
+\end{figure}
+
+Az ábra a \emph{lineáris programozás alaptételét} szemlélteti: ha egy LP-nek van optimuma, akkor
+legalább egy optimuma a megengedett poliéder csúcspontja. Ha a célfüggvény párhuzamos egy éllel, az
+egész él optimális (alternatív optimumok). Két további kimenet lehetséges: a megengedett halmaz üres
+lehet (\emph{nem megengedett}, ellentmondásos LP), vagy a célfüggvény korlátlanul javulhat (\emph{nem
+korlátos} LP). A megoldó mindig jelzi, melyik eset állt elő.
+
+\section{A szimplex módszer}\label{sec:lp-simplex}
+
+Az $\{\vect x : \mat A\vect x=\vect b, \vect x\ge\vect 0\}$ halmaz csúcspontjai a \emph{lehetséges
+bázismegoldások}. Válasszuk ki $\mat A$ $m$ oszlopát úgy, hogy nemszinguláris $\mat B$ mátrixot (a
+\emph{bázist}) alkossanak; a többi $n-m$ (\emph{nembázis}) változót tegyük nullává, és oldjuk meg a
+$\mat B\vect x_B = \vect b$ rendszert. Ha $\vect x_B\ge\vect 0$, ez a pont csúcspont. Dantzig szimplex
+módszere csúcsról szomszédos csúcsra lép, minden lépésben javítva a célfüggvényt:
+\begin{enumerate}
+  \item Induljunk egy lehetséges bázismegoldásból. $\mat A\vect x\le\vect b$, $\vect b\ge\vect 0$
+        esetén az eltérésváltozók megengedett kezdőbázist alkotnak.
+  \item \emph{Árazás}: számítsuk ki a nembázis változók redukált költségét. Ha egyik sem javítja a
+        célfüggvényt, a jelenlegi csúcs optimális.
+  \item \emph{Belépő változó}: válasszunk egy javító redukált költségű nembázis változót, például a
+        tábla célfüggvénysorának legnegatívabb elemét.
+  \item \emph{Hányadosteszt}: növeljük a belépő változót, amíg az első bázisváltozó nullát nem ér.
+        Ez a változó elhagyja a bázist. Ha egyik bázisváltozó sem csökken, az LP nem korlátos.
+  \item \emph{Pivotálás}: frissítsük a táblát Gauss--Jordan-eliminációval, és térjünk vissza a 2.
+        lépéshez.
+\end{enumerate}
+Táblás alakban mindez sorműveletek sorozata a
+$\begin{bmatrix}\mat A & \mat I & \vect b\\ -\vect c\T & \vect 0\T & 0\end{bmatrix}$ mátrixon
+(maximalizálás esetén). A notebookbeli megvalósítás magja egy tucat sor:
+\begin{lstlisting}
+while True:
+    j = int(np.argmin(T[m, :-1]))        # belépő: legnegatívabb redukált költség
+    if T[m, j] >= -1e-12:
+        break                            # optimális
+    col = T[:m, j]
+    ratios = np.full(m, np.inf)
+    ratios[col > 0] = T[:m, -1][col > 0] / col[col > 0]
+    i = int(np.argmin(ratios))           # kilépő: minimális hányados
+    T[i] /= T[i, j]                      # pivotálás
+    for r in range(m + 1):
+        if r != i:
+            T[r] -= T[r, j] * T[i]
+    basis[i] = j
+\end{lstlisting}
+
+\begin{example}[Szimplex tábla][ex:lp-simplex]
+Maximalizáljuk a $Z = 2x_1 + x_2 + 3x_3 + x_4 + 2x_5$ függvényt a következő feltételek mellett:
+\begin{align*}
+  x_1 + 2x_2 + x_3 + x_5 &\le 100, \\
+  x_2 + x_3 + x_4 + x_5 &\le 80, \\
+  x_1 + x_3 + x_4 &\le 50, \qquad \vect x\ge\vect 0.
+\end{align*}
+Az $(s_1, s_2, s_3) = (100; 80; 50)$ eltérésváltozó-bázisból indulva a módszernek három pivotálás
+kell: $x_3$ belép, $s_3$ kilép, majd $x_5$ váltja $s_2$-t, végül $x_1$ váltja $s_1$-et. Az optimum
+$\vect x^* = (20; 0; 30; 0; 50)$, $Z^* = 230$, azonos a HiGHS megoldásával.
+\end{example}
+
+A csúcsok száma kombinatorikusan nő, a gyakorlatban azonban a szimplex módszer csak $m$ kis
+többszörösének megfelelő csúcsot látogat meg. A degenerált csúcsok, ahol egy bázisváltozó nulla,
+ciklizálást okozhatnak; ezt ciklizálásgátló szabályok, például Bland szabálya (mindig a legkisebb
+indexű jelöltet válasszuk) megakadályozzák. Ha nincs kézenfekvő megengedett kezdőbázis, egy
+mesterséges változók összegét minimalizáló \emph{I. fázisú} feladat talál egyet.
+
+\section{Belsőpontos módszerek}\label{sec:lp-ipm}
+
+A belsőpontos módszerek a megengedett halmaz belsején haladnak, nem az élei mentén. A
+nemnegativitási feltételeket logaritmikus barrierfüggvény helyettesíti,
+\begin{equation}
+  \min\; \vect c\T\vect x - \mu\sum_j \ln x_j \quad\text{f.h.}\quad \mat A\vect x = \vect b,
+\end{equation}
+a $\mu$ barrierparamétert pedig nullához tartatjuk. Az $\vect x(\mu)$ minimumhelyek alkotják a
+\emph{centrális utat}, amely az optimumban végződik. Minden lépés egy Newton-lépés az optimalitási
+feltételeken. A belsőpontos módszerek legrosszabb esetben is polinomiális bonyolultságúak, és nagy,
+ritka feladatokon nagyon gyorsak; a szimplex módszer viszont jobb a kis változtatások utáni
+újramegoldásban, és éppen erre van szükség a korlátozás és szétválasztás módszerében
+(\ref{ch:milp}.~fejezet). A SciPy mögötti HiGHS megoldó mindkettőt tartalmazza. \Azr{fig:lp-paths}.~ábra a két utat hasonlítja össze \azr{ex:lp-graph}.~példán: a szimplex módszer
+két pivotálással a határ mentén halad, míg a centrális út belülről közelíti meg az optimális csúcsot.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.55\textwidth]{ch04/simplex_vs_ipm.pdf}
+  \caption{A szimplex út (élek mentén, a $(100;0)$ csúcsból) és a belsőpontos centrális út (a
+  barrierfeladat minimumhelyei csökkenő $\mu$ mellett) \azr{ex:lp-graph}.~példára.}
+  \label{fig:lp-paths}
+\end{figure}
+
+\section{LP-k megoldása Pythonban}\label{sec:lp-python}
+
+A \texttt{scipy.optimize.linprog} a
+$\min \vect c\T\vect x$ f.h.\ $\mat A_{ub}\vect x\le\vect b_{ub}$,
+$\mat A_{eq}\vect x=\vect b_{eq}$, $\vect l\le\vect x\le\vect u$ feladatot oldja meg. \Azr{ex:lp-graph}.~példára:
+\begin{lstlisting}
+from scipy.optimize import linprog
+c = np.array([2.0, 6.0])
+A = np.array([[2, 5], [20, 30], [1, 0.5]])
+b = np.array([3000, 18000, 700])
+res = linprog(-c, A_ub=A, b_ub=b,
+              bounds=[(100, None), (0, 400)], method="highs")
+print(res.x, -res.fun)        # [300. 400.] 3000.0
+\end{lstlisting}
+Figyeljünk az előjelváltásra maximalizálásnál. Az eredményobjektum az eltérésváltozókat
+(\texttt{res.slack}) és a duális értékeket (\texttt{res.ineqlin.marginals}) is tartalmazza, ezeket \azr{ch:duality}.~fejezetben használjuk. Nagyobb modellekhez kényelmesebb egy algebrai
+modellezőnyelv: a Pyomo, a PuLP vagy a CVXPY a matematikai jelöléshez közel írja fel az indexelt
+változókat és feltételeket, és a modellt olyan megoldóknak adja át, mint a HiGHS, a CBC, a Gurobi vagy
+a CPLEX.
+
+\begin{keypoint}
+Az LP célfüggvénye és feltételei lineárisak, változói folytonosak. Megengedett halmaza konvex
+poliéder, és optimumát, ha létezik, egy csúcspontban veszi fel. A szimplex módszer szomszédos csúcsok
+között lép; a belsőpontos módszerek a centrális utat követik. Mindkettő elérhető a SciPyban a HiGHS
+révén.
+\end{keypoint}
+
+\section{Feladatok megoldással}\label{sec:lp-exercises}
+
+\begin{exercise}[Mennyire robusztus az optimális terv?][exr:lp-range]
+Mennyivel kell nőnie \azr{ex:lp-graph}.~példában az A termék fedezetének, mielőtt egy másik csúcs
+válik optimálissá? Ellenőrizze grafikusan és \texttt{linprog}-gal!
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} Egy csúcs addig optimális, amíg a célfüggvény-egyenesek a két aktív feltétel
+meredeksége közé esnek. A $(300;400)$ pontban ezek az $x_2 = 400$ (meredekség 0) és a
+$20x_1 + 30x_2 = \num{18000}$ költségkorlát (meredekség $-2/3$). A $c_1x_1 + 6x_2$ célfüggvény
+meredeksége $-c_1/6$.
+\solstep{Számítás} A csúcs $0\le c_1/6\le 2/3$, azaz $0\le c_1\le4$ esetén optimális. $c_1>4$ esetén
+a költségkorlát menti következő csúcs, a segédanyag-korláttal vett metszéspont, $(600; 200)$ válik
+optimálissá. A \texttt{linprog} ezt megerősíti: $c_1 = 3{,}9$ esetén $(300;400)$, $c_1 = 4{,}1$
+esetén $(600;200)$ az optimum; $c_1 = 12$ fölött (a segédanyag-korlát meredeksége $-2$) az optimum
+$(700; 0)$-ba ugrik.
+\solstep{Eredmény} Az A termék fedezete megduplázódhat (méterenként 2-ről 4-re), mielőtt a terv
+megváltozik.
+\solstep{Értelmezés} Egy LP optimális terve a költségegyütthatók szakaszonként állandó függvénye: egy
+tartományon egyáltalán nem mozdul, majd a következő csúcsba ugrik. A tervező így meg tudja mondani,
+mennyit változhat egy ár, mielőtt a tervet felül kell vizsgálni. \Azr{ch:duality}.~fejezet ezeket a
+tartományokat közvetlenül a megoldó kimenetéből adja meg.
+\end{solution}
+
+\begin{exercise}[Standard alak][exr:lp-standard]
+Hozza standard alakra \azr{ex:lp-graph}.~példát! Hány változója és egyenlete van? Mely
+eltérésváltozók nullák az optimumban?
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} Eltolás: $x_1' = x_1 - 100\ge0$; $s_1, s_2, s_3$ eltérésváltozók a három
+erőforráskorláthoz és $s_4$ az $x_2\le400$ korláthoz; minimalizáljuk a $-2x_1' - 6x_2$ függvényt (a
+200-as konstans elhagyható).
+\solstep{Számítás}
+\begin{align*}
+  2x_1' + 5x_2 + s_1 &= 2800, & 20x_1' + 30x_2 + s_2 &= \num{16000},\\
+  x_1' + 0{,}5x_2 + s_3 &= 600, & x_2 + s_4 &= 400, \qquad x_1', x_2, s_i \ge 0.
+\end{align*}
+\solstep{Eredmény} Hat változó és négy egyenlet, így egy csúcsban négy bázis- és két nembázis változó
+van. Az optimumban $x_1' = 200$, $x_2 = 400$, $s_1 = 400$, $s_2 = 0$, $s_3 = 200$, $s_4 = 0$.
+\solstep{Értelmezés} A két nulla értékű eltérésváltozó a két nembázis változó, és a grafikus megoldás
+két aktív feltétele; a nem nulla eltérésváltozók a fel nem használt nyersanyag (400) és segédanyag
+(200). A standard alak az ,,optimum egy csúcspont'' geometriai állítást az ,,$n - m$ változó nulla''
+algebrai állítássá alakítja.
+\end{solution}
+
+\begin{exercise}[Pivotálási szabályok][exr:lp-bland]
+Futtassa a notebook szimplex-megvalósítását Bland szabályával (a belépő és a kilépő változó a
+jelöltek közül a legkisebb indexű), és hasonlítsa össze a pivotálások sorrendjét \azr{ex:lp-simplex}.~példával!
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} Csak a belépő változó választása változik; a hányadosteszt ugyanaz, egyezés
+esetén a legkisebb index dönt.
+\solstep{Számítás} Dantzig szabálya: $x_3$ lép be ($Z = 150$), majd $x_5$ ($Z = 210$), végül $x_1$
+($Z = 230$): három pivotálás. Bland szabálya: $x_1$ lép be ($Z = 100$), majd $x_2$ (125), $x_3$
+(175), $x_5$ (190), végül $x_1$ ismét belép, amikor $x_2$ kilép ($Z = 230$): öt pivotálás.
+\solstep{Eredmény} Mindkettő az $\vect x^* = (20; 0; 30; 0; 50)$, $Z^* = 230$ pontban áll meg; Bland
+szabályának két pivotálással több kell.
+\solstep{Értelmezés} A legmeredekebb redukált költség jó heurisztika a gyors haladáshoz; Bland
+szabálya lassabb, de degenerált feladatokon is garantálja a megállást, ahol Dantzig szabálya
+ciklizálhat. A gyakorlati megoldók gyors árazási szabályokat (steepest edge) ciklizálás elleni
+biztosítékokkal kombinálnak.
+\end{solution}
+
+\begin{exercise}[A szűk keresztmetszet feloldása][exr:lp-mixB]
+Duplázza meg \azr{ex:lp-mix}.~példában a B hatóanyag rendelkezésre álló mennyiségét! Melyik termék
+kerül be a tervbe, és melyik hatóanyag válik aktív korláttá? Mi történik, ha B-t tovább növeljük?
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} Oldjuk meg újra az LP-t B több rendelkezésre álló mennyiségére, és jegyezzük
+fel a tervet, az aktív hatóanyagokat és B duális értékét (határfedezetét).
+\solstep{Számítás}
+\begin{center}\small
+\begin{tabular}{@{}rrrlr@{}}
+\toprule
+B [kt] & I. termék [kt] & IV. termék [kt] & aktív & B értéke [\euro/t] \\
+\midrule
+1,5 & 1,5 & 0 & B & 350 \\
+3,0 & 3,0 & 0 & B & 350 \\
+7,5 & 7,5 & 0 & B, C & 300 \\
+9,0 & 7,5 & 1,5 & B, C & 300 \\
+12,0 & 2,8 & 9,0 & A, F & 0 \\
+\bottomrule
+\end{tabular}
+\end{center}
+\solstep{Eredmény} Kétszer annyi B-vel (3~kt) nem lép be új termék: az I. termék 3~kt-ra duplázódik,
+a nyereség 1,05~M\euro-ra duplázódik, és B marad az egyetlen aktív hatóanyag. A IV. termék csak
+akkor lép be, amikor a csak az I. termékhez szükséges C hatóanyag is aktívvá válik, 7,5~kt B-nél.
+\solstep{Értelmezés} A terv csak akkor változik, ha az aktív feltételek halmaza változik. B minden
+tonnája 350~\euro-t ér, amíg az I. termékbe megy, majd 300~\euro-t (a IV. termék fedezete egy tonna
+B-re), amikor C korlátozza az I. terméket, és semmit, amikor A és F mindent korlátoz. A határértékek
+e lépcsője \azr{ch:duality}.~fejezet tárgya.
+\end{solution}
+
+\begin{exercise}[Benzinkeverés][exr:lp-blend]
+Három, 85, 92 és 100 oktánszámú, 0,6, 0,7 és 0,9~\euro/l árú komponenst legalább 95 oktánszámú
+termékké keverünk (térfogat szerint lineáris keveredés). Minimalizálja a literenkénti költséget!
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} Változók: az $x_1, x_2, x_3\ge0$ térfogattörtek.
+\begin{equation*}
+  \min\; 0{,}6x_1 + 0{,}7x_2 + 0{,}9x_3 \quad\text{f.h.}\quad x_1+x_2+x_3 = 1,\quad
+  85x_1 + 92x_2 + 100x_3 \ge 95 .
+\end{equation*}
+\solstep{Számítás} Két feltétel esetén egy csúcsnak két nem nulla komponense van. A 92-es és a
+100-as keverése: $x_3 = 3/8$, költség $0{,}7\cdot5/8 + 0{,}9\cdot3/8 = 0{,}775$~\euro/l. A 85-ös és a
+100-as keverése: $x_3 = 2/3$, költség 0,800~\euro/l. A \texttt{linprog} eredménye
+$\vect x = (0; 0{,}625; 0{,}375)$, a duális érték oktánszámonként 0,025~\euro/l.
+\solstep{Eredmény} 62,5\,\% 92-es és 37,5\,\% 100-as komponens, 0,775~\euro/l.
+\solstep{Értelmezés} A legolcsóbb komponenst nem használjuk: minden litere annyira lerontja az
+oktánszámot, hogy sok drága 100-as komponens kell a kompenzáláshoz, ami többe kerül, mint a 92-es és
+a 100-as keverése. \Azr{fig:lp-blend}.~ábra a minimális költséget mutatja az előírás
+függvényében: szakaszonként lineáris és konvex, 92-nél töréssel, ahol az optimális komponenspár
+változik. Meredeksége 95-nél, oktánszámonként 0,025~\euro/l, a minőség ára.
+\end{solution}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.55\textwidth]{ch04/blending_cost.pdf}
+  \caption{A minimális keverési költség az előírt oktánszám függvényében
+  (\ref{exr:lp-blend}.~feladat).}
+  \label{fig:lp-blend}
+\end{figure}
+
+\section*{Ajánlott irodalom}
+\addcontentsline{toc}{section}{Ajánlott irodalom}
+\citet{edgar2001} mérnöki bevezetést ad az LP-be vegyipari példákkal. \citet{nocedal2006} szigorúan
+tárgyalja a szimplex és a belsőpontos módszereket; \citet{biegler1997} az LP-t a folyamatszintézis
+összefüggésében helyezi el.
