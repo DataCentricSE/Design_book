@@ -1,0 +1,524 @@
+\chapter{Modellalapú kísérlettervezés}\label{ch:mbdoe}
+
+\begin{objectives}
+A fejezet feldolgozása után képes lesz
+\begin{itemize}
+  \item kiszámítani és értelmezni egy dinamikus modell paraméterérzékenységeit;
+  \item felírni egy kísérleti terv Fisher-féle információs mátrixát, és ennek segítségével előre
+        jelezni a paraméterbecslések pontosságát és korrelációját;
+  \item megmagyarázni a D-, A- és E-optimalitási kritériumot és ezek geometriai jelentését;
+  \item megtervezni szakaszos kísérletek hőmérsékletét és mintavételi időpontjait úgy, hogy a
+        kinetikai paraméterekről a lehető legtöbb információt adják;
+  \item Monte Carlo-újrabecsléssel ellenőrizni egy tervet;
+  \item megmagyarázni, miért szekvenciális a modellalapú tervezés, és végrehajtani egy tervezési
+        ciklust.
+\end{itemize}
+\end{objectives}
+
+\begin{notebook}{notebooks/ch12\_model\_based\_doe.ipynb}
+A fejezet minden számát és ábráját a kísérő notebook állítja elő. A fejezet végi feladatok
+kidolgozott megoldásai a \texttt{notebooks/ch12\_exercises.ipynb} fájlban vannak.
+\end{notebook}
+
+\section{Az empirikus tervezéstől a modellalapú tervezésig}\label{sec:mbdoe-intro}
+
+\Azr{ch:doe}.~fejezet tervei semmit sem feltételeznek a folyamatról azon kívül, hogy a válasz elég sima
+ahhoz, hogy egy alacsony fokszámú polinommal közelíthető legyen. A reaktortervezésben általában ennél
+jóval többet tudunk. A reakcióhálózat és a sebességi egyenletek alakja a kémiából ismert, és csak a
+kinetikai paraméterek, például a preexponenciális tényezők és az aktiválási energiák ismeretlenek. Ezeket
+a paramétereket kísérletekből becsüljük, ahogy \azr{ch:reactor}.~fejezetben, és minden későbbi tervezési
+döntés minősége a pontosságuktól függ.
+
+A \emph{modellalapú kísérlettervezés} (model-based design of experiments, MBDoE) magát a modellt
+használja annak eldöntésére, mely kísérleteket végezzük el. Az alapgondolat egyszerű. A kísérlet
+elvégzése előtt a modell előre jelzi, mennyire erősen reagálnak a mérések az egyes paraméterekre. Az a
+kísérlet, amelyben a mérések érzékenyek a paraméterekre, mégpedig a különböző paraméterekre
+\emph{különböző} módon, pontos és korrelálatlan becsléseket ad. Tervezési változó lehet a kezdeti
+feltétel, a hőmérséklet- vagy betáplálási profil és a mintavételi időpontok. Az iparban az MBDoE-t
+kinetikai vizsgálatok tervezésére, kristályosítók és bioreaktorok modelljeinek kalibrálására, valamint
+versengő mechanizmusok megkülönböztetésére használják \citep{franceschini2008}.
+
+\section{Esettanulmány: kinetika szakaszos reaktorban}\label{sec:mbdoe-case}
+
+\Azr{ch:doe}.~fejezet reakcióhálózatát használjuk,
+$\mathrm{A}+\mathrm{B}\rightarrow\mathrm{C}\rightarrow\mathrm{D}$, most izoterm szakaszos reaktorban,
+$c_{A0} = \SI{1}{mol/L}$ és $c_{B0} = \SI{1.2}{mol/L}$ kezdeti koncentrációval:
+\begin{equation}
+  \frac{\mathrm d c_A}{\mathrm d t} = \frac{\mathrm d c_B}{\mathrm d t} = -r_1, \qquad
+  \frac{\mathrm d c_C}{\mathrm d t} = r_1 - r_2, \qquad
+  \frac{\mathrm d c_D}{\mathrm d t} = r_2 ,
+\end{equation}
+ahol $r_1 = k_1 c_A c_B$ és $r_2 = k_2 c_C$. A sebességi állandókat egy
+$T_{\mathrm{ref}} = \SI{340}{K}$ referencia-hőmérséklet körül írjuk fel:
+\begin{equation}
+  k_i(T) = \exp\!\left[\ln k_{i,\mathrm{ref}} - \frac{E_{a,i}}{R}
+           \left(\frac{1}{T}-\frac{1}{T_{\mathrm{ref}}}\right)\right],
+  \label{eq:mbdoe-arrhenius}
+\end{equation}
+a paramétervektor pedig
+\begin{equation}
+  \vect\theta = \left[\ln k_{1,\mathrm{ref}},\ \ln k_{2,\mathrm{ref}},\
+                E_{a,1}/10^4,\ E_{a,2}/10^4\right]\T .
+\end{equation}
+A logaritmus és a $10^4$-gyel való skálázás hasonló numerikus nagyságrendre hozza az összes paramétert,
+ami a becslést és a tervezést egyaránt segíti. Az Arrhenius-egyenlet $T_{\mathrm{ref}}$ körüli felírása a
+klasszikus $k = k_0\exp(-E_a/RT)$ alak helyett nem kozmetikai kérdés: megszünteti a preexponenciális
+tényező és az aktiválási energia közötti korreláció nagy részét (\ref{exr:mbdoe-tref}.~feladat).
+
+Egy kísérlet egy szakaszos futtatás egy választott állandó $T\in[\SI{320}{K},\SI{360}{K}]$
+hőmérsékleten, amelyben $c_A$-t és $c_C$-t mérjük választott időpontokban \SI{120}{min}-en belül. A
+mérési hiba normális eloszlású, $\sigma = \SI{0.02}{mol/L}$ szórással. A keret három futtatás,
+futtatásonként nyolc mintával.
+
+\section{Paraméterérzékenységek}\label{sec:mbdoe-sens}
+
+Az $y_i$ kimenet $\theta_j$ paraméterre vonatkozó \emph{érzékenysége} a $t$ időpontban
+\begin{equation}
+  s_{ij}(t) = \frac{\partial y_i(t;\vect\theta)}{\partial\theta_j}.
+\end{equation}
+Az érzékenységek kiszámíthatók az érzékenységi egyenleteknek a modellel együtt történő integrálásával,
+automatikus differenciálással, vagy a legegyszerűbben centrális véges differenciákkal:
+$s_{ij} \approx [y_i(\vect\theta + h\vect e_j) - y_i(\vect\theta - h\vect e_j)]/(2h)$.
+A notebook szigorú ODE-toleranciával számolt véges differenciákat használ.
+
+\Azr{fig:mbdoe-sens}.~ábra a koncentrációprofilokat és $c_C$ érzékenységeit mutatja három
+hőmérsékleten. Több jellegzetesség is figyelemre méltó.
+\begin{itemize}
+  \item $T = T_{\mathrm{ref}} = \SI{340}{K}$ hőmérsékleten mindkét aktiválási energiára vonatkozó
+        érzékenység pontosan nulla, mert a (\ref{eq:mbdoe-arrhenius}) egyenletben az
+        $1/T - 1/T_{\mathrm{ref}}$ tag eltűnik. Egyetlen hőmérsékleten végzett kísérletek semmilyen
+        információt nem hordoznak az aktiválási energiákról. $T_{\mathrm{ref}}$-től mindkét irányban
+        távoli futtatásokra van szükség.
+  \item \SI{355}{K}-en a reakció gyors, és minden érzékenység az első \SI{30}{min}-re koncentrálódik.
+        A később vett minták szinte értéktelenek.
+  \item \SI{325}{K}-en a $\ln k_{1,\mathrm{ref}}$-re vonatkozó érzékenység korán éri el a maximumát,
+        míg a $\ln k_{2,\mathrm{ref}}$-re vonatkozó folyamatosan nő. A korai és a késői minták ezért
+        különböző paraméterekről adnak információt.
+\end{itemize}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\textwidth]{ch12/sensitivities.pdf}
+  \caption{Fent: A és C koncentrációprofilja három hőmérsékleten. Lent: $c_C$ érzékenységei a négy
+  paraméterre. $T_{\mathrm{ref}}=\SI{340}{K}$-en az aktiválási energiákra vonatkozó érzékenységek
+  eltűnnek.}
+  \label{fig:mbdoe-sens}
+\end{figure}
+
+\section{A Fisher-féle információs mátrix}\label{sec:mbdoe-fim}
+
+Gyűjtsük egy futtatás $t_k$ mintavételi időpontjában az összes mért kimenet érzékenységeit az
+$\mat S_k$ mátrixba (kimenetek $\times$ paraméterek). $\sigma$ szórású, független, normális eloszlású
+hibák esetén egy több futtatásból álló terv \emph{Fisher-féle információs mátrixa} (Fisher information
+matrix, FIM)
+\begin{equation}
+  \mat F = \frac{1}{\sigma^2}\sum_{\text{futtatások}}\ \sum_{k} \mat S_k\T \mat S_k .
+  \label{eq:mbdoe-fim}
+\end{equation}
+Inverze bármely torzítatlan becslő kovarianciájának Cram\'er--Rao-féle alsó korlátja. Kis hibák mellett
+a nemlineáris legkisebb négyzetes becslés tényleges kovarianciáját is jól közelíti:
+\begin{equation}
+  \operatorname{cov}(\hat{\vect\theta}) \approx \mat F^{-1}.
+  \label{eq:mbdoe-cov}
+\end{equation}
+$\mat F^{-1}$ főátlóbeli elemeinek négyzetgyöke az előre jelzett standard hiba, a normált
+főátlón kívüli elemek pedig az előre jelzett korrelációk. Az $(1-\alpha)$ szintű együttes
+konfidenciatartomány közelítőleg a
+$(\vect\theta - \hat{\vect\theta})\T\mat F(\vect\theta - \hat{\vect\theta})\le\chi^2_{p,1-\alpha}$
+ellipszoid.
+
+A (\ref{eq:mbdoe-fim}) egyenlet két tulajdonsága teszi az MBDoE központi eszközévé. Először is
+\emph{bármely kísérlet előtt} kiértékelhető, mivel csak a modellre, egy paraméterértékre és a tervre van
+szükség hozzá. Másodszor \emph{additív}: egy terv információtartalma a futtatásai és mintái
+információtartalmának összege. Egy új kísérlet hozzáadása a már elvégzettekhez egyszerűen hozzáadja annak
+járulékát.
+
+\subsection{Tervezési kritériumok}
+
+Egy terv akkor jó, ha $\mat F$ ,,nagy''. Mivel $\mat F$ mátrix, skaláris kritériumra van szükség. A
+klasszikus választásokat \azr{tab:mbdoe-criteria}.~táblázat foglalja össze.
+
+\begin{table}[ht]
+\centering
+\caption{Optimalitási kritériumok a paraméterpontosságra.}\label{tab:mbdoe-criteria}
+\begin{tabularx}{\textwidth}{llX}
+\toprule
+Kritérium & Célfüggvény & Jelentése a konfidenciaellipszoidra \\
+\midrule
+D-optimális & $\max \log\det\mat F$ & legkisebb térfogat; a paraméterek átskálázására invariáns \\
+A-optimális & $\min \operatorname{tr}\mat F^{-1}$ & a paraméterek legkisebb átlagos varianciája \\
+E-optimális & $\max \lambda_{\min}(\mat F)$ & a leghosszabb tengely a legrövidebb; a legrosszabbul meghatározott irányt védi \\
+Módosított E & $\min \lambda_{\max}/\lambda_{\min}$ & leginkább gömbszerű ellipszoid; csökkenti a korrelációt \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+A D-optimalitás a legelterjedtebb. Természetes választás, ha minden paraméter érdekes, és eredménye nem
+függ a paraméterek mértékegységétől. Hasznos származtatott mennyiség egy $\xi$ terv
+\emph{D-hatásfoka} a $\xi^*$ D-optimális tervhez képest:
+\begin{equation}
+  \mathrm{eff}_D(\xi) = \left(\frac{\det\mat F(\xi)}{\det\mat F(\xi^*)}\right)^{1/p},
+\end{equation}
+ahol $p$ a paraméterek száma. A $0{,}5$ hatásfok azt jelenti, hogy a tervnek nagyjából kétszer annyi
+futtatásra van szüksége ugyanannyi információhoz, mint az optimálisnak.
+
+\section{A kísérletek megtervezése}\label{sec:mbdoe-design}
+
+\subsection{Hagyományos terv}
+
+Tervezési módszer nélkül a reaktort például \SI{330}{K}, \SI{340}{K} és \SI{350}{K} hőmérsékleten
+futtatnánk, és \SIrange{15}{120}{min} között \SI{15}{min}-enként vennénk mintát. A
+(\ref{eq:mbdoe-cov}) egyenlet alapján ez a terv $E_{a,1}/10^4$-re $0{,}33$, $E_{a,2}/10^4$-re
+$0{,}23$ standard hibát jelez előre, azaz az aktiválási energiákra \SIlist{3.3;2.3}{kJ/mol}-t.
+$\ln k_{1,\mathrm{ref}}$ és $E_{a,1}$ korrelációs együtthatója $0{,}54$. Az egyik futtatás pontosan
+$T_{\mathrm{ref}}$-en van, ahol az aktiválási energiák láthatatlanok, a másik kettő pedig csak
+\SI{10}{K}-re van tőle. \SI{350}{K}-en a minták többségét a reakció lezajlása után vesszük.
+
+\subsection{D-optimális hőmérsékletek és mintavételi időpontok}
+
+A tervezési változók a három hőmérséklet, amelyeket a $\{320, 325,\dots,360\}\,\si{K}$ halmazból
+választunk, és futtatásonként nyolc mintavételi időpont egy \SI{2}{min} lépésközű rácsról. $\mat F$
+additivitása miatt minden jelölt minta információs járulékát, $\mat S_k\T\mat S_k/\sigma^2$-et, csak
+egyszer kell kiszámítani. A hőmérsékletek minden kombinációjára a mintavételi időpontokat mohó
+algoritmus választja ki, amely ismételten azt a mintát adja hozzá, amely a legjobban növeli
+$\log\det\mat F$-et, ezt pedig cserelépés követi, amely kiválasztott és ki nem választott mintákat
+cserél fel, amíg ez javítja a kritériumot. Ez a Fedorov-féle cserealgoritmus egyszerű változata. A
+teljes keresés néhány másodpercig tart.
+
+\begin{example}[D-optimális kinetikai kísérletek][ex:mbdoe-dopt]
+A D-optimális terv (\ref{fig:mbdoe-design}.~ábra) a hőmérséklet-tartomány két szélső értékét és egy
+közbülső hőmérsékletet használ:
+\begin{itemize}
+  \item \SI{360}{K}, minták \SIrange{2}{16}{min} között: a gyors kezdeti szakasz, amely magas
+        hőmérsékleten rögzíti $k_1$-et;
+  \item \SI{320}{K}, minták \SIrange{20}{34}{min} között: a $\ln k_{1,\mathrm{ref}}$-re vonatkozó
+        érzékenység maximuma alacsony hőmérsékleten;
+  \item \SI{330}{K}, minták \SIrange{106}{120}{min} között: a futtatás vége, ahol C lassú fogyása
+        felfedi $k_2$-t.
+\end{itemize}
+\Azr{tab:mbdoe-results}.~táblázat az előre jelzett standard hibákat hasonlítja össze. Ugyanazzal a 24
+mintával $E_{a,1}$ standard hibája 3,9-szeresére, $E_{a,2}$-é 1,9-szeresére csökken. A hagyományos terv
+D-hatásfoka $\exp[(20{,}59 - 25{,}45)/4] = 0{,}30$: több mint háromszor annyi kísérletre volna szüksége
+ugyanakkora együttes pontosság eléréséhez.
+\end{example}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\textwidth]{ch12/dopt_design.pdf}
+  \caption{A D-optimális terv: a három futtatás koncentrációprofiljai és a kiválasztott mintavételi
+  időpontok (körök).}
+  \label{fig:mbdoe-design}
+\end{figure}
+
+\begin{table}[ht]
+\centering
+\caption{A paraméterek előre jelzett standard hibái a két tervre (3 futtatás, egyenként 24 minta), és
+200 Monte Carlo-újrabecslés empirikus szórása.}
+\label{tab:mbdoe-results}
+\begin{tabular}{lcccc}
+\toprule
+ & \multicolumn{2}{c}{Hagyományos} & \multicolumn{2}{c}{D-optimális} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Paraméter & előre jelzett & Monte Carlo & előre jelzett & Monte Carlo \\
+\midrule
+$\ln k_{1,\mathrm{ref}}$ & 0,030 & 0,029 & 0,018 & 0,018 \\
+$\ln k_{2,\mathrm{ref}}$ & 0,018 & 0,016 & 0,018 & 0,019 \\
+$E_{a,1}/10^4$ & 0,332 & 0,327 & 0,085 & 0,085 \\
+$E_{a,2}/10^4$ & 0,235 & 0,238 & 0,126 & 0,121 \\
+\midrule
+$\log\det\mat F$ & \multicolumn{2}{c}{20,59} & \multicolumn{2}{c}{25,45} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+A D-optimális terv az egyes futtatások mintáit egy rövid időablakba sűríti. Ez jellemző: az optimum oda
+teszi a méréseket, ahol az információ a legnagyobb, és tökéletes modell esetén akár ugyanazt a mintavételi
+időpontot is megismételné. A gyakorlatban korlátozásokat adunk hozzá, például a minták közötti minimális
+távolságot vagy néhány, a teljes futtatásra elosztott mintát, egyrészt a laboratórium analitikai
+kapacitása miatt, másrészt hogy megmaradjon a modellhibák kimutatásának lehetősége.
+\Azr{exr:mbdoe-ae}.~feladat azt vizsgálja, hogyan változtatja meg a tervet az A- és az E-kritérium.
+
+\section{A terv ellenőrzése Monte Carlo-módszerrel}\label{sec:mbdoe-mc}
+
+A (\ref{eq:mbdoe-cov}) egyenlet linearizáláson alapul. Erősen nemlineáris modell vagy nagy hibák esetén a
+becslések tényleges eloszlása eltérhet az előre jelzett ellipszoidtól. A Monte Carlo-ellenőrzés
+egyszerű: szimuláljunk sok adatsort a tervvel, adjunk hozzájuk véletlen zajt, minden alkalommal becsüljük
+újra a paramétereket nemlineáris legkisebb négyzetes módszerrel, és vizsgáljuk a becslések szóródását.
+\begin{lstlisting}
+def residuals(theta, design, data):
+    return np.concatenate([(model.simulate(theta, T, t) - y).ravel()
+                           for (T, t), y in zip(design, data)]) / SIGMA
+
+theta_hat = least_squares(residuals, theta_start, args=(design, data)).x
+\end{lstlisting}
+
+\Azr{fig:mbdoe-mc}.~ábra mindkét tervre 200 becslést mutat a linearizált 95\,\%-os
+konfidenciaellipszisekkel együtt. \Azr{tab:mbdoe-results}.~táblázat empirikus szórásai néhány
+százalékon belül egyeznek az előre jelzett értékekkel, így itt a FIM megbízható útmutató. Az ábra a
+korreláció változását is mutatja: a hagyományos terv $(\ln k_{1,\mathrm{ref}}, E_{a,1})$ ellipszise
+ferde, a D-optimálisé közel párhuzamos a tengelyekkel.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\textwidth]{ch12/monte_carlo.pdf}
+  \caption{200 szimulált adatsorból kapott paraméterbecslések a hagyományos (piros) és a D-optimális
+  (kék) tervre, a linearizált 95\,\%-os konfidenciaellipszisekkel. A kereszt a valódi paramétereket
+  jelöli.}
+  \label{fig:mbdoe-mc}
+\end{figure}
+
+\section{Szekvenciális tervezés}\label{sec:mbdoe-sequential}
+
+Az MBDoE-ben látszólagos paradoxon rejlik: az érzékenységek, és így az optimális terv is,
+$\vect\theta$-tól függnek, vagyis éppen attól, amit becsülni szeretnénk. A hibás paraméterértékekkel
+számolt terv messze lehet az optimálistól. A gyakorlatban három megoldást alkalmaznak.
+\begin{enumerate}
+  \item \textbf{Szekvenciális tervezés}, a leggyakoribb. Végezzünk el egy első, hagyományos
+        kísérletet; becsüljük $\vect\theta$-t; tervezzük meg a következő kísérletet az aktuális
+        becsléssel, információját hozzáadva a már elvégzett kísérletekéhez; ismételjük.
+  \item \textbf{Robusztus tervezés.} A kritérium várható értékét vagy legrosszabb esetét optimalizáljuk
+        egy a priori eloszlás vagy egy paraméterdoboz felett.
+  \item \textbf{Előzetes ismeretek.} Az első tervhez irodalmi értékeket vagy analóg rendszereket
+        használunk.
+\end{enumerate}
+\Azr{fig:mbdoe-loop}.~ábra a szekvenciális ciklust mutatja.
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[font=\small, node distance=0.6cm and 1.4cm]
+  \node[blk] (prior) {előzetes ismeretek\\ első kísérlet};
+  \node[blk, right=of prior] (est) {$\hat{\vect\theta}$ becslése\\ (legkisebb négyzetek)};
+  \node[blk, right=of est] (des) {következő futtatás tervezése:\\ $\max\log\det(\mat F_{\text{régi}} + \mat F_{\text{új}})$};
+  \node[blk, below=of des] (exp) {a kísérlet\\ elvégzése};
+  \node[blk, below=of est, fill=green!10] (stop) {elég pontos\\ a becslés?};
+  \draw[arr] (prior) -- (est); \draw[arr] (est) -- (des); \draw[arr] (des) -- (exp);
+  \draw[arr] (exp) -- node[lbl, above]{új adatok} (stop);
+  \draw[arr] (stop) -- node[lbl, right]{nem} (est);
+  \draw[arr] (stop.west) -- ++(-1.0,0) node[left]{igen: a modell használata};
+\end{tikzpicture}
+\caption{A modellalapú tervezés szekvenciális ciklusa. Minden tervezés a paraméterek aktuális becslését
+és az addig elvégzett összes kísérlet információját használja.}
+\label{fig:mbdoe-loop}
+\end{figure}
+
+
+\begin{example}[Egy szekvenciális ciklus][ex:mbdoe-seq]
+Az első futtatás \SI{340}{K}-en, hagyományos mintavétellel történik. Egyetlen hőmérsékletből az
+aktiválási energiák nem becsülhetők, ezért egy durva előzetes becslésen rögzítjük őket
+($E_{a,1} = \SI{60}{kJ/mol}$, $E_{a,2} = \SI{80}{kJ/mol}$, a valódi 50, illetve 90 helyett). Csak
+$\ln k_{1,\mathrm{ref}}$-t és $\ln k_{2,\mathrm{ref}}$-t illesztjük. Ezekkel a becslésekkel további
+két futtatást tervezünk $\log\det(\mat F_1 + \mat F_{\text{új}})$ maximalizálására. Az eredmény egy
+korán mintavételezett \SI{360}{K}-es futtatás és egy \SI{320}{K}-es futtatás, amelynél
+\SIrange{28}{32}{min} között és a végén veszünk mintát. A valódi paraméterekkel kiértékelve ennek a
+szekvenciális tervnek $\log\det\mat F = 24{,}56$, ami $0{,}80$ D-hatásfok \azr{ex:mbdoe-dopt}.~példa
+D-optimális tervéhez képest, amelyet a valódi paraméterek ismeretében számoltunk. Ez sokkal jobb a
+hagyományos tervnél ($0{,}30$), pedig az aktiválási energiák előzetes becslése 20, illetve 11\,\%-kal
+tévedett.
+\end{example}
+
+\begin{keypoint}
+A Fisher-féle információs mátrix már a kísérletek elvégzése előtt előre jelzi egy terv pontosságát. A
+kísérleteket oda tegyük, ahol a kimenetek érzékenyek a paraméterekre, mégpedig a különböző paraméterekre
+különböző módon. Mivel az optimális terv az ismeretlen paraméterektől függ, tervezzünk szekvenciálisan:
+becslés, tervezés, kísérlet, és ismétlés.
+\end{keypoint}
+
+\section{Modelldiszkrimináció és identifikálhatóság}\label{sec:mbdoe-discrimination}
+
+Nem a pontosság a kísérletek egyetlen célja. Ha több mechanizmus is valószínű, például a
+$\mathrm{C}\rightarrow\mathrm{D}$ vagy a $\mathrm{C}+\mathrm{B}\rightarrow\mathrm{D}$ mellékreakció, az
+első feladat annak kiderítése, melyik modell a helyes. A \emph{modelldiszkriminációs} tervek azt a
+kísérletet választják, amelyben a versengő modellek előrejelzései a mérési hibához és az előrejelzés
+bizonytalanságához képest a legjobban eltérnek. A legegyszerűbb, Huntertől és Reinertől származó
+kritérium az előrejelzések négyzetes eltérését maximalizálja:
+$\sum_k \lVert \vect y^{(1)}(t_k) - \vect y^{(2)}(t_k)\rVert^2$. A kísérlet után a modelleket
+illeszkedésük alapján hasonlítjuk össze, és a ciklust addig ismételjük, amíg egy modell egyértelműen
+jobbnak nem bizonyul. Csak ezután tervezzük a kísérleteket a pontosságra.
+
+Rokon kérdés az \emph{identifikálhatóság}: meghatározhatók-e egyáltalán a paraméterek egy adott típusú
+kísérletből? Ha $\mat F$ minden tervre szinguláris, akkor valamely paraméterkombináció nem becsülhető, és
+a modellt át kell paraméterezni, vagy más kimeneteket kell mérni. Az aktiválási energiákra vonatkozó
+érzékenység eltűnése egyetlen hőmérsékleten (\ref{fig:mbdoe-sens}.~ábra) a legegyszerűbb példa. A közel
+szinguláris $\mat F$, azaz a nagyon nagy kondíciószám, gyakorlati nem-identifikálhatóságot jelez, és
+ilyenkor az E- vagy a módosított E-kritérium hasznosabb a D-nél.
+
+\section{Feladatok megoldással}\label{sec:mbdoe-exercises}
+
+\begin{exercise}[A- és E-optimális tervek][exr:mbdoe-ae]
+Számítson ki A- és E-optimális terveket! Hogyan változnak a hőmérsékletek és a mintavételi időpontok, és
+mekkora az egyes tervek D-hatásfoka?
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} Ugyanazt a mohó keresést és cserelépést használjuk a három hőmérséklet összes
+kombinációjára, de $\log\det\mat F$ helyett $-\operatorname{tr}\mat F^{-1}$-et vagy
+$\lambda_{\min}(\mat F)$-et maximalizáljuk. Ezután mindhárom tervet mindegyik kritériummal
+összehasonlítjuk.
+\solstep{Számítás}
+\begin{center}
+\begin{tabular}{lccc}
+\toprule
+ & D-optimális & A-optimális & E-optimális \\
+\midrule
+hőmérsékletek [K] & 320, 330, 360 & 320, 325, 360 & 320, 325, 360 \\
+$\log\det\mat F$ & 25,45 & 25,13 & 24,84 \\
+$\operatorname{tr}\mat F^{-1}$ & 0,0237 & 0,0214 & 0,0235 \\
+$\lambda_{\min}(\mat F)$ & 61,7 & 78,8 & 83,0 \\
+$E_{a,1}/10^4$, $E_{a,2}/10^4$ standard hibája & 0,085; 0,126 & 0,092; 0,110 & 0,106; 0,107 \\
+D-hatásfok & 1 & 0,92 & 0,86 \\
+\bottomrule
+\end{tabular}
+\end{center}
+Az A- és az E-optimális terv a középső futtatást 330-ról \SI{325}{K}-re helyezi át, és a \SI{320}{K}-es
+futtatás nyolc mintájából hármat a végén (116--\SI{120}{min}) vesz, ahelyett hogy mindet
+20--\SI{34}{min} között venné.
+\solstep{Eredmény} Mindegyik terv a saját kritériumában a legjobb. Az A- és az E-optimális terv a
+D-hatásfok 92, illetve 86\,\%-át őrzi meg.
+\solstep{Értelmezés} A D-optimális terv legrosszabbul meghatározott paramétere $E_{a,2}$, és az alacsony
+hőmérsékleten vett késői minták a lassú második reakcióról hordoznak információt. Az A- és az
+E-kritérium ezért mintákat fordít rá, ami $E_{a,1}$ rovására kiegyenlíti a két aktiválási energia
+standard hibáját (\ref{fig:mbdoe-criteria}.~ábra). A három terv szerkezete azonos: szélső hőmérsékletek,
+gyors korai ablak magas hőmérsékleten és késői minták alacsony hőmérsékleten. A kritérium megválasztása
+finomhangolja a tervet, de ritkán változtatja meg alapvetően.
+\end{solution}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\textwidth]{ch12/criteria_ellipses.pdf}
+  \caption{A hagyományos, a D-, az A- és az E-optimális terv linearizált 95\,\%-os
+  konfidenciaellipszisei. Az A- és az E-terv a $(\ln k_{2,\mathrm{ref}}, E_{a,2})$ síkban lerövidíti a
+  leghosszabb tengelyt, cserébe $E_{a,1}$ ellipszise kissé nagyobb.}
+  \label{fig:mbdoe-criteria}
+\end{figure}
+
+\begin{exercise}[A referencia-hőmérséklet][exr:mbdoe-tref]
+Írja fel a modellt a klasszikus $k=k_0\exp(-E_a/RT)$ Arrhenius-alakban, vagy ezzel egyenértékűen
+legyen $T_{\mathrm{ref}} = \SI{300}{K}$, és számítsa ki újra a hagyományos terv korrelációs mátrixát!
+Magyarázza meg az eredményt!
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} $T_{\mathrm{ref}} = \SI{300}{K}$ esetén a $\ln k_{i,\mathrm{ref}}$ paraméterek úgy
+változnak, hogy $k_i(T)$ ugyanaz maradjon, mint korábban:
+$\ln k_i(300) = \ln k_i(340) - E_{a,i}/R\,(1/300 - 1/340)$. Számítsuk ki a hagyományos terv FIM-jét
+mindkét paraméterezésben.
+\solstep{Számítás} $T_{\mathrm{ref}} = \SI{340}{K}$ esetén a legnagyobb korreláció $0{,}54$,
+$\ln k_{1,\mathrm{ref}}$ és $E_{a,1}$ között. $T_{\mathrm{ref}} = \SI{300}{K}$ esetén a korrelációk
+$-0{,}985$ ($\ln k_1$, $E_{a,1}$) és $-0{,}987$ ($\ln k_2$, $E_{a,2}$) lesznek. $\ln k_{1,\mathrm{ref}}$
+és $\ln k_{2,\mathrm{ref}}$ standard hibája 0,030-ról és 0,018-ról 0,143-ra és 0,110-re nő. Az
+aktiválási energiáké nem változik.
+\solstep{Eredmény} Ha a referencia-hőmérsékletet a kísérleti tartományon kívülre tesszük, a
+preexponenciális tényező és az aktiválási energia szinte tökéletesen korrelálttá válik.
+\solstep{Értelmezés} A kísérletek $k$-t a hőmérséklet-tartományuk közepén határozzák meg jól. Egy
+\SI{300}{K}-re extrapolált sebességi állandó erősen függ az $E_a$ meredekségtől, így $E_a$ bármely hibája
+elmozdítja, és a két becslés összekapcsolódik. Az információtartalom ugyanaz, hiszen a modell és az adatok
+ugyanazok, de a paraméterezés hosszú, keskeny, ferde ellipszissé alakítja. Az ilyen korreláció lelassítja
+a becslő algoritmusokat, és félrevezetővé teszi a közölt standard hibákat. A hőmérséklet centrálása a
+kísérleti tartományban, ahogy a (\ref{eq:mbdoe-arrhenius}) egyenletben, olcsó, és mindig érdemes
+elvégezni. A klasszikus alak a $T_{\mathrm{ref}}\to\infty$ szélső eset.
+\end{solution}
+
+\begin{exercise}[Csak C mérése][exr:mbdoe-conly]
+Tegyük fel, hogy csak $c_C$ mérhető. Készítse el újra a D-optimális tervet! Melyik paraméter szenved a
+legtöbbet, és miért?
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} Az információs mátrixokat csak $c_C$ érzékenységeiből építjük fel, és megismételjük
+a D-optimális keresést.
+\solstep{Számítás} A terv megtartja szerkezetét: 320, 330 és \SI{360}{K}, majdnem ugyanazokkal a
+mintavételi ablakokkal. $\log\det\mat F$ 25,45-ről 23,10-re csökken. $\ln k_{1,\mathrm{ref}}$ és
+$E_{a,1}$ standard hibája megkétszereződik (2,06-szoros, illetve 2,00-szoros), míg
+$\ln k_{2,\mathrm{ref}}$ és $E_{a,2}$ standard hibája nem változik.
+\solstep{Eredmény} Az első reakció paraméterei szenvednek, mindkettő kétszeres tényezővel. A
+hagyományos tervvel és csak $c_C$ mérésével $E_{a,1}/10^4$ standard hibája 0,74, azaz
+\SI{7.4}{kJ/mol} lenne.
+\solstep{Értelmezés} $c_A$ csak $k_1$-től függ, így az első reakció közvetlen és tiszta mérése. $c_C$
+mindkét reakciótól függ, és a $k_1$-re vonatkozó információt görbéjének emelkedő szakaszából kell
+kinyerni, $k_2$ hatásával keverve. A második reakció mindkét esetben csak $c_C$-n keresztül látható, így
+ott semmi sem vész el. Az elemzés megmondja a laboratóriumnak, melyik mérést érdemes hozzáadni: A
+analízise megkétszerezi a főreakció kinetikájának pontosságát.
+\end{solution}
+
+\begin{exercise}[A minták távolsága][exr:mbdoe-gap]
+Adja hozzá azt a korlátozást, hogy egy futtatás mintái legalább \SI{8}{min} távolságra legyenek
+egymástól! Mennyi D-hatásfok vész el?
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} A mohó és a cserelépésben csak olyan jelölt időpontokat engedünk meg, amelyek
+legalább \SI{8}{min}-re vannak ugyanazon futtatás többi mintájától.
+\solstep{Számítás} A korlátozott terv 320, 330 és \SI{355}{K} hőmérsékletet használ. A \SI{355}{K}-es
+futtatás mintái 4 és \SI{60}{min} között oszlanak el, az alacsony hőmérsékletű futtatások pedig korai és
+késői csoportra osztják mintáikat. $\log\det\mat F = 23{,}59$ a 25,45 helyett, így a D-hatásfok
+$\exp[(23{,}59 - 25{,}45)/4] = 0{,}63$. $E_{a,1}/10^4$ standard hibája 0,085-ről 0,130-ra nő.
+\solstep{Eredmény} A távolsági korlátozás a D-hatásfok 37\,\%-ába kerül, de a terv így is kétszer olyan
+hatékony, mint a hagyományos (0,30).
+\solstep{Értelmezés} A korlátozás nélküli optimum az összes mintát abba a néhány percbe sűríti, ahol az
+érzékenységek csúcsosodnak. Ez csak akkor hatékony, ha a modell helyes. Az elosztott minták a modell
+szerint kevesebb információt hordoznak, de a teljes koncentrációgörbét megmutatják, így egy szisztematikus
+illesztési hiba láthatóvá válna. Ráadásul megfelelnek annak, amit egy laboratórium elemezni tud. Észszerű
+kompromisszum, ha a veszteség egy részét a robusztusság érdekében elfogadjuk, és a hatásfokot közöljük,
+hogy az ár egyértelmű legyen.
+\end{solution}
+
+\begin{exercise}[Egy második szekvenciális ciklus][exr:mbdoe-seq2]
+Folytassa \azr{ex:mbdoe-seq}.~példa szekvenciális eljárását: becsülje meg mind a négy paramétert a három
+futtatásból, és tervezzen egy negyedik futtatást!
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} Szimuláljunk zajos adatokat a három futtatásra, becsüljük meg mind a négy
+paramétert nemlineáris legkisebb négyzetes módszerrel, és válasszuk meg a negyedik futtatás
+hőmérsékletét és nyolc mintavételi időpontját úgy, hogy $\log\det(\mat F_3 + \mat F_4)$ maximális
+legyen, mindkettőt az új becslésnél kiértékelve.
+\solstep{Számítás} A becslés $(-2{,}281; -3{,}890; 4{,}82; 8{,}91)$, a valódi
+$(-2{,}303; -3{,}912; 5{,}0; 9{,}0)$ értékkel szemben: az aktiválási energiák hibás előzetes becslése
+korrigálódott. A negyedik futtatás \SI{360}{K}-en van, 2--\SI{16}{min} közötti mintákkal. A valódi
+paraméterekkel kiértékelve $\log\det\mat F$ 24,56-ról 25,83-ra nő, $E_{a,1}/10^4$ standard hibája pedig
+0,098-ról 0,083-ra csökken.
+\solstep{Eredmény} A negyedik futtatás után a pontosság meghaladja a valódi paraméterekkel számolt
+háromfuttatásos D-optimális tervét (25,45).
+\solstep{Értelmezés} A második ciklus már nem függ az előzetes becsléstől: a három futtatás adatai a
+becsléseket már egy-két standard hibán belülre húzták a valódi értékhez. A negyedik futtatás a
+leginformatívabb kísérletet, a magas hőmérsékletű korai ablakot ismétli meg, amely magas hőmérsékleten
+meghatározza $k_1$-et, és így $E_{a,1}$-et. A szekvenciális tervezés gyorsan konvergál, leállási
+szabálya pedig egyszerű: akkor álljunk meg, amikor az előre jelzett standard hibák elég kicsik ahhoz a
+tervezési döntéshez, amelyet a modell támogatni fog.
+\end{solution}
+
+\begin{exercise}[Versengő mechanizmusok megkülönböztetése][exr:mbdoe-discr]
+Egy versengő modellben a mellékreakció $\mathrm{C}+\mathrm{B}\rightarrow\mathrm{D}$. Tervezzen egy
+futtatást, amely maximalizálja a két modell előrejelzései közötti különbséget!
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} Illesszük a versengő modellt a valódi modell előrejelzéseire a hagyományos terv
+pontjaiban, hogy a két modell a lehető legjobban egyezzen abban, amit már láttunk. Ezután minden jelölt
+hőmérsékletre válasszuk ki azt a nyolc mintavételi időpontot, ahol a
+$\lVert\vect y^{(1)} - \vect y^{(2)}\rVert^2/\sigma^2$ négyzetes eltérés a legnagyobb
+(Hunter--Reiner-kritérium).
+\solstep{Számítás} Még a legjobban illeszkedő versengő modell is átlagosan 7,6~$\sigma$-val tér el a
+hagyományos adatoktól. A legjobban megkülönböztető futtatás \SI{350}{K}-en van, 106--\SI{120}{min}
+közötti mintavétellel, a négyzetes eltérések összege $2617\,\sigma^2$. \SI{340}{K}-en a legjobb nyolc
+minta 1875-öt ad, \SI{320}{K}-en csak 19-et.
+\solstep{Eredmény} Magas hőmérsékleten futtassunk, és a végén vegyünk mintát. Ott a versengő modell azt
+jelzi előre, hogy C nem reagál tovább, amint B elfogyott, a valódi modell szerint viszont C tovább bomlik
+(\ref{fig:mbdoe-discr}.~ábra).
+\solstep{Értelmezés} A két mechanizmus abban különbözik, mi történik, amikor B elfogy.
+$\mathrm{C}+\mathrm{B}\rightarrow\mathrm{D}$ esetén C fogyása leáll, $\mathrm{C}\rightarrow\mathrm{D}$
+esetén folytatódik. A megkülönböztető kísérlet ezért egy hosszú, magas hőmérsékletű futtatás, amelyben B
+korán elfogy. \SI{320}{K}-en a reakciók túl lassúak ahhoz, hogy ezt a tartományt elérjék. Ebben az
+esetben már a hagyományos terv is elvetné a versengő modellt, de általában az így tervezett futtatást a
+pontossági tervezés \emph{előtt} kell elvégezni, mert egy hibás modell paramétereinek pontos becslése
+kevéssé hasznos.
+\end{solution}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\textwidth]{ch12/discrimination.pdf}
+  \caption{A valódi modell (folytonos) és a legjobban illeszkedő, $\mathrm{C}+\mathrm{B}\rightarrow\mathrm{D}$
+  mellékreakciós versengő modell (szaggatott) előrejelzései \SI{340}{K}-en és a legjobban megkülönböztető
+  hőmérsékleten, \SI{350}{K}-en, a mintavételi időpontokkal (szürke vonalak).}
+  \label{fig:mbdoe-discr}
+\end{figure}
+
+\section*{Ajánlott irodalom}
+\addcontentsline{toc}{section}{Ajánlott irodalom}
+\citet{franceschini2008} áttekinti a paraméterpontosságot célzó modellalapú kísérlettervezést a
+vegyészmérnöki gyakorlatban, beleértve a dinamikus bemenetek tervezését, valamint a robusztus és a
+szekvenciális megközelítéseket. Az optimális tervek statisztikai hátterét \citet{montgomery2019} későbbi
+fejezetei tárgyalják.
