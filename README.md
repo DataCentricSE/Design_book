@@ -44,3 +44,9 @@ the table below.
 | | B | Connecting Python to Aspen Plus | `appB_aspen` | `src/designopt/aspen.py` |
 
 All chapters are first drafts.
+
+## Licence
+
+- Book text, figures and LaTeX sources (`main.tex`, `main_hu.tex`, `book/`):
+  [CC BY-NC-SA 4.0](LICENSE-BOOK.md).
+- Code (`src/`, `notebooks/`, `tools/`): [MIT](LICENSE).
