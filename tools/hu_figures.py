@@ -4,7 +4,7 @@
     python3 tools/hu_figures.py build   [nb ...]   # write book/figures_hu/ with translated text
 
 Nothing in the notebooks changes: matplotlib is patched so that every Text artist is
-translated through tools/hu_figure_strings.py just before it is drawn, numeric tick labels
+translated through tools/hu_figure_strings.py when its text is set, numeric tick labels
 get a decimal comma, and savefig writes to book/figures_hu instead of book/figures.
 """
 import json, re, sys, os, runpy, traceback
@@ -50,20 +50,16 @@ def tr(s):
         missing.add(s)
     return s
 
-_draw = mtext.Text.draw
-def draw(self, renderer):
-    orig = self._text
-    self._text = tr(orig)
-    try:
-        return _draw(self, renderer)
-    finally:
-        self._text = orig
-mtext.Text.draw = draw
+# Translate when the text is set, so that legends, tight_layout and bbox_inches
+# measure the Hungarian strings; tick labels are set at draw time and pass here too.
+_set_text = mtext.Text.set_text
+def set_text(self, s):
+    return _set_text(self, tr(s) if isinstance(s, str) else s)
+mtext.Text.set_text = set_text
 
 _save = mfig.Figure.savefig
 def savefig(self, fname, *a, **k):
     global current
-    current = set()
     p = Path(fname)
     parts = list(p.parts)
     if "figures" in parts:
@@ -72,6 +68,7 @@ def savefig(self, fname, *a, **k):
     q.parent.mkdir(parents=True, exist_ok=True)
     out = _save(self, q, *a, **k)
     seen[str(q.relative_to(ROOT) if q.is_absolute() else q)] = sorted(current)
+    current = set()
     return out
 mfig.Figure.savefig = savefig
 plt.show = lambda *a, **k: plt.close("all")
