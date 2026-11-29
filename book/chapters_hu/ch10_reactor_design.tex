@@ -354,12 +354,29 @@ Ismételje meg \azr{ex:reac-order}.~példát 3\,\% helyett 10\,\%-os zajjal! Meg
 az első- és a másodrendet? Melyik módszer robusztusabb? Válaszoljon 500 szimulált adatsor alapján!
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} A valódi másodrendű modellből 500 zajos adatsort generálunk, mindegyikre
-alkalmazzuk az integrális módszert (a legnagyobb $R^2$-ű rendet választva) és a differenciális módszert
-($\ln(-\mathrm dc_A/\mathrm dt)$ meredeksége $\ln c_A$ függvényében), és megvizsgáljuk az eredmények
-eloszlását.
-\solstep{Számítás} Az integrális módszer az adatsorok 92,8\,\%-ában másodrendet, 7,2\,\%-ában elsőrendet
-választ; az átlagos $R^2$-értékek 0,954 (másodrend) és 0,909 (elsőrend). A differenciális módszer
+\solstep{Modell} A valódi folyamat másodrendű szakaszos reakció: $\mathrm dc_A/\mathrm dt = -kc_A^2$,
+$k = 0{,}05$~L/(mol\,min), $c_{A0} = 1$~mol/L, így $c_A(t) = 1/(1 + 0{,}05t)$, mintavétel
+$t = 0, 10, \dots, 120$~min időpontokban (13 pont). Mérési modell: $c_{A,i}^{\mathrm{mért}} =
+c_A(t_i)(1 + 0{,}10\,\varepsilon_i)$, $\varepsilon_i\sim\mathcal N(0, 1)$. Mind az 500 szimulált
+adatsorra két becslőt alkalmazunk:
+\begin{itemize}
+  \item integrális módszer: a $c_A$, $\ln c_A$ és $1/c_A$ értékekre $t$ függvényében egyenest
+        illesztünk, és a legnagyobb $R^2$-ű $n\in\{0, 1, 2\}$ rendet választjuk;
+  \item differenciális módszer: $-\mathrm dc_A/\mathrm dt$-t centrális differenciákkal becsüljük, és
+        $\ln(-\mathrm dc_A/\mathrm dt) = \ln k + n\ln c_A$ regresszióját végezzük; a meredekség $n$.
+\end{itemize}
+\solstep{Számítás}
+\begin{lstlisting}
+t = np.arange(0, 121, 10.0); c_true = 1 / (1 + 0.05 * t)
+for rep in range(500):
+    c = c_true * (1 + 0.10 * rng.standard_normal(t.size))
+    r2 = [linfit(t, y)[1] for y in (c, np.log(c), 1 / c)]
+    order = np.argmax(r2)                                   # integralis modszer
+    d = np.gradient(c, t); m = d < 0
+    n = np.polyfit(np.log(c[m]), np.log(-d[m]), 1)[0]       # differencialis modszer
+\end{lstlisting}
+Az integrális módszer az adatsorok 92,8\,\%-ában másodrendet, 7,2\,\%-ában elsőrendet választ; az
+átlagos $R^2$-értékek 0,954 (másodrend) és 0,909 (elsőrend). A differenciális módszer
 $n = 1{,}81\pm0{,}31$-et ad, a becslések 90\,\%-a 1,36 és 2,32 közé esik; 3\,\%-os zajnál
 $1{,}92\pm0{,}13$-at adott.
 \solstep{Eredmény} A megkülönböztetés még lehetséges, de már nem biztos: nagyjából minden tizennegyedik
@@ -378,14 +395,35 @@ Becsülje meg \azr{ex:reac-fit}.~példa négy kinetikai paraméterét csak a \SI
 Mely paraméterek válnak nem identifikálhatóvá, és miért?
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} Ugyanazt a modellt illesztjük egyetlen futtatásra, és megvizsgáljuk a skálázott
-reziduumok $\mat J$ Jacobi-mátrixának szinguláris értékeit: a nulla szinguláris érték a
-paramétertérben olyan irányt jelent, amely nem változtatja meg az előrejelzéseket.
-\solstep{Számítás} A szinguláris értékek 46,8, 28,8, 0 és 0. Az optimalizáló
-$\ln k_{1,\mathrm{ref}} = -2{,}309$-et és $\ln k_{2,\mathrm{ref}} = -3{,}898$-at ad (a valódi
-$-2{,}303$, $-3{,}912$), de $E_{a1}$-et és $E_{a2}$-t a 3, illetve 6 ($\times10^4$~J/mol) kezdőértéken
-hagyja; $\mat J\T\mat J$ szinguláris. Ha csak a két sebességi állandót becsüljük, a standard hibák 0,036
-és 0,022.
+\solstep{Modell} \Azr{ex:reac-fit}.~példa szakaszos modellje: A + B $\to$ C $\to$ D,
+\begin{gather*}
+  \frac{\mathrm dc_A}{\mathrm dt} = \frac{\mathrm dc_B}{\mathrm dt} = -k_1c_Ac_B,\qquad
+  \frac{\mathrm dc_C}{\mathrm dt} = k_1c_Ac_B - k_2c_C,\\
+  k_j(T) = k_{j,\mathrm{ref}}\exp\left[-\frac{E_{aj}}{R}\left(\frac1T - \frac1{340}\right)\right],
+  \qquad c_{A0} = 1,\ c_{B0} = 1{,}2\ \mathrm{mol/L}.
+\end{gather*}
+Paraméterek: $\vect\theta = [\ln k_{1,\mathrm{ref}}, \ln k_{2,\mathrm{ref}}, E_{a1}/10^4,
+E_{a2}/10^4]$. A becslési feladat csak a $T = 340$~K-es futtatással, $c_A$ és $c_C$ mérésével a
+$t_i = 10, 20, \dots, 120$~min időpontokban, $\sigma = 0{,}02$~mol/L szórással:
+\begin{equation*}
+  \min_{\vect\theta}\ \sum_{i=1}^{12}\sum_{j\in\{A, C\}}\left(\frac{y_{ij} - \hat c_j(t_i;
+  \vect\theta, 340\,\mathrm K)}{0{,}02}\right)^2,
+\end{equation*}
+a $\vect\theta_0 = [\ln0{,}05; \ln0{,}05; 3; 6]$ kezdőpontból. Az identifikálhatóságot a skálázott
+reziduumok $24\times4$-es $\mat J$ Jacobi-mátrixának szinguláris értékeiből ítéljük meg: a nulla
+szinguláris érték a paramétertérben olyan irány, amely nem változtatja meg az előrejelzéseket.
+\solstep{Számítás}
+\begin{lstlisting}
+res = lambda th: (bk.simulate(th, 340.0, times) - data[340.0]).ravel() / 0.02
+fit1 = least_squares(res, [np.log(0.05), np.log(0.05), 3.0, 6.0])
+print(np.linalg.svd(fit1.jac, compute_uv=False))     # 46.8, 28.8, 0, 0
+\end{lstlisting}
+A szinguláris értékek 46,8, 28,8, 0 és 0. Az optimalizáló $\ln k_{1,\mathrm{ref}} = -2{,}309$-et és
+$\ln k_{2,\mathrm{ref}} = -3{,}898$-at ad (a valódi $-2{,}303$, $-3{,}912$), de $E_{a1}$-et és
+$E_{a2}$-t a 3, illetve 6 ($\times10^4$~J/mol) kezdőértéken hagyja; $\mat J\T\mat J$ szinguláris. Ha
+csak a két sebességi állandót becsüljük, a standard hibák 0,036 és 0,022. $T = T_{\mathrm{ref}}$ mellett
+a kitevő nulla, $k_j = k_{j,\mathrm{ref}}$ bármely $E_{aj}$ esetén, ezért $\mat J$ $E_{a1}$-hez és
+$E_{a2}$-höz tartozó oszlopai nullák.
 \solstep{Eredmény} Az aktiválási energiák nem identifikálhatók; a \SI{340}{K}-es sebességi állandók
 becslése jó.
 \solstep{Értelmezés} $T = T_{\mathrm{ref}} = \SI{340}{K}$-en a centrált Arrhenius-egyenlet,
@@ -402,18 +440,35 @@ vezesse le C kitermelését CSTR-ben, határozza meg analitikusan az optimális 
 össze a PFR-rel!
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} Stacionárius CSTR-mérlegek: $c_{A0} - c_A = k_1\tau c_A$ és
-$c_C = k_1\tau c_A - k_2\tau c_C$. A PFR-nél a szakaszos egyenleteket $\tau$-ig integráljuk.
-\solstep{Számítás} CSTR: $c_A = c_{A0}/(1+k_1\tau)$, így
+\solstep{Modell} Soros reakciók: A $\to$ C $\to$ D, elsőrendűek, $k_1 = 0{,}1$ és $k_2 =
+0{,}02$~min$^{-1}$, a betáplálás csak A-t tartalmaz ($c_{A0}$). Döntési változó a $\tau$ tartózkodási idő
+[min]; a célfüggvény a maximalizálandó $Y_C = c_C/c_{A0}$ kitermelés.
+\begin{align*}
+  &\text{CSTR (stacionárius):} && c_{A0} - c_A = k_1\tau c_A,\qquad 0 - c_C = -k_1\tau c_A +
+    k_2\tau c_C,\\
+  &\text{PFR (}\tau\text{ = áthaladási idő):} && \frac{\mathrm dc_A}{\mathrm d\tau} = -k_1c_A,\qquad
+    \frac{\mathrm dc_C}{\mathrm d\tau} = k_1c_A - k_2c_C .
+\end{align*}
+\solstep{Számítás} CSTR: $c_A = c_{A0}/(1+k_1\tau)$ és $c_C = k_1\tau c_A/(1 + k_2\tau)$, így
 \begin{gather*}
-  Y_C = \frac{c_C}{c_{A0}} = \frac{k_1\tau}{(1+k_1\tau)(1+k_2\tau)},\\
-  \frac{\mathrm dY_C}{\mathrm d\tau} = 0 \;\Rightarrow\; \tau^* = \frac1{\sqrt{k_1k_2}}, \qquad
-  Y_C^* = \frac{1}{\left(1+\sqrt{k_2/k_1}\right)^2}.
+  Y_C = \frac{k_1\tau}{(1+k_1\tau)(1+k_2\tau)},\qquad
+  \frac{\mathrm dY_C}{\mathrm d\tau} = 0 \;\Rightarrow\; 1 - k_1k_2\tau^2 = 0,\\
+  \tau^* = \frac1{\sqrt{k_1k_2}} = \frac1{\sqrt{0{,}1\cdot0{,}02}} = 22{,}4\ \mathrm{min},\\
+  Y_C^* = \frac{1}{\left(1+\sqrt{k_2/k_1}\right)^2} = \frac1{(1 + 0{,}447)^2} = 0{,}477,
 \end{gather*}
-A megadott értékekkel $\tau^* = \SI{22.4}{min}$ és $Y_C^* = 0{,}477$, A 69\,\%-os konverziója mellett.
-PFR: $Y_C = \frac{k_1}{k_2-k_1}\left(e^{-k_1\tau} - e^{-k_2\tau}\right)$,
-$\tau^* = \ln(k_1/k_2)/(k_1-k_2) = \SI{20.1}{min}$ és $Y_C^* = (k_1/k_2)^{k_2/(k_2-k_1)} = 0{,}669$,
-87\,\%-os konverzió mellett.
+A $k_1\tau^*/(1 + k_1\tau^*) = 2{,}24/3{,}24 = 0{,}69$ konverziója mellett. PFR: az integrálás
+eredménye
+\begin{gather*}
+  Y_C = \frac{k_1}{k_2-k_1}\left(e^{-k_1\tau} - e^{-k_2\tau}\right),\qquad
+  \tau^* = \frac{\ln(k_1/k_2)}{k_1-k_2} = \frac{\ln5}{0{,}08} = 20{,}1\ \mathrm{min},\\
+  Y_C^* = \left(\frac{k_1}{k_2}\right)^{k_2/(k_2-k_1)} = 5^{-0{,}25} = 0{,}669,
+\end{gather*}
+$1 - e^{-0{,}1\cdot20{,}1} = 0{,}87$ konverzió mellett. A képleteket numerikusan ellenőrizzük:
+\begin{lstlisting}
+k1, k2 = 0.10, 0.02
+tau_c = 1 / np.sqrt(k1 * k2); Y_c = 1 / (1 + np.sqrt(k2 / k1))**2
+tau_p = np.log(k1 / k2) / (k1 - k2); Y_p = (k1 / k2)**(k2 / (k2 - k1))
+\end{lstlisting}
 \solstep{Eredmény} A PFR 40\,\%-kal több C-t ad valamivel rövidebb tartózkodási idővel. $k_1/k_2 = 2$, 5,
 10, 50 esetén a CSTR/PFR kitermelések 0,34/0,50, 0,48/0,67, 0,58/0,77 és 0,77/0,92.
 \solstep{Értelmezés} CSTR-ben C ugyanabban a tökéletesen kevert térfogatban keletkezik és bomlik el, így a
@@ -428,12 +483,26 @@ kinetikájára is (0,401 és 0,571).
 tartály? Mikor lenne jobb három tartály kettőnél?
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} $N$ tartály költsége $N C_0 + N C_1 V_N^{0{,}6}$. Az $N$ és $N+1$ tartály közötti
-megtérülési állandó költség a két költséget egyenlővé teszi.
-\solstep{Számítás} $V_1 = 190$ és tartályonként $V_2 = \SI{34.7}{m^3}$ mellett a méretfüggő költségek
-$10\cdot190^{0{,}6} = 233{,}3$ és $2\cdot10\cdot34{,}7^{0{,}6} = 168{,}4$~k\euro, így egy tartály
-$C_0 > 233{,}3 - 168{,}4 = 64{,}9$~k\euro\ esetén olcsóbb. Két és három tartály között a megtérülési
-érték mindössze $C_0 = 3{,}0$~k\euro.
+\solstep{Modell} Döntési változó az egyforma tartályok $N\in\{1, 2, \dots\}$ száma. \Azr{ex:reac-cascade}.~példa
+adatai: elsőrendű reakció, $k = 0{,}1$~min$^{-1}$, $Q = 1$~m$^3$/min, $X = 0{,}95$; a tartálytérfogat
+és a beruházás
+\begin{gather*}
+  V_N = \frac Qk\left[(1-X)^{-1/N} - 1\right] = 10\left[20^{1/N} - 1\right]\ \mathrm{m^3},\\
+  \min_N\ C(N) = NC_0 + N\cdot10\,V_N^{0{,}6}\ [\text{k\euro}].
+\end{gather*}
+A kérdés a $C_0$ állandó költségben paraméteres (a példában 40~k\euro). $N$ és $N + 1$ tartály
+költsége $C_0 = 10[(N + 1)V_{N+1}^{0{,}6} - NV_N^{0{,}6}]$ esetén egyenlő; nagyobb $C_0$-nál a kevesebb
+tartály nyer.
+\solstep{Számítás} Tartályonként $V_1 = 10\cdot19 = 190$, $V_2 = 10(\sqrt{20} - 1) = 34{,}7$ és $V_3 =
+10(20^{1/3} - 1) = 17{,}1$~m$^3$. A méretfüggő költségek: $10\cdot190^{0{,}6} = 232{,}9$,
+$2\cdot10\cdot34{,}7^{0{,}6} = 168{,}0$ és $3\cdot10\cdot17{,}1^{0{,}6} = 165{,}0$~k\euro. A
+megtérülési értékek: egy és két tartály között $C_0 = 232{,}9 - 168{,}0 = 64{,}9$~k\euro, két és
+három között $C_0 = 168{,}0 - 165{,}0 = 3{,}0$~k\euro.
+\begin{lstlisting}
+V = lambda N: Q / k * ((1 - X)**(-1 / N) - 1)
+var = lambda N: N * 10 * V(N)**0.6
+print(var(1) - var(2), var(2) - var(3))     # 64.9, 3.0 kEUR
+\end{lstlisting}
 \solstep{Eredmény} Egyetlen tartály $C_0 > 64{,}9$~k\euro\ esetén optimális; három vagy több tartály csak
 $C_0 < 3$~k\euro\ esetén, azaz gyakorlatilag soha nem térül meg; minden 3 és 65 k\euro\ közötti reális
 állandó költségnél két tartály az optimális.
@@ -449,11 +518,28 @@ optimális. Az eredmény a megkövetelt konverziótól is függ: 99\,\%-os konve
 tartózkodási időt, amíg csak egy stacionárius állapot marad! Melyik az?
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} Logaritmikus rács minden $\tau$ értékére megszámoljuk a
-$G(T) = \Delta T_{\mathrm{ad}}X(T,\tau)$ és az $R(T) = T - T_0$ metszéspontjait.
-\solstep{Számítás} Három stacionárius állapot $0{,}136 < \tau < \SI{74.1}{min}$ esetén létezik.
-$\tau = \SI{0.05}{min}$-nél az egyetlen stacionárius állapot \SI{300.0}{K}; \SI{1}{min}-nél három van
-(300,0, 400,0 és \SI{498.6}{K}); \SI{100}{min}-nél csak az \SI{500.0}{K}-es begyújtott állapot marad.
+\solstep{Modell} \Azr{ex:reac-mss}.~példa adiabatikus CSTR-je: elsőrendű reakció $k(T) =
+\exp(25 - 10^4/T)$~min$^{-1}$ sebességi állandóval, $T_0 = 300$~K, $\Delta T_{\mathrm{ad}} = 200$~K. A
+stacionárius állapotok az
+\begin{equation*}
+  f(T;\tau) = \underbrace{200\,\frac{k(T)\tau}{1 + k(T)\tau}}_{G(T)} -
+  \underbrace{(T - 300)}_{R(T)} = 0,\qquad 300\le T\le501\ \mathrm K
+\end{equation*}
+egyenlet $T$-beli gyökei, a $\tau$ tartózkodási idő paraméter. Egy gyök stabil, ha $\mathrm dG/\mathrm
+dT < 1$. A feladat azon $\tau$-tartomány megkeresése, ahol három gyök van.
+\solstep{Számítás} 0,01 és 100~min közötti 400 $\tau$ értékre (logaritmikus rács) a gyököket $f$
+előjelváltásaival fogjuk közre egy sűrű $T$-rácson, és \texttt{brentq}-val pontosítjuk:
+\begin{lstlisting}
+def steady_states(tau, T0=300.0, dTad=200.0):
+    X = lambda T: np.exp(25 - 1e4 / T) * tau / (1 + np.exp(25 - 1e4 / T) * tau)
+    f = lambda T: dTad * X(T) - (T - T0)
+    Tg = np.linspace(T0, T0 + dTad + 1, 4000); v = f(Tg)
+    return [brentq(f, a, b) for a, b, va, vb
+            in zip(Tg[:-1], Tg[1:], v[:-1], v[1:]) if va * vb < 0]
+\end{lstlisting}
+Három stacionárius állapot $0{,}136 < \tau < \SI{74.1}{min}$ esetén létezik. $\tau = \SI{0.05}{min}$-nél
+az egyetlen stacionárius állapot \SI{300.0}{K}; \SI{1}{min}-nél három van (300,0, 400,0 és
+\SI{498.6}{K}); \SI{100}{min}-nél csak az \SI{500.0}{K}-es begyújtott állapot marad.
 \solstep{Eredmény} $\tau\approx\SI{0.14}{min}$ alatt csak a kialudt (hideg) stacionárius állapot marad,
 \SI{74}{min} felett csak a begyújtott.
 \solstep{Értelmezés} A rövidebb tartózkodási idő magasabb hőmérsékletek felé tolja a $G(T)$ S-görbét, mert
@@ -471,12 +557,32 @@ visszahűtjük \SI{600}{K}-re. Számítsa ki a konverziót egy, két és három 
 \SI{600}{K}-es egyensúlyi konverzióval!
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} Adiabatikus ágyban $T = T_\mathrm{be} + \Delta T_{\mathrm{ad}}(X - X_\mathrm{be})$.
-A kilépés kielégíti az $X = 0{,}95\,X_{eq}(T)$ egyenletet, ahol $X_{eq} = K/(1+K)$; ez egyetlen egyenlet
-$X$-re, amelyet \texttt{brentq}-val oldunk meg.
-\solstep{Számítás} 1. ágy: $X = 0{,}476$, kilépés \SI{695.1}{K}. 2. ágy (600 K-ről): $X = 0{,}705$,
-kilépés \SI{645.9}{K}. 3. ágy: $X = 0{,}802$, kilépés \SI{619.5}{K}. Teljes egyensúlynál is egyetlen ágy
-csak $X = 0{,}488$-at érne el \SI{697.6}{K}-en, míg a \SI{600}{K}-es egyensúlyi konverzió 0,900.
+\solstep{Modell} Megfordítható A $\rightleftharpoons$ B reakció, $\Delta H = -80$~kJ/mol, \azr{fig:reac-equilibrium}.~ábra
+egyensúlyi állandójával:
+\begin{equation*}
+  K(T) = 9\exp\left[\frac{80\,000}{8{,}314}\left(\frac1T - \frac1{600}\right)\right],\qquad
+  X_{eq}(T) = \frac{K(T)}{1 + K(T)} .
+\end{equation*}
+A $k$-adik ágy $T_{\mathrm{be}} = 600$~K-en, $X_{k-1}$ konverzióval indul ($X_0 = 0$). Ismeretlenek: az
+$X_k$ kilépő konverzió és a $T_k$ kilépő hőmérséklet. Egyenletek (adiabatikus energiamérleg és az
+egyensúly megközelítése):
+\begin{equation*}
+  T_k = 600 + 200\,(X_k - X_{k-1}),\qquad X_k = 0{,}95\,X_{eq}(T_k) .
+\end{equation*}
+Az elsőt a másodikba helyettesítve egyetlen egyenletet kapunk $X_k$-ra.
+\solstep{Számítás} 1. ágy: az $X_1 = 0{,}95\,X_{eq}(600 + 200X_1)$ egyenlet gyöke $X_1 = 0{,}476$, így
+$T_1 = 600 + 200\cdot0{,}476 = 695{,}1$~K (ellenőrzés: $K(695{,}1) = 1{,}003$, $X_{eq} = 0{,}501$,
+$0{,}95\cdot0{,}501 = 0{,}476$). 2. ágy 600~K-ről: $X_2 = 0{,}705$, $T_2 = 600 + 200(0{,}705 -
+0{,}476) = 645{,}9$~K. 3. ágy: $X_3 = 0{,}802$, $T_3 = 619{,}5$~K.
+\begin{lstlisting}
+Keq = lambda T: 9.0 * np.exp(80e3 / 8.314 * (1 / T - 1 / 600))
+Xeq = lambda T: Keq(T) / (1 + Keq(T))
+def bed(X_in, T_in=600.0, dTad=200.0):
+    f = lambda X: X - 0.95 * Xeq(T_in + dTad * (X - X_in))
+    X = brentq(f, X_in, 1 - 1e-9); return X, T_in + dTad * (X - X_in)
+\end{lstlisting}
+Teljes egyensúlynál is egyetlen ágy csak $X = 0{,}488$-at érne el \SI{697.6}{K}-en, míg a
+\SI{600}{K}-es egyensúlyi konverzió $X_{eq}(600) = 9/10 = 0{,}900$.
 \solstep{Eredmény} Egy, két és három ágy után 0,476, 0,705 és 0,802.
 \solstep{Értelmezés} Egyetlen adiabatikus ágyat saját reakcióhője korlátoz: addig melegíti magát, ahol az
 egyensúly már kedvezőtlen. A köztes hűtés lépésről lépésre megszünteti ezt a korlátot, és az ágyak
@@ -493,10 +599,28 @@ $F = 0{,}04$~m$^3$/s. Számítsa ki a 95\,\%-os konverzióhoz szükséges CSTR- 
 a konverzióval!
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} CSTR: $\tau = Xc_{A,\mathrm{in}}^{1-n}/[k(1-X)^n]$. PFR:
-$\tau = c_{A,\mathrm{in}}^{1-n}[1 - (1-X)^{1-n}]/[k(1-n)]$, ha $n\ne1$, és $-\ln(1-X)/k$, ha $n = 1$.
-$V = F\tau$.
-\solstep{Számítás} $X = 0{,}95$ mellett:
+\solstep{Modell} Sebességi egyenlet: $-r_A = kc_A^n$, $k = 0{,}8$, $c_{A,\mathrm{in}} = 2$, $F =
+0{,}04$~m$^3$/s, a kilépő koncentráció $c_A = c_{A,\mathrm{in}}(1 - X)$. Tervezési egyenletek:
+\begin{align*}
+  &\text{CSTR:} && \tau = \frac{c_{A,\mathrm{in}}X}{-r_A(c_A)} =
+    \frac{Xc_{A,\mathrm{in}}^{1-n}}{k(1-X)^n},\\
+  &\text{PFR:} && \tau = \int_0^X\frac{c_{A,\mathrm{in}}\,\mathrm dX'}{-r_A} =
+    \begin{cases}\dfrac{c_{A,\mathrm{in}}^{1-n}\left[1 - (1-X)^{1-n}\right]}{k(1-n)}, & n\ne1,\\[6pt]
+    -\ln(1-X)/k, & n = 1,\end{cases}
+\end{align*}
+és $V = F\tau$.
+\solstep{Számítás} $X = 0{,}95$-öt behelyettesítve, például $n = 2$ esetén: $V_{\mathrm{CSTR}} =
+0{,}04\cdot0{,}95\cdot2^{-1}/(0{,}8\cdot0{,}05^2) = 9{,}50$~m$^3$ és $V_{\mathrm{PFR}} =
+0{,}04\cdot2^{-1}(1 - 0{,}05^{-1})/(0{,}8\cdot(-1)) = 0{,}475$~m$^3$; $n = 0{,}5$ esetén
+$V_{\mathrm{CSTR}} = 0{,}04\cdot0{,}95\sqrt2/(0{,}8\sqrt{0{,}05}) = 0{,}300$ és $V_{\mathrm{PFR}} =
+0{,}04\sqrt2(1 - \sqrt{0{,}05})/(0{,}8\cdot0{,}5) = 0{,}110$~m$^3$.
+\begin{lstlisting}
+k, c, F = 0.8, 2.0, 0.04
+def volumes(n, X):
+    t_c = X * c**(1 - n) / (k * (1 - X)**n)
+    t_p = -np.log(1 - X) / k if n == 1 else c**(1 - n) * (1 - (1 - X)**(1 - n)) / (k * (1 - n))
+    return F * t_c, F * t_p
+\end{lstlisting}
 \begin{center}
 \begin{tabular}{lccccc}
 \toprule
@@ -525,17 +649,28 @@ $c_{A,\mathrm{in}} = 1$~kmol/m$^3$. Határozza meg a legkisebb költséget adó 
 reaktorméretet!
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} A betáplálás $F_{\mathrm{in}}c_{A,\mathrm{in}} = 100/X$, a térfogat
-$V = 100/[kc_{A,\mathrm{in}}(1-X)]$, így az óránkénti költség
+\solstep{Modell} Döntési változó az $X\in(0, 1)$ konverzió. A termelés 100~kmol/h termék, elsőrendű
+reakció, $k = 2$~h$^{-1}$, $c_{A,\mathrm{in}} = 1$~kmol/m$^3$. Mérlegek: az A betáplálás $100/X$~kmol/h,
+a térfogatáram $F_{\mathrm{in}} = 100/(Xc_{A,\mathrm{in}})$~m$^3$/h, a CSTR tervezési egyenlete $V =
+F_{\mathrm{in}}X/[k(1 - X)] = 100/[kc_{A,\mathrm{in}}(1-X)]$~m$^3$. A célfüggvény az óránkénti költség:
 \begin{equation*}
-  K(X) = \frac{10\cdot100}{kc_{A,\mathrm{in}}(1-X)} + \frac{500\cdot100}{X},
-  \qquad \frac{\mathrm dK}{\mathrm dX} = 0 \;\Rightarrow\;
-  \frac{X^*}{1-X^*} = \sqrt{50\,kc_{A,\mathrm{in}}} .
+  \min_X\ K(X) = \underbrace{10\,\frac{100}{kc_{A,\mathrm{in}}(1-X)}}_{\text{reaktor}} +
+  \underbrace{500\,\frac{100}{X}}_{\text{nyersanyag}} = \frac{500}{1 - X} + \frac{50\,000}{X}
+  \quad[\mathrm{USD/h}].
 \end{equation*}
-\solstep{Számítás} $\sqrt{100} = 10$, így $X^* = 10/11 = 0{,}909$, $V = 550$~m$^3$, a nyersanyag
-55\,000~USD/h, a reaktor 5500~USD/h, összesen 60\,500~USD/h. $X = 0{,}95$ mellett a költség 62\,630,
-$X = 0{,}99$ mellett 100\,500~USD/h. $kc_{A,\mathrm{in}} = 1$, illetve 5 esetén az optimum 0,876-ra,
-illetve 0,941-re tolódik.
+\solstep{Számítás} Stacionaritás:
+\begin{equation*}
+  K'(X) = \frac{500}{(1-X)^2} - \frac{50\,000}{X^2} = 0 \;\Rightarrow\;
+  \frac{X^*}{1-X^*} = \sqrt{\frac{50\,000}{500}} = \sqrt{50\,kc_{A,\mathrm{in}}} = 10,
+\end{equation*}
+így $X^* = 10/11 = 0{,}909$; $K''>0$, tehát minimum. Ekkor $V = 100/(2\cdot0{,}0909) = 550$~m$^3$, a
+nyersanyag $50\,000/0{,}909 = 55\,000$~USD/h, a reaktor $10\cdot550 = 5500$~USD/h, összesen
+60\,500~USD/h. $X = 0{,}95$ mellett a költség 62\,630, $X = 0{,}99$ mellett 100\,500~USD/h.
+$kc_{A,\mathrm{in}} = 1$, illetve 5 esetén az optimum 0,876-ra, illetve 0,941-re tolódik.
+\begin{lstlisting}
+K = lambda X: 10 * 100 / (2 * 1 * (1 - X)) + 500 * 100 / X
+res = minimize_scalar(K, bounds=(0.01, 0.999), method="bounded")   # X = 0.909
+\end{lstlisting}
 \solstep{Eredmény} Az optimális konverzió 91\,\%, 550~m$^3$-es reaktorral.
 \solstep{Értelmezés} Kis konverziónál a nyersanyag vész kárba, nagy konverziónál óriási reaktor kell,
 mert a sebesség $c_A\to0$ esetén eltűnik. A költséget a nyersanyag uralja, ezért az optimum nagy
@@ -550,10 +685,25 @@ $k_2c_{A0}/k_1 = 1$. Hasonlítsa össze B kitermelését CSTR-ben és PFR-ben 50
 konverziónál!
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} Az átalakult A B-vé alakuló pillanatnyi hányada
-$\varphi = r_1/(r_1 + 2r_2) = 1/(1 + 2u)$, ahol $u = c_A/c_{A0}$. CSTR: $Y = \varphi(u_{\mathrm{out}})X$.
-PFR: $Y = \int_{u_{\mathrm{out}}}^1\varphi(u)\,\mathrm du$.
-\solstep{Számítás}
+\solstep{Modell} Párhuzamos reakciók: A $\to$ B ($r_1 = k_1c_A$, kívánt) és 2A $\to$ C ($r_2 =
+k_2c_A^2$), $k_2c_{A0}/k_1 = 1$. $u = c_A/c_{A0}$ jelöléssel A fogyása $r_1 + 2r_2$, így az átalakult A
+B-vé alakuló pillanatnyi hányada
+\begin{equation*}
+  \varphi(u) = \frac{r_1}{r_1 + 2r_2} = \frac{1}{1 + 2(k_2c_{A0}/k_1)u} = \frac1{1 + 2u} .
+\end{equation*}
+B kitermelése $X$ konverziónál ($u_{\mathrm{ki}} = 1 - X$): CSTR-ben az összes A a kilépő koncentráción
+reagál, PFR-ben minden koncentráción 1-től $u_{\mathrm{ki}}$-ig:
+\begin{equation*}
+  Y_{\mathrm{CSTR}} = \varphi(u_{\mathrm{ki}})\,X = \frac{X}{1 + 2(1 - X)},\qquad
+  Y_{\mathrm{PFR}} = \int_{u_{\mathrm{ki}}}^1\frac{\mathrm du}{1 + 2u} =
+  \frac12\ln\frac{3}{1 + 2(1 - X)} .
+\end{equation*}
+\solstep{Számítás} $X = 0{,}9$ mellett $Y_{\mathrm{CSTR}} = 0{,}9/1{,}2 = 0{,}750$ és $Y_{\mathrm{PFR}} =
+\tfrac12\ln(3/1{,}2) = 0{,}458$. A többi konverzió:
+\begin{lstlisting}
+for X in (0.5, 0.9, 0.99):
+    print(X, X / (1 + 2 * (1 - X)), 0.5 * np.log(3 / (1 + 2 * (1 - X))))
+\end{lstlisting}
 \begin{center}
 \begin{tabular}{lccc}
 \toprule

@@ -352,14 +352,31 @@ Repeat \cref{ex:reac-order} with 10\,\% noise instead of 3\,\%. Can you still di
 between first and second order? Which method is more robust? Answer with 500 simulated data sets.
 \end{exercise}
 \begin{solution}
-\solstep{Approach} Generate 500 noisy data sets from the true second-order model, apply the integral
-method (choose the order with the highest $R^2$) and the differential method (slope of
-$\ln(-\mathrm dc_A/\mathrm dt)$ against $\ln c_A$) to each, and look at the distribution of the
-results.
-\solstep{Calculation} The integral method picks second order in 92.8\,\% and first order in
-7.2\,\% of the data sets; the mean $R^2$ values are 0.954 (second) and 0.909 (first). The
-differential method gives $n = 1.81\pm0.31$, with 90\,\% of the estimates between 1.36 and 2.32;
-with 3\,\% noise it gave $1.92\pm0.13$.
+\solstep{Model} True process: second-order batch reaction $\mathrm dc_A/\mathrm dt = -kc_A^2$ with
+$k = 0.05$~L/(mol\,min) and $c_{A0} = 1$~mol/L, hence $c_A(t) = 1/(1 + 0.05t)$, sampled at
+$t = 0, 10, \dots, 120$~min (13 points). Measurement model: $c_{A,i}^{\mathrm{meas}} =
+c_A(t_i)(1 + 0.10\,\varepsilon_i)$, $\varepsilon_i\sim\mathcal N(0, 1)$. Two estimators are applied
+to each of 500 simulated data sets:
+\begin{itemize}
+  \item integral method: fit the three straight lines $c_A$, $\ln c_A$ and $1/c_A$ against $t$ and
+        choose the order $n\in\{0, 1, 2\}$ with the largest $R^2$;
+  \item differential method: estimate $-\mathrm dc_A/\mathrm dt$ by central differences and regress
+        $\ln(-\mathrm dc_A/\mathrm dt) = \ln k + n\ln c_A$; the slope is $n$.
+\end{itemize}
+\solstep{Calculation}
+\begin{lstlisting}
+t = np.arange(0, 121, 10.0); c_true = 1 / (1 + 0.05 * t)
+for rep in range(500):
+    c = c_true * (1 + 0.10 * rng.standard_normal(t.size))
+    r2 = [linfit(t, y)[1] for y in (c, np.log(c), 1 / c)]
+    order = np.argmax(r2)                                   # integral method
+    d = np.gradient(c, t); m = d < 0
+    n = np.polyfit(np.log(c[m]), np.log(-d[m]), 1)[0]       # differential method
+\end{lstlisting}
+The integral method picks second order in 92.8\,\% and first order in 7.2\,\% of the data sets; the
+mean $R^2$ values are 0.954 (second) and 0.909 (first). The differential method gives $n =
+1.81\pm0.31$, with 90\,\% of the estimates between 1.36 and 2.32; with 3\,\% noise it gave
+$1.92\pm0.13$.
 \solstep{Result} Discrimination is still possible but no longer certain: about one data set in
 fourteen leads to the wrong order. The integral method is more robust than the differential one,
 whose estimate is also biased low.
@@ -376,22 +393,42 @@ Estimate the four kinetic parameters of \cref{ex:reac-fit} from the run at \SI{3
 Which parameters become unidentifiable, and why?
 \end{exercise}
 \begin{solution}
-\solstep{Approach} Fit the same model to one run and inspect the singular values of the Jacobian
-$\mat J$ of the scaled residuals: a zero singular value means a direction in parameter space that
-does not change the predictions.
-\solstep{Calculation} The singular values are 46.8, 28.8, 0 and 0. The optimiser returns
+\solstep{Model} The batch model of \cref{ex:reac-fit}: A + B $\to$ C $\to$ D with
+\begin{gather*}
+  \frac{\mathrm dc_A}{\mathrm dt} = \frac{\mathrm dc_B}{\mathrm dt} = -k_1c_Ac_B,\qquad
+  \frac{\mathrm dc_C}{\mathrm dt} = k_1c_Ac_B - k_2c_C,\\
+  k_j(T) = k_{j,\mathrm{ref}}\exp\left[-\frac{E_{aj}}{R}\left(\frac1T - \frac1{340}\right)\right],
+  \qquad c_{A0} = 1,\ c_{B0} = 1.2\ \mathrm{mol/L}.
+\end{gather*}
+Parameters $\vect\theta = [\ln k_{1,\mathrm{ref}}, \ln k_{2,\mathrm{ref}}, E_{a1}/10^4,
+E_{a2}/10^4]$. Estimation problem: only the run at $T = 340$~K, $c_A$ and $c_C$ measured at
+$t_i = 10, 20, \dots, 120$~min with $\sigma = 0.02$~mol/L,
+\begin{equation*}
+  \min_{\vect\theta}\ \sum_{i=1}^{12}\sum_{j\in\{A, C\}}\left(\frac{y_{ij} - \hat c_j(t_i;
+  \vect\theta, 340\,\mathrm K)}{0.02}\right)^2,
+\end{equation*}
+started from $\vect\theta_0 = [\ln0.05, \ln0.05, 3, 6]$. Identifiability is judged from the
+singular values of the $24\times4$ Jacobian $\mat J$ of the scaled residuals: a zero singular value
+is a direction in parameter space that does not change the predictions.
+\solstep{Calculation}
+\begin{lstlisting}
+res = lambda th: (bk.simulate(th, 340.0, times) - data[340.0]).ravel() / 0.02
+fit1 = least_squares(res, [np.log(0.05), np.log(0.05), 3.0, 6.0])
+print(np.linalg.svd(fit1.jac, compute_uv=False))     # 46.8, 28.8, 0, 0
+\end{lstlisting}
+The singular values are 46.8, 28.8, 0 and 0. The optimiser returns
 $\ln k_{1,\mathrm{ref}} = -2.309$ and $\ln k_{2,\mathrm{ref}} = -3.898$ (true $-2.303$, $-3.912$),
 but leaves $E_{a1}$ and $E_{a2}$ at their initial guesses of 3 and 6 ($\times10^4$~J/mol);
 $\mat J\T\mat J$ is singular. Estimating the two rate constants alone gives standard errors of
 0.036 and 0.022.
 \solstep{Result} The activation energies are unidentifiable; the rate constants at \SI{340}{K} are
 estimated well.
-\solstep{Interpretation} At $T = T_{\mathrm{ref}} = \SI{340}{K}$ the centred Arrhenius law
-\cref{eq:reac-arrhenius-ref} gives $k = k_{\mathrm{ref}}$ whatever $E_a$ is, so the data contain no
-information on $E_a$. With a different reference temperature, the estimates would not be exactly
-undetermined but perfectly correlated, which is the same problem in disguise. A temperature
-dependence can only be learned from experiments at several temperatures: the design question of
-\cref{ch:mbdoe}.
+\solstep{Interpretation} At $T = T_{\mathrm{ref}} = \SI{340}{K}$ the exponent is zero, $k_j =
+k_{j,\mathrm{ref}}$ whatever $E_{aj}$ is, so the columns of $\mat J$ belonging to $E_{a1}, E_{a2}$
+are zero and the data contain no information on them. With a different reference temperature, the
+estimates would not be exactly undetermined but perfectly correlated, which is the same problem in
+disguise. A temperature dependence can only be learned from experiments at several temperatures:
+the design question of \cref{ch:mbdoe}.
 \end{solution}
 
 \begin{exercise}[Yield of an intermediate in a CSTR and a PFR][exr:reac-yield]
@@ -400,20 +437,37 @@ derive the yield of C in a CSTR, find the optimal residence time analytically an
 PFR.
 \end{exercise}
 \begin{solution}
-\solstep{Approach} Steady-state CSTR balances: $c_{A0} - c_A = k_1\tau c_A$ and $c_C = k_1\tau c_A -
-k_2\tau c_C$. For the PFR integrate the batch equations over $\tau$.
-\solstep{Calculation} CSTR: $c_A = c_{A0}/(1+k_1\tau)$, so
+\solstep{Model} Series reactions A $\to$ C $\to$ D, first order, $k_1 = 0.1$ and $k_2 =
+0.02$~min$^{-1}$, feed with $c_{A0}$ only. Decision variable: the residence time $\tau$ [min];
+objective: the yield $Y_C = c_C/c_{A0}$, to be maximised.
+\begin{align*}
+  &\text{CSTR (steady state):} && c_{A0} - c_A = k_1\tau c_A,\qquad 0 - c_C = -k_1\tau c_A +
+    k_2\tau c_C,\\
+  &\text{PFR (}\tau\text{ = time of flight):} && \frac{\mathrm dc_A}{\mathrm d\tau} = -k_1c_A,\qquad
+    \frac{\mathrm dc_C}{\mathrm d\tau} = k_1c_A - k_2c_C .
+\end{align*}
+\solstep{Calculation} CSTR: $c_A = c_{A0}/(1+k_1\tau)$ and $c_C = k_1\tau c_A/(1 + k_2\tau)$, so
 \begin{gather*}
-  Y_C = \frac{c_C}{c_{A0}} = \frac{k_1\tau}{(1+k_1\tau)(1+k_2\tau)},\\
-  \frac{\mathrm dY_C}{\mathrm d\tau} = 0 \;\Rightarrow\; \tau^* = \frac1{\sqrt{k_1k_2}}, \qquad
-  Y_C^* = \frac{1}{\left(1+\sqrt{k_2/k_1}\right)^2}.
+  Y_C = \frac{k_1\tau}{(1+k_1\tau)(1+k_2\tau)},\qquad
+  \frac{\mathrm dY_C}{\mathrm d\tau} = 0 \;\Rightarrow\; 1 - k_1k_2\tau^2 = 0,\\
+  \tau^* = \frac1{\sqrt{k_1k_2}} = \frac1{\sqrt{0.1\cdot0.02}} = 22.4\ \mathrm{min},\\
+  Y_C^* = \frac{1}{\left(1+\sqrt{k_2/k_1}\right)^2} = \frac1{(1 + 0.447)^2} = 0.477,
 \end{gather*}
-With the given values $\tau^* = \SI{22.4}{min}$ and $Y_C^* = 0.477$ at 69\,\% conversion of A.
-PFR: $Y_C = \frac{k_1}{k_2-k_1}\left(e^{-k_1\tau} - e^{-k_2\tau}\right)$,
-$\tau^* = \ln(k_1/k_2)/(k_1-k_2) = \SI{20.1}{min}$ and $Y_C^* = (k_1/k_2)^{k_2/(k_2-k_1)} = 0.669$
-at 87\,\% conversion.
-\solstep{Result} The PFR gives 40\,\% more C at a slightly shorter residence time. For
-$k_1/k_2 = 2, 5, 10, 50$ the CSTR/PFR yields are 0.34/0.50, 0.48/0.67, 0.58/0.77 and 0.77/0.92.
+at a conversion of A of $k_1\tau^*/(1 + k_1\tau^*) = 2.24/3.24 = 0.69$. PFR: integrating gives
+\begin{gather*}
+  Y_C = \frac{k_1}{k_2-k_1}\left(e^{-k_1\tau} - e^{-k_2\tau}\right),\qquad
+  \tau^* = \frac{\ln(k_1/k_2)}{k_1-k_2} = \frac{\ln5}{0.08} = 20.1\ \mathrm{min},\\
+  Y_C^* = \left(\frac{k_1}{k_2}\right)^{k_2/(k_2-k_1)} = 5^{-0.25} = 0.669,
+\end{gather*}
+at a conversion of $1 - e^{-0.1\cdot20.1} = 0.87$. The formulas are checked numerically:
+\begin{lstlisting}
+k1, k2 = 0.10, 0.02
+tau_c = 1 / np.sqrt(k1 * k2); Y_c = 1 / (1 + np.sqrt(k2 / k1))**2
+tau_p = np.log(k1 / k2) / (k1 - k2); Y_p = (k1 / k2)**(k2 / (k2 - k1))
+\end{lstlisting}
+\solstep{Result} The PFR gives 40\,\% more C ($0.669$ against $0.477$) at a slightly shorter
+residence time. For $k_1/k_2 = 2, 5, 10, 50$ the CSTR/PFR yields are 0.34/0.50, 0.48/0.67, 0.58/0.77
+and 0.77/0.92.
 \solstep{Interpretation} In the CSTR, C is formed and destroyed in the same, perfectly mixed
 volume, so fresh A and already formed C are always together. The PFR keeps them apart in time.
 The advantage of the PFR is largest when the two rate constants are similar; for a very fast first
@@ -426,12 +480,26 @@ In \cref{ex:reac-cascade}, for which fixed cost $C_0$ per tank does a single tan
 When would three tanks be better than two?
 \end{exercise}
 \begin{solution}
-\solstep{Approach} The cost of $N$ tanks is $N C_0 + N C_1 V_N^{0.6}$. The break-even fixed cost
-between $N$ and $N+1$ tanks makes both costs equal.
-\solstep{Calculation} With $V_1 = 190$ and $V_2 = \SI{34.7}{m^3}$ per tank, the size-dependent costs
-are $10\cdot190^{0.6} = 233.3$ and $2\cdot10\cdot34.7^{0.6} = 168.4$~k\euro, so one tank is cheaper
-for $C_0 > 233.3 - 168.4 = 64.9$~k\euro. Between two and three tanks the break-even value is only
-$C_0 = 3.0$~k\euro.
+\solstep{Model} Decision variable: the number of equal tanks $N\in\{1, 2, \dots\}$. Data of
+\cref{ex:reac-cascade}: first order, $k = 0.1$~min$^{-1}$, $Q = 1$~m$^3$/min, $X = 0.95$; the tank
+volume and the investment are
+\begin{gather*}
+  V_N = \frac Qk\left[(1-X)^{-1/N} - 1\right] = 10\left[20^{1/N} - 1\right]\ \mathrm{m^3},\\
+  \min_N\ C(N) = NC_0 + N\cdot10\,V_N^{0.6}\ [\text{k\euro}].
+\end{gather*}
+The question is parametric in the fixed cost $C_0$ (40~k\euro\ in the example). $N$ and $N + 1$
+tanks cost the same at $C_0 = 10[(N + 1)V_{N+1}^{0.6} - NV_N^{0.6}]$; for a larger $C_0$ the smaller
+number of tanks wins.
+\solstep{Calculation} $V_1 = 10\cdot19 = 190$, $V_2 = 10(\sqrt{20} - 1) = 34.7$ and $V_3 =
+10(20^{1/3} - 1) = 17.1$~m$^3$ per tank. Size-dependent costs: $10\cdot190^{0.6} = 232.9$,
+$2\cdot10\cdot34.7^{0.6} = 168.0$ and $3\cdot10\cdot17.1^{0.6} = 165.0$~k\euro. Break-even values:
+$C_0 = 232.9 - 168.0 = 64.9$~k\euro\ between one and two tanks, and $C_0 = 168.0 - 165.0 =
+3.0$~k\euro\ between two and three.
+\begin{lstlisting}
+V = lambda N: Q / k * ((1 - X)**(-1 / N) - 1)
+var = lambda N: N * 10 * V(N)**0.6
+print(var(1) - var(2), var(2) - var(3))     # 64.9, 3.0 kEUR
+\end{lstlisting}
 \solstep{Result} A single tank is optimal for $C_0 > 64.9$~k\euro; three or more tanks pay off only
 for $C_0 < 3$~k\euro, i.e.\ practically never; for every realistic fixed cost between 3 and 65
 k\euro\ two tanks are optimal.
@@ -447,11 +515,28 @@ In \cref{ex:reac-mss}, for which residence times are there three steady states? 
 residence time until only one steady state remains. Which one is it?
 \end{exercise}
 \begin{solution}
-\solstep{Approach} For every $\tau$ on a logarithmic grid, count the intersections of
-$G(T) = \Delta T_{\mathrm{ad}}X(T,\tau)$ with $R(T) = T - T_0$.
-\solstep{Calculation} Three steady states exist for $0.136 < \tau < \SI{74.1}{min}$. At
-$\tau = \SI{0.05}{min}$ the only steady state is \SI{300.0}{K}; at \SI{1}{min} there are three
-(300.0, 400.0 and \SI{498.6}{K}); at \SI{100}{min} only the ignited state at \SI{500.0}{K} remains.
+\solstep{Model} Adiabatic CSTR of \cref{ex:reac-mss}: first-order reaction with $k(T) =
+\exp(25 - 10^4/T)$~min$^{-1}$, $T_0 = 300$~K, $\Delta T_{\mathrm{ad}} = 200$~K. The steady states are
+the roots in $T$ of
+\begin{equation*}
+  f(T;\tau) = \underbrace{200\,\frac{k(T)\tau}{1 + k(T)\tau}}_{G(T)} -
+  \underbrace{(T - 300)}_{R(T)} = 0,\qquad 300\le T\le501\ \mathrm K,
+\end{equation*}
+with the residence time $\tau$ as parameter. A root is stable if $\mathrm dG/\mathrm dT < 1$. The
+task is to find the range of $\tau$ with three roots.
+\solstep{Calculation} For 400 values of $\tau$ between 0.01 and 100~min (logarithmic grid), the
+roots are bracketed by sign changes of $f$ on a fine $T$ grid and refined with \texttt{brentq}:
+\begin{lstlisting}
+def steady_states(tau, T0=300.0, dTad=200.0):
+    X = lambda T: np.exp(25 - 1e4 / T) * tau / (1 + np.exp(25 - 1e4 / T) * tau)
+    f = lambda T: dTad * X(T) - (T - T0)
+    Tg = np.linspace(T0, T0 + dTad + 1, 4000); v = f(Tg)
+    return [brentq(f, a, b) for a, b, va, vb
+            in zip(Tg[:-1], Tg[1:], v[:-1], v[1:]) if va * vb < 0]
+\end{lstlisting}
+Three steady states exist for $0.136 < \tau < \SI{74.1}{min}$. At $\tau = \SI{0.05}{min}$ the only
+steady state is \SI{300.0}{K}; at \SI{1}{min} there are three (300.0, 400.0 and \SI{498.6}{K}); at
+\SI{100}{min} only the ignited state at \SI{500.0}{K} remains.
 \solstep{Result} Below $\tau\approx\SI{0.14}{min}$ only the extinguished (cold) steady state
 remains; above \SI{74}{min} only the ignited one.
 \solstep{Interpretation} A shorter residence time shifts the S-curve $G(T)$ to higher temperatures,
@@ -469,13 +554,32 @@ with $\Delta T_{\mathrm{ad}} = \SI{200}{K}$ and an inlet temperature of \SI{600}
 the equilibrium conversion at \SI{600}{K}.
 \end{exercise}
 \begin{solution}
-\solstep{Approach} In an adiabatic bed $T = T_\mathrm{in} + \Delta T_{\mathrm{ad}}(X - X_\mathrm{in})$.
-The outlet solves $X = 0.95\,X_{eq}(T)$ with $X_{eq} = K/(1+K)$; this is one equation in $X$, solved
-with \texttt{brentq}.
-\solstep{Calculation} Bed 1: $X = 0.476$, outlet \SI{695.1}{K}. Bed 2 (from 600 K): $X = 0.705$,
-outlet \SI{645.9}{K}. Bed 3: $X = 0.802$, outlet \SI{619.5}{K}. Even at full equilibrium a single
-bed would reach only $X = 0.488$ at \SI{697.6}{K}, whereas the equilibrium conversion at
-\SI{600}{K} is 0.900.
+\solstep{Model} Reversible reaction A $\rightleftharpoons$ B with $\Delta H = -80$~kJ/mol and the
+equilibrium constant of \cref{fig:reac-equilibrium},
+\begin{equation*}
+  K(T) = 9\exp\left[\frac{80\,000}{8.314}\left(\frac1T - \frac1{600}\right)\right],\qquad
+  X_{eq}(T) = \frac{K(T)}{1 + K(T)} .
+\end{equation*}
+Bed $k$ starts at $T_{\mathrm{in}} = 600$~K with the conversion $X_{k-1}$ ($X_0 = 0$). Unknowns:
+the outlet conversion $X_k$ and temperature $T_k$. Equations (adiabatic energy balance and the
+approach to equilibrium):
+\begin{equation*}
+  T_k = 600 + 200\,(X_k - X_{k-1}),\qquad X_k = 0.95\,X_{eq}(T_k) .
+\end{equation*}
+Substituting the first into the second gives one equation in $X_k$.
+\solstep{Calculation} Bed 1: $X_1 = 0.95\,X_{eq}(600 + 200X_1)$ has the root $X_1 = 0.476$, so $T_1
+= 600 + 200\cdot0.476 = 695.1$~K (check: $K(695.1) = 1.003$, $X_{eq} = 0.501$, $0.95\cdot0.501 =
+0.476$). Bed 2 from 600~K: $X_2 = 0.705$, $T_2 = 600 +
+200(0.705 - 0.476) = 645.9$~K. Bed 3: $X_3 = 0.802$, $T_3 = 619.5$~K.
+\begin{lstlisting}
+Keq = lambda T: 9.0 * np.exp(80e3 / 8.314 * (1 / T - 1 / 600))
+Xeq = lambda T: Keq(T) / (1 + Keq(T))
+def bed(X_in, T_in=600.0, dTad=200.0):
+    f = lambda X: X - 0.95 * Xeq(T_in + dTad * (X - X_in))
+    X = brentq(f, X_in, 1 - 1e-9); return X, T_in + dTad * (X - X_in)
+\end{lstlisting}
+Even at full equilibrium a single bed would reach only $X = 0.488$ at \SI{697.6}{K}, whereas the
+equilibrium conversion at \SI{600}{K} is $X_{eq}(600) = 9/10 = 0.900$.
 \solstep{Result} 0.476, 0.705 and 0.802 after one, two and three beds.
 \solstep{Interpretation} A single adiabatic bed is limited by its own heat of reaction: it heats
 itself up to where the equilibrium is unfavourable. Intercooling removes this limit step by step,
@@ -492,10 +596,28 @@ $F = 0.04$~m$^3$/s, compute the CSTR and PFR volumes for 95\,\% conversion when 
 2. Then, for $n = 2$ and $n = 0.5$, follow how the two volumes change with the conversion.
 \end{exercise}
 \begin{solution}
-\solstep{Approach} CSTR: $\tau = Xc_{A,\mathrm{in}}^{1-n}/[k(1-X)^n]$. PFR:
-$\tau = c_{A,\mathrm{in}}^{1-n}[1 - (1-X)^{1-n}]/[k(1-n)]$ for $n\ne1$ and $-\ln(1-X)/k$ for $n = 1$.
-$V = F\tau$.
-\solstep{Calculation} At $X = 0.95$:
+\solstep{Model} Rate law $-r_A = kc_A^n$, $k = 0.8$, $c_{A,\mathrm{in}} = 2$, $F = 0.04$~m$^3$/s,
+outlet concentration $c_A = c_{A,\mathrm{in}}(1 - X)$. Design equations:
+\begin{align*}
+  &\text{CSTR:} && \tau = \frac{c_{A,\mathrm{in}}X}{-r_A(c_A)} =
+    \frac{Xc_{A,\mathrm{in}}^{1-n}}{k(1-X)^n},\\
+  &\text{PFR:} && \tau = \int_0^X\frac{c_{A,\mathrm{in}}\,\mathrm dX'}{-r_A} =
+    \begin{cases}\dfrac{c_{A,\mathrm{in}}^{1-n}\left[1 - (1-X)^{1-n}\right]}{k(1-n)}, & n\ne1,\\[6pt]
+    -\ln(1-X)/k, & n = 1,\end{cases}
+\end{align*}
+and $V = F\tau$.
+\solstep{Calculation} Substituting $X = 0.95$ and, as examples, $n = 2$: $V_{\mathrm{CSTR}} = 0.04\cdot
+0.95\cdot2^{-1}/(0.8\cdot0.05^2) = 9.50$~m$^3$ and $V_{\mathrm{PFR}} = 0.04\cdot2^{-1}(1 -
+0.05^{-1})/(0.8\cdot(-1)) = 0.475$~m$^3$; $n = 0.5$: $V_{\mathrm{CSTR}} = 0.04\cdot0.95\sqrt2/
+(0.8\sqrt{0.05}) = 0.300$ and $V_{\mathrm{PFR}} = 0.04\sqrt2(1 - \sqrt{0.05})/(0.8\cdot0.5) =
+0.110$~m$^3$.
+\begin{lstlisting}
+k, c, F = 0.8, 2.0, 0.04
+def volumes(n, X):
+    t_c = X * c**(1 - n) / (k * (1 - X)**n)
+    t_p = -np.log(1 - X) / k if n == 1 else c**(1 - n) * (1 - (1 - X)**(1 - n)) / (k * (1 - n))
+    return F * t_c, F * t_p
+\end{lstlisting}
 \begin{center}
 \begin{tabular}{lccccc}
 \toprule
@@ -524,17 +646,30 @@ A costs 500~USD/kmol, the reactor costs 10~USD per m$^3$ and hour, $k = 2$~h$^{-
 $c_{A,\mathrm{in}} = 1$~kmol/m$^3$. Find the conversion and the reactor size with the lowest cost.
 \end{exercise}
 \begin{solution}
-\solstep{Approach} With feed $F_{\mathrm{in}}c_{A,\mathrm{in}} = 100/X$ and
-$V = 100/[kc_{A,\mathrm{in}}(1-X)]$, the hourly cost is
+\solstep{Model} Decision variable: the conversion $X\in(0, 1)$. Production 100~kmol/h of product,
+first order, $k = 2$~h$^{-1}$, $c_{A,\mathrm{in}} = 1$~kmol/m$^3$. Balances: the A feed is
+$100/X$~kmol/h, the volumetric flow $F_{\mathrm{in}} = 100/(Xc_{A,\mathrm{in}})$~m$^3$/h, and the CSTR
+design equation $V = F_{\mathrm{in}}X/[k(1 - X)] = 100/[kc_{A,\mathrm{in}}(1-X)]$~m$^3$. Objective, the
+hourly cost:
 \begin{equation*}
-  K(X) = \frac{10\cdot100}{kc_{A,\mathrm{in}}(1-X)} + \frac{500\cdot100}{X},
-  \qquad \frac{\mathrm dK}{\mathrm dX} = 0 \;\Rightarrow\;
-  \frac{X^*}{1-X^*} = \sqrt{50\,kc_{A,\mathrm{in}}} .
+  \min_X\ K(X) = \underbrace{10\,\frac{100}{kc_{A,\mathrm{in}}(1-X)}}_{\text{reactor}} +
+  \underbrace{500\,\frac{100}{X}}_{\text{raw material}} = \frac{500}{1 - X} + \frac{50\,000}{X}
+  \quad[\mathrm{USD/h}].
 \end{equation*}
-\solstep{Calculation} $\sqrt{100} = 10$, so $X^* = 10/11 = 0.909$, $V = 550$~m$^3$, raw material
-55\,000~USD/h, reactor 5500~USD/h, total 60\,500~USD/h. At $X = 0.95$ the cost is 62\,630, at
-$X = 0.99$ 100\,500~USD/h. With $kc_{A,\mathrm{in}} = 1$ or 5 the optimum moves to 0.876 or 0.941.
-\solstep{Result} Optimal conversion 91\,\% with a 550~m$^3$ reactor.
+\solstep{Calculation} Stationarity:
+\begin{equation*}
+  K'(X) = \frac{500}{(1-X)^2} - \frac{50\,000}{X^2} = 0 \;\Rightarrow\;
+  \frac{X^*}{1-X^*} = \sqrt{\frac{50\,000}{500}} = \sqrt{50\,kc_{A,\mathrm{in}}} = 10,
+\end{equation*}
+so $X^* = 10/11 = 0.909$; $K''>0$, hence a minimum. Then $V = 100/(2\cdot0.0909) = 550$~m$^3$,
+raw material $50\,000/0.909 = 55\,000$~USD/h, reactor $10\cdot550 = 5500$~USD/h, total
+60\,500~USD/h. At $X = 0.95$ the cost is 62\,630, at $X = 0.99$ 100\,500~USD/h. With
+$kc_{A,\mathrm{in}} = 1$ or 5 the optimum moves to 0.876 or 0.941.
+\begin{lstlisting}
+K = lambda X: 10 * 100 / (2 * 1 * (1 - X)) + 500 * 100 / X
+res = minimize_scalar(K, bounds=(0.01, 0.999), method="bounded")   # X = 0.909
+\end{lstlisting}
+\solstep{Result} Optimal conversion 91\,\% with a 550~m$^3$ reactor and 60\,500~USD/h.
 \solstep{Interpretation} Low conversion wastes raw material, high conversion needs a huge reactor
 because the rate vanishes as $c_A\to0$. Raw material dominates the cost, so the optimum lies at high
 conversion, but not at the highest. In a real plant unreacted A would be recycled, which changes the
@@ -547,10 +682,25 @@ A $\to$ B (desired, $r_1 = k_1c_A$) competes with 2A $\to$ C ($r_2 = k_2c_A^2$),
 $k_2c_{A0}/k_1 = 1$. Compare the yield of B in a CSTR and a PFR at 50, 90 and 99\,\% conversion.
 \end{exercise}
 \begin{solution}
-\solstep{Approach} The instantaneous fraction of converted A that becomes B is
-$\varphi = r_1/(r_1 + 2r_2) = 1/(1 + 2u)$ with $u = c_A/c_{A0}$. CSTR: $Y = \varphi(u_{\mathrm{out}})X$.
-PFR: $Y = \int_{u_{\mathrm{out}}}^1\varphi(u)\,\mathrm du$.
-\solstep{Calculation}
+\solstep{Model} Parallel reactions A $\to$ B ($r_1 = k_1c_A$, desired) and 2A $\to$ C ($r_2 =
+k_2c_A^2$), with $k_2c_{A0}/k_1 = 1$. With $u = c_A/c_{A0}$ the A consumption is $r_1 + 2r_2$, so the
+instantaneous fraction of converted A that becomes B is
+\begin{equation*}
+  \varphi(u) = \frac{r_1}{r_1 + 2r_2} = \frac{1}{1 + 2(k_2c_{A0}/k_1)u} = \frac1{1 + 2u} .
+\end{equation*}
+Yield of B at conversion $X$ ($u_{\mathrm{out}} = 1 - X$): in a CSTR all A reacts at the outlet
+concentration, in a PFR at every concentration from 1 down to $u_{\mathrm{out}}$:
+\begin{equation*}
+  Y_{\mathrm{CSTR}} = \varphi(u_{\mathrm{out}})\,X = \frac{X}{1 + 2(1 - X)},\qquad
+  Y_{\mathrm{PFR}} = \int_{u_{\mathrm{out}}}^1\frac{\mathrm du}{1 + 2u} =
+  \frac12\ln\frac{3}{1 + 2(1 - X)} .
+\end{equation*}
+\solstep{Calculation} At $X = 0.9$: $Y_{\mathrm{CSTR}} = 0.9/1.2 = 0.750$ and $Y_{\mathrm{PFR}} =
+\tfrac12\ln(3/1.2) = 0.458$. The other conversions:
+\begin{lstlisting}
+for X in (0.5, 0.9, 0.99):
+    print(X, X / (1 + 2 * (1 - X)), 0.5 * np.log(3 / (1 + 2 * (1 - X))))
+\end{lstlisting}
 \begin{center}
 \begin{tabular}{lccc}
 \toprule
