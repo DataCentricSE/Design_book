@@ -280,10 +280,30 @@ Cserélje le az EI-t UCB-re, és hasonlítsa össze a $\beta = 0{,}5$, $2$ és $
 kiaknázás fogalmával!
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} Futtassuk ugyanazt az összehasonlítást (8 kezdeti pont, 30-as keret, 10 mag,
-azonos zaj) $a(\vect x) = \mu + \beta\sigma$ beszerzési függvénnyel, és jegyezzük fel a javasolt pont
-valódi fedezetét.
+\solstep{Modell} \Azr{ex:bo-benchmark}.~példa tesztfeladata, a CSTR-fedezet maximalizálása:
+\begin{gather*}
+  \max_{\tau, T, r}\ \Phi(\tau, T, r) = Y_C - 0{,}2(r - 1) - 0{,}005\tau\\
+  \text{f.h.}\quad 2\le\tau\le40,\quad 310\le T\le370,\quad 0{,}8\le r\le2{,}5,
+\end{gather*}
+ahol minden kísérlet $y = \Phi + \varepsilon$ értéket ad, $\varepsilon\sim\mathcal N(0; 0{,}01^2)$, a
+valódi optimum pedig $\Phi^* = 0{,}2781$. A bemeneteket $[0, 1]^3$-ra skálázzuk; a helyettesítő modell
+Matérn 5/2 kernelű, zajtagos GP. Minden futtatás 8 pontos latin hiperkockával indul, és egyesével
+ad hozzá pontokat 30 kísérletig, a
+\begin{equation*}
+  \mathrm{UCB}(\vect x) = \mu(\vect x) + \beta\,\sigma(\vect x),\qquad \beta\in\{0{,}5; 2; 5\}
+\end{equation*}
+függvény, illetve összehasonlításként a (\ref{eq:bo-ei}) EI maximumhelyén. Az $n$ kísérlet utáni javaslat
+a legjobb megfigyelésű kiértékelt pont; ennek \emph{valódi} fedezetét közöljük, 10 véletlenmag
+mediánjaként és legrosszabb eseteként.
 \solstep{Számítás}
+\begin{lstlisting}
+def bo_run(seed, acq="EI", beta=2.0, n_init=8, budget=30):
+    U = qmc.LatinHypercube(d=3, seed=seed).random(n_init); y = f(to_nat(U))
+    while len(y) < budget:
+        gp.fit(U, y)
+        a = (lambda u: upper_confidence_bound(*gp.predict(u, return_std=True), beta))
+        u = maximise(a, 3, rng); U = np.vstack([U, u]); y = np.append(y, f(to_nat(u)))
+\end{lstlisting}
 \begin{center}
 \begin{tabular}{lcccc}
 \toprule
@@ -297,6 +317,7 @@ UCB, $\beta = 5$ & 0,255 & 0,266 & 0,238 & 95,6 \\
 \bottomrule
 \end{tabular}
 \end{center}
+Például az első sor utolsó oszlopa $0{,}275/0{,}2781 = 98{,}7\,\%$.
 \solstep{Eredmény} A $\beta = 2$ értékű UCB az EI-hez hasonlóan teljesít. $\beta = 0{,}5$ kissé
 rosszabb, $\beta = 5$ pedig egyértelműen rosszabb és kevésbé megbízható (\ref{fig:bo-ucb}.~ábra).
 \solstep{Értelmezés} $\beta = 5$ esetén a bizonytalanság uralja a pontszámot, így a módszer a széles doboz
@@ -321,9 +342,17 @@ Tartsa a keretet 30-on, és változtassa a kezdeti terv méretét: $n_0 = 4$, $8
 megosztás a térkitöltő és az adaptív kísérletek között?
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} Ismételjük meg az EI-összehasonlítást 4, 8 és 16 pontos latin hiperkockával, amelyet
-26, 22, illetve 14 adaptív pont követ.
-\solstep{Számítás} 30 kísérlet után a mediánok 0,276, 0,275 és 0,275, a legrosszabb futtatások 0,264-et,
+\solstep{Modell} \Azr{exr:bo-ucb}.~feladat tesztfeladata EI-vel, rögzített 30 kísérletes kerettel; az
+\emph{eljárás} döntési változója a kezdeti terv $n_0$ mérete: $n_0\in\{4, 8, 16\}$ latin hiperkocka pont
+($d = 3$ mellett $1{,}3d$, $2{,}7d$ és $5{,}3d$), amelyet $30 - n_0 = 26$, 22, illetve 14 adaptív pont
+követ. Teljesítménymérték: a javasolt pont valódi fedezete 10, 20 és 30 kísérlet után, 10 véletlenmag
+mediánjaként és legrosszabb eseteként.
+\solstep{Számítás}
+\begin{lstlisting}
+traces = {n0: run_many(n_init=n0) for n0 in (4, 8, 16)}   # 10-10 veletlenmag
+print(summarise(traces))
+\end{lstlisting}
+30 kísérlet után a mediánok 0,276, 0,275 és 0,275, a legrosszabb futtatások 0,264-et,
 0,259-et és 0,257-et érnek el (\ref{fig:bo-ninit}.~ábra). 10 kísérlet után az $n_0 = 8$ terv vezet
 (0,255, szemben az $n_0 = 4$ terv 0,243-ával); 20 után az $n_0 = 4$ terv van elöl.
 \solstep{Eredmény} Ebben a háromdimenziós feladatban a végeredmény alig függ $n_0$-tól $1{,}3d$ és $5d$
@@ -349,13 +378,31 @@ megszakadhat, egy kissé nagyobb $n_0$ biztonságosabb korai eredményt ad.
 korlátozást egy második GP-vel, és használjon korlátozott EI-t!
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} Minden kísérlet a fedezetet és a szelektivitást is méri, 0,01-es zajjal. Mindkettőre
-egy-egy GP-t illesztünk. $\mathrm{EI}(\vect x)\,\Pr[S_C(\vect x)\ge0{,}85]$-öt maximalizáljuk, ahol az
-eddigi legjobb megoldás a megengedettnek előre jelzett pontok közül a legjobb előre jelzett fedezet. A
-végén a megengedettnek előre jelzett kiértékelt pontok közül a legjobb előre jelzett fedezetűt javasoljuk.
-Viszonyításként a valódi korlátozott optimum (SLSQP a modellen) $\tau = \SI{14.4}{min}$,
-$T = \SI{334.9}{K}$, $r = 1{,}28$, 0,272-es fedezettel.
-\solstep{Számítás} 10 ismétlésre a javaslatok valódi fedezetének mediánja 0,268, a korlátozott optimum
+\solstep{Modell} \Azr{exr:bo-ucb}.~feladat tesztfeladata egy termékminőségi feltétellel kiegészítve:
+\begin{gather*}
+  \max_{\tau, T, r}\ \Phi(\tau, T, r)\quad\text{f.h.}\\
+  S_C(\tau, T, r) = \frac{c_C}{c_C + c_D}\ge0{,}85,\quad (\tau, T, r)\in[2; 40]\times[310; 370]\times
+  [0{,}8; 2{,}5] .
+\end{gather*}
+Minden kísérlet $\Phi$-t és $S_C$-t is méri, 0,01 zajjal. Két GP-t illesztünk: $\mu_f, \sigma_f$ a
+fedezetre, $\mu_g, \sigma_g$ a szelektivitásra. A beszerzési függvény a feltételes EI:
+\begin{equation*}
+  a(\vect x) = \mathrm{EI}_f(\vect x)\cdot\Pr[S_C(\vect x)\ge0{,}85] =
+  \mathrm{EI}_f(\vect x)\cdot\Phi_{\mathcal N}\!\left(\frac{\mu_g(\vect x) - 0{,}85}{\sigma_g(\vect
+  x)}\right),
+\end{equation*}
+ahol az EI viszonyítási értéke a $\mu_g\ge0{,}85$ kiértékelt pontok legjobb előrejelzett fedezete,
+$\Phi_{\mathcal N}$ pedig a standard normális eloszlásfüggvény. A javaslat a megengedettnek előrejelzett
+kiértékelt pontok közül a legjobb előrejelzett fedezetű. Viszonyítás: a valódi feltételes optimum (SLSQP a
+modellen, 10 kezdőpontból) $\tau = \SI{14.4}{min}$, $T = \SI{334.9}{K}$, $r = 1{,}28$, $\Phi = 0{,}272$.
+\solstep{Számítás}
+\begin{lstlisting}
+def a(u):
+    mu, sd = gp_f.predict(u, return_std=True)
+    mg, sg = gp_g.predict(u, return_std=True)
+    return expected_improvement(mu, sd, y_best) * norm.cdf((mg - 0.85) / sg)
+\end{lstlisting}
+10 ismétlésre a javaslatok valódi fedezetének mediánja 0,268, a korlátozott optimum
 98,6\,\%-a, a legrosszabb 0,254. Futtatásonként a 30 kísérletből 5--9 nem megengedett. Két javaslat valódi
 szelektivitása 0,849, illetve 0,850, éppen a határ alatt.
 \solstep{Eredmény} A korlátozott BO majdnem olyan jól találja meg a korlátozott optimumot, ahogy a
@@ -372,16 +419,33 @@ veszélyesek is, a megengedettség valószínűségét a keresés során is szig
 Optimalizálja a kitermelést és a tartózkodási időt mint két célfüggvényt, és ábrázolja a Pareto-frontot!
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} A ParEGO-t használjuk, a legegyszerűbb többcélú BO-módszert. Minden iterációban
-húzzunk egy véletlen $\lambda\in[0,1]$ súlyt, a normált célfüggvényeket ($-Y_C$ és $\tau$, mindkettőt
-minimalizálva) vonjuk össze a kiterjesztett Csebisev-skalarizációval,
-$\max_j w_j\tilde f_j + 0{,}05\sum_jw_j\tilde f_j$, illesszünk rá GP-t, és maximalizáljuk az EI-t.
-Változók: $\tau\in[1,40]$~min és $T\in[320,370]$~K, $r = 1{,}2$ mellett, 6 kezdeti pont és 30-as keret.
-Az Optuna többcélú mintavételezői vagy a BoTorch várható hipertérfogat-javulása közvetlenül behelyettesíthető
-alternatívák.
-\solstep{Számítás} A 30 kiértékelésből 15 nem dominált. Ezek $\tau = 1$-től \SI{33}{min}-ig terjednek, és
+\solstep{Modell} Két minimalizálandó célfüggvény rögzített $r = 1{,}2$ betáplálási aránynál:
+\begin{equation*}
+  \min_{\tau, T}\ \bigl(f_1, f_2\bigr) = \bigl(-Y_C(\tau, T; 1{,}2),\ \tau\bigr)\quad\text{f.h.}\quad
+  1\le\tau\le40\ \mathrm{min},\quad 320\le T\le370\ \mathrm K .
+\end{equation*}
+Egy pont nem dominált, ha nincs olyan kiértékelt pont, amely mindkét célban legalább olyan jó, és az
+egyikben jobb. A ParEGO egycélú BO-lépések sorozatává alakítja a feladatot: minden iterációban
+$\lambda\sim U(0, 1)$ súlyt húz, $\vect w = (\lambda; 1 - \lambda)$, a célokat az adatokon $[0, 1]$-re
+normálja, $\tilde f_j = (f_j - \min f_j)/(\max f_j - \min f_j)$, és GP-t illeszt a kiterjesztett
+Csebisev-skalarizációra:
+\begin{equation*}
+  s(\vect x) = \max_j w_j\tilde f_j(\vect x) + 0{,}05\sum_jw_j\tilde f_j(\vect x),
+\end{equation*}
+amelyet ezután EI-vel minimalizál. Keret: 6 kezdőpont és összesen 30 kiértékelés.
+\solstep{Számítás}
+\begin{lstlisting}
+lam = rng.random(); w = np.array([lam, 1 - lam])
+Yn = (Y - Y.min(0)) / (Y.max(0) - Y.min(0))
+s = np.max(w * Yn, axis=1) + 0.05 * (Yn @ w)     # kiterjesztett Csebisev
+gp.fit(U, -s); best = gp.predict(U).max()
+u = maximise(lambda v: expected_improvement(*gp.predict(v, return_std=True), best), 2, rng)
+\end{lstlisting}
+A 30 kiértékelésből 15 nem dominált. Ezek $\tau = 1$-től \SI{33}{min}-ig terjednek, és
 \azr{ex:glob-pareto}.~példa valódi frontjától való elmaradásuk mediánja kitermelésben 0,003. A legnagyobb
 rés, 0,038, nagyjából \SI{4}{min}-nél van, ahová nem került pont (\ref{fig:bo-parego}.~ábra).
+Az Optuna többcélú mintavételezői vagy a BoTorch várható hipertérfogat-javulása közvetlenül
+behelyettesíthető alternatívák.
 \solstep{Eredmény} 30 kiértékeléssel a BO a teljes frontot szorosan közelíti, egy ritkán mintavételezett
 szakasz kivételével.
 \solstep{Értelmezés} Minden véletlen súly más kérdést tesz fel: ,,mi a legjobb terv, ha ennyire fontos
@@ -405,12 +469,16 @@ Hasonlítsa össze a 30 kísérletes BO-eredményt \azr{ex:doe-ccd}.~példa 20 f
 Mikor melyik megközelítést választaná?
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} A két vizsgálatot a kiinduló ismeretek, a futtatások száma és a javaslat valódi
-fedezete alapján hasonlítjuk össze.
-\solstep{Számítás} A CCD 20 futtatást használt egy, az üzem aktuális munkapontja körül választott dobozban,
-és 0,268 valódi fedezetű pontot javasolt (az optimum 96\,\%-a). A BO-nak nem volt előzetes tartománya,
-térfogatban nagyjából 30-szor nagyobb dobozban keresett, és 20 kísérlet után 0,264-es, 30 után 0,275-ös
-(98,7\,\%) mediánt ért el.
+\solstep{Modell} Mindkét vizsgálat ugyanazt a feladatot oldja meg, $\max\Phi(\tau, T, r)$-t zajos
+kísérletekből ($\sigma = 0{,}01$), és három számmal hasonlítjuk össze őket: a szükséges előzetes tudással,
+a kísérletek számával és a javaslat valódi fedezetével a $\Phi^* = 0{,}2781$ optimumhoz képest. A
+keresési tartományok eltérnek: \azr{ex:doe-ccd}.~példa CCD-je az üzemi munkapont körüli
+$[8; 20]\times[330; 350]\times[1; 1{,}5]$ téglatestben dolgozik (térfogata $12\cdot20\cdot0{,}5 = 120$),
+a BO a $[2; 40]\times[310; 370]\times[0{,}8; 2{,}5]$ téglatestben (térfogata $38\cdot60\cdot1{,}7 =
+3876$), amely nagyjából 32-szer nagyobb.
+\solstep{Számítás} A CCD 20 kísérletet használt, és 0,268 valódi fedezetű pontot javasolt, ez az optimum
+$0{,}268/0{,}2781 = 96\,\%$-a. A BO 20 kísérlet után 0,264 (95\,\%), 30 után 0,275 (98,7\,\%) mediánt ért el
+(\ref{exr:bo-ucb}.~feladat).
 \solstep{Eredmény} Ugyanannyi futtatással mindkettő nagyjából 95--96\,\%-ot ér el. A BO több futtatással
 tovább jut, és nincs szüksége előzetes tartományra; az RSM olvasható és értelmezhető illesztett modellt ad.
 \solstep{Értelmezés} Az RSM-et válasszuk, ha egy jó üzemi tartomány ismert, a tényezők kevesek és
@@ -428,20 +496,37 @@ kód oszlopmodelljét használva, ha az Aspen Plus nem áll rendelkezésre! Hogy
 változókat?
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} Egy folytonos javaslat kerekítése helyett soroljuk fel az összes
-$20\le N\le60$, $4\le N_F\le N-4$ egész számpárt tartalmazó jelölthalmazt, amely nagyjából 1300 tervből
-áll. Illesszük a GP-t a skálázott egész koordinátákra, értékeljük ki az EI-t minden jelöltre, zárjuk ki a
-már szimuláltakat, és válasszuk a legjobbat. A sikertelen szimulációk, amelyekben a tisztaság nem érhető
-el, a legrosszabb megengedett TAC-nál rosszabb értéket kapnak, így a GP megtanulja elkerülni azt a
-tartományt. Keret: 8 véletlen kezdeti terv és összesen 30 szimuláció, 5 ismétlés.
-\solstep{Számítás} Az öt futtatás 459,2, 462,8, 464,5, 468,4 és 468,9~k\$/év TAC-ot talál, a legjobbat
+\solstep{Modell} \Azr{exr:sim-steam}.~feladat oszlopproblémája: a B $|$ TX oszlop $\mathrm{TAC}(N, N_F)$
+[k\$/év] éves összköltségének minimalizálása az egész értékű jelölthalmazon:
+\begin{equation*}
+  \mathcal C = \{(N, N_F)\in\mathbb Z^2:\ 20\le N\le60,\ 4\le N_F\le N - 4\},\qquad
+  |\mathcal C| = \sum_{N=20}^{60}(N - 7) = 1353 .
+\end{equation*}
+Az egész értékeket $\mathcal C$ felsorolásával kezeljük, nem egy folytonos javaslat kerekítésével: a GP-t a
+$[0, 1]^2$-re skálázott koordinátákon illesztjük, az EI-t minden jelöltre kiértékeljük, a már szimulált
+jelöltek $\mathrm{EI} = -1$ értéket kapnak, és a legjobb jelöltet szimuláljuk. A sikertelen szimuláció
+(az előírás nem érhető el) értéke a megengedett adatok $\mathrm{TAC}_{\max} + 0{,}2(\mathrm{TAC}_{\max} -
+\mathrm{TAC}_{\min})$ értéke, rosszabb minden megengedett tervnél. Keret: 8 véletlen kezdőterv és
+összesen 30 szimuláció, 5 ismétlés.
+\solstep{Számítás}
+\begin{lstlisting}
+cand = np.array([(N, NF) for N in range(20, 61) for NF in range(4, N - 3)], float)
+Uc = (cand - cand.min(0)) / (cand.max(0) - cand.min(0))
+while len(idx) < 30:
+    v = np.array(vals); ok = np.isfinite(v)
+    yv = -np.where(ok, v, v[ok].max() + 0.2 * (v[ok].max() - v[ok].min()))
+    gp.fit(Uc[idx], yv); mu, sd = gp.predict(Uc, return_std=True)
+    ei = expected_improvement(mu, sd, gp.predict(Uc[idx]).max()); ei[idx] = -1
+    i = int(np.argmax(ei)); idx.append(i); vals.append(tac(*cand[i]))
+\end{lstlisting}
+Az öt futtatás 459,2, 462,8, 464,5, 468,4 és 468,9~k\$/év TAC-ot talál, a legjobbat
 $N = 39$, $N_F = 22$ mellett. Minden futtatásban 4--6 sikertelen szimuláció van.
-\solstep{Eredmény} 1300 jelöltből 30 szimulációval a BO 0,1--2\,\%-on belül megközelíti a mintakeresés
+\solstep{Eredmény} 1353 jelöltből 30 szimulációval a BO 0,1--2\,\%-on belül megközelíti a mintakeresés
 által talált legjobb tervet, a 459,0~k\$/év TAC-ú $(38; 22)$-t.
 \solstep{Értelmezés} A jelöltek felsorolása az egész értékű változók legegyszerűbb helyes kezelése, ha
 kevés van belőlük: soha nem javasol nem egész pontot, és soha nem ismétel meg szimulációt. Egy folytonos
-javaslat kerekítése, ahogy \azr{exr:sim-bo}.~feladatban, ismételten ugyanazt az egész tervet javasolhatja,
-és elakadhat. A TAC-felület az optimum közelében lapos, így a futtatások közötti 2\,\%-os szórásnak kevés
+javaslat kerekítése ismételten ugyanazt az egész tervet javasolhatja, és elakadhat; \azr{exr:sim-bo}.~feladat
+helyettesítő modellje is ugyanezt a jelöltfelsorolást használta. A TAC-felület az optimum közelében lapos, így a futtatások közötti 2\,\%-os szórásnak kevés
 gyakorlati jelentősége van. A sikertelenségek rossz értékként való kódolása pragmatikus választás; ha a
 sikertelenségek gyakoriak, jobb egy külön osztályozó a megengedettségre, ahogy \azr{exr:bo-constr}.~feladatban.
 \end{solution}
