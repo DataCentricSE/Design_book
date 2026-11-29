@@ -1,0 +1,423 @@
+\chapter{Folyamatszámítás: szekvenciális-moduláris számítás és szakítás}\label{ch:flowsheet}
+\chaptermark{Folyamatszámítás és szakítás}
+
+\begin{objectives}
+A fejezet feldolgozása után képes lesz
+\begin{itemize}
+  \item felírni az elosztók és keverők modellegyenleteit, és meghatározni szabadsági fokukat;
+  \item egy körmentes folyamatábrát szekvenciális-moduláris módszerrel kiszámítani;
+  \item egy visszavezetést tartalmazó folyamatábrát szakítással és iterációval kiszámítani;
+  \item összehasonlítani a szukcesszív helyettesítést és a Wegstein-gyorsítást;
+  \item egy lineáris folyamatábrát egyenletorientált módon megoldani;
+  \item a hurokerősítésből előre jelezni az iterációk számát, és megmagyarázni, hogyan hat a
+        visszavezetés a folyamatábra válaszára.
+\end{itemize}
+\end{objectives}
+
+\begin{notebook}{notebooks/ch03\_flowsheeting.ipynb}
+A fejezet mind a négy feladatát reprodukálja; a készülékmodellek a
+\texttt{src/designopt/flowsheet.py} fájlban vannak.
+\end{notebook}
+
+\section{Folyamatszimuláció}\label{sec:fs-intro}
+
+A folyamatszámítás (flowsheeting) egy folyamatábra összes áramának kiszámítása a betáplálásokból, a
+készülékmodellekből és a specifikációkból. Két stratégia létezik. A \emph{szekvenciális-moduláris}
+megközelítésben, amelyet a legtöbb kereskedelmi szimulátor, például az Aspen Plus használ, minden
+készülék egy modul, amely a belépő áramaiból kiszámítja a kilépőket, és a modulokat egymás után
+hívjuk meg. Az \emph{egyenletorientált} megközelítésben az összes készülék összes egyenletét
+összegyűjtjük, és egyszerre oldjuk meg. Az első robusztus és könnyen hibakereshető. A második
+természetes módon konvergáltatja a visszavezetéseket és jól illik az optimalizáláshoz, de jó kezdeti
+becsléseket igényel. \Azr{fig:fs-sm-eo}.~ábra a kettőt veti össze.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\scriptsize}]
+  \node[font=\small\bfseries] at (-0.6,1.5) {(a)};
+  \foreach \n/\x in {1/0.4,2/2.1,3/3.8} \node[blk,minimum width=1.0cm,minimum height=0.8cm] (m\n) at (\x,0) {modul\\$\mathrm{U}_\n$};
+  \draw[arr] (-0.6,0) -- (m1); \draw[arr] (m1) -- (m2); \draw[arr] (m2) -- (m3); \draw[arr] (m3) -- (4.9,0);
+  \draw[arr,dashed] (m3.north) -- ++(0,0.55) -| node[pos=0.25,above] {szakított áram: becslés $\to$ iteráció} (m1.north);
+  \node[lbl] at (2.1,-1.0) {minden modul: kilépők $=$ $f$(belépők)\\az áramlás sorrendjében hívva};
+  \begin{scope}[xshift=7.2cm]
+  \node[font=\small\bfseries] at (-0.9,1.5) {(b)};
+  \node[blk,minimum width=3.6cm,minimum height=1.3cm] (eo) at (1.5,0)
+     {az összes készülékegyenlet\\$\vect f(\vect x) = \vect 0$\\(több ezer egyenlet)};
+  \node[draw,rounded corners=2pt,fill=orange!10,align=center] (nw) at (1.5,-1.35) {Newton-típusú megoldó};
+  \draw[arr] (nw.east) -- ++(0.6,0) |- (eo.east);
+  \draw[arr] (eo.west) -- ++(-0.6,0) |- (nw.west);
+  \end{scope}
+\end{tikzpicture}
+\caption{(a) Szekvenciális-moduláris szimuláció: a modulokat egymás után számítjuk, a
+visszavezetéseket a szakított áramokon végzett külső iteráció zárja. (b) Egyenletorientált
+szimuláció: az összes készülék egyenleteit egyszerre oldjuk meg.}
+\label{fig:fs-sm-eo}
+\end{figure}
+
+\section{Készülékmodellek és szabadsági fokok}\label{sec:fs-units}
+
+Egy $K$ komponensű áramot $F$ tömegárama, $c_1,\dots,c_K$ tömegtörtjei, $T$ hőmérséklete és $p$
+nyomása ír le: $K+3$ változó, amelyek közül $K+2$ független, mert $\sum_k c_k = 1$.
+
+\paragraph{Elosztó (splitter).} Egy belépő, $N$ kilépő áram, a belépő összetételével és állapotával:
+\begin{align}
+  F^{\mathrm{out}}_n &= \xi_n F^{\mathrm{in}}, & \textstyle\sum_n \xi_n &= 1, \\
+  c^{\mathrm{out}}_{kn} &= c^{\mathrm{in}}_k, & T^{\mathrm{out}}_n &= T^{\mathrm{in}},
+  \qquad p^{\mathrm{out}}_n = p^{\mathrm{in}} .
+\end{align}
+A változók és egyenletek összeszámlálása után $N-1$ szabadsági fok marad: a $\xi_n$ osztási arányok.
+Például egy $K=3$ komponensű, $N=2$ kilépő áramú elosztónak három árama van, egyenként $K+2 = 5$
+független változóval, és két osztási aránya: 17 változó. Az egyenletek: két áramegyenlet,
+$\sum_n\xi_n = 1$, $2(K-1) = 4$ független összetétel-egyenlet, két hőmérséklet- és két
+nyomásegyenlet: összesen 11. A $17 - 11 = 6$ szabadsági fokból ötöt az adott belépő áram köt le,
+egy marad: egy osztási arány.
+
+\paragraph{Keverő.} $N$ belépő, egy kilépő áram. Teljes, komponens- és entalpiamérleg, a kilépő
+nyomás pedig a legkisebb belépő nyomással egyenlő:
+\begin{align}
+  F^{\mathrm{out}} &= \sum_n F^{\mathrm{in}}_n, &
+  c^{\mathrm{out}}_k F^{\mathrm{out}} &= \sum_n c^{\mathrm{in}}_{kn}F^{\mathrm{in}}_n, \\
+  F^{\mathrm{out}}c_p^{\mathrm{out}}T^{\mathrm{out}} &= \sum_n F^{\mathrm{in}}_n c^{\mathrm{in}}_{p,n} T^{\mathrm{in}}_n, &
+  p^{\mathrm{out}} &= \min_n p^{\mathrm{in}}_n .
+\end{align}
+Ideális elegy esetén a kilépő hőkapacitás a belépő értékek tömeggel súlyozott átlaga. A keverőnek
+nincs szabadsági foka. Pythonban minden készülék egy kis függvény:
+\begin{lstlisting}
+def mixer(*inlets):
+    F = sum(s["F"] for s in inlets)
+    w = sum(s["F"] * s["w"] for s in inlets) / F
+    cp = sum(s["F"] * s["cp"] for s in inlets) / F
+    T = sum(s["F"] * s["cp"] * s["T"] for s in inlets) / (F * cp)
+    return stream(F, w, T, cp)
+\end{lstlisting}
+
+\section{Körmentes folyamatábra szekvenciális számítása}\label{sec:fs-sequential}
+
+Az egyszerű szekvenciális számítás akkor alkalmazható, ha minden áram vagy betáplálás, vagy termék,
+vagy valamilyen sorrendben egy ,,korábbi'' készüléktől egy ,,későbbihez'' halad. A sorrend a gráf
+topologikus rendezése (\ref{sec:repr-structure}.~szakasz).
+
+\begin{example}[Elosztó--keverő hálózat visszavezetés nélkül][ex:fs-task1]
+Három betáplálás A, B és C komponensekkel:
+\begin{center}
+\begin{tabular}{lccc}
+\toprule
+ & S01 & S02 & S03 \\
+\midrule
+$F$ [kg/h] & 1000 & 750 & 650 \\
+$(w_A; w_B; w_C)$ & (0,8; 0,2; 0) & (0,3; 0,5; 0,2) & (0,1; 0,3; 0,6) \\
+$T$ [K] & 350 & 400 & 325 \\
+$c_p$ [kJ/(kg\,K)] & 4,182 & 3,5 & 2,7 \\
+\bottomrule
+\end{tabular}
+\end{center}
+U1 az S01-et S04-re (40\,\%) és S05-re (60\,\%) osztja; U2 az S05-öt és az S02-t S06-tá keveri; U4
+az S06-ot S07-re (40\,\%) és S08-ra (60\,\%) osztja; U3 az S04-et és az S07-et S09-cé keveri; U5 az
+S08-at és az S03-at S10-zé keveri. A hálózatot \azr{fig:fs-task1}.~ábra mutatja. Ebben a
+sorrendben, egyenlő, \SI{4.182}{kJ/(kg.K)} hőkapacitásokkal számolva a termékek S09
+(\SI{940}{kg/h}, \SI{366.0}{K}) és S10 (\SI{1460}{kg/h}, \SI{354.3}{K}). A táblázat eltérő
+hőkapacitásaival a hőmérsékletek \SI{364.1}{K} és \SI{357.2}{K}. Mindkét esetben a teljes hálózat
+teljes, komponens- és entalpiamérlege pontosan zárul, ami minden folyamatszámítás első ellenőrzése.
+\end{example}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\scriptsize}]
+  \tikzset{u/.style={blk,minimum width=1.0cm,minimum height=0.75cm}}
+  \node[u] (u1) at (0,0) {U1\\osztó};   \node[u] (u2) at (2.2,0) {U2\\keverő};
+  \node[u] (u4) at (4.4,0) {U4\\osztó}; \node[u] (u3) at (4.4,-1.7) {U3\\keverő};
+  \node[u] (u5) at (6.6,0) {U5\\keverő};
+  \draw[arr] (-1.3,0) -- node[above] {S01} (u1);
+  \draw[arr] (u1) -- node[above] {S05} (u2);
+  \draw[arr] (2.2,1.1) -- node[right] {S02} (u2);
+  \draw[arr] (u2) -- node[above] {S06} (u4);
+  \draw[arr] (u4) -- node[right] {S07} (u3);
+  \draw[arr] (u1) |- node[pos=0.25,left] {S04} (u3);
+  \draw[arr] (u4) -- node[above] {S08} (u5);
+  \draw[arr] (6.6,1.1) -- node[right] {S03} (u5);
+  \draw[arr] (u3) -- ++(1.6,0) node[right,align=left] {S09: 940 kg/h\\366,0 K};
+  \draw[arr] (u5) -- ++(1.4,0) node[right,align=left] {S10: 1460 kg/h\\354,3 K};
+\end{tikzpicture}
+\caption{\Azr{ex:fs-task1}.~példa elosztó--keverő hálózata visszavezetés nélkül. A termékadatok
+egyenlő hőkapacitásokra vonatkoznak.}
+\label{fig:fs-task1}
+\end{figure}
+
+\section{Visszavezetések: szakítás és iteráció}\label{sec:fs-recycle}
+
+Visszavezetés esetén a kör egyetlen készülékének sem ismert minden belépő árama. Az \emph{iteratív
+szekvenciális} módszer minden kör egy áramát szakítja: megbecsüli a szakított áramot, végigszámol a
+hurkon, és az eredményt összeveti a becsléssel. Ha $\vect x$ a szakított áram változóinak vektora, a
+hurok egy $\vect g$ függvényt definiál, és a feladat a
+\begin{equation}
+  \vect x = \vect g(\vect x)
+\end{equation}
+fixpont-egyenletté válik, amelyet \azr{fig:fs-algorithm}.~ábra hurkával oldunk meg.
+
+\begin{example}[Hálózat visszavezetéssel][ex:fs-recycle]
+Most U1 a friss S01 betáplálást az S04 visszavezetett árammal keveri, U2 hozzáadja az S02-t, és
+S06-ot ad, U4 az S06-ot S07-re (60\,\%) és S08-ra (40\,\%) osztja, U3 az S07-et az S04
+visszavezetett áramra (40\,\%) és az S09 termékre (60\,\%) osztja, U5 pedig az S08-at és az S03-at
+az S10 termékké keveri. Az egyetlen kör U1--U2--U4--U3, és az S04-et szakítjuk
+(\ref{fig:fs-recycle}.~ábra).
+\end{example}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\scriptsize}]
+  \tikzset{u/.style={blk,minimum width=1.0cm,minimum height=0.75cm}}
+  \node[u] (u1) at (0,0) {U1\\keverő};   \node[u] (u2) at (2.2,0) {U2\\keverő};
+  \node[u] (u4) at (4.4,0) {U4\\osztó}; \node[u] (u3) at (4.4,-1.7) {U3\\osztó};
+  \node[u] (u5) at (7.2,0) {U5\\keverő};
+  \draw[arr] (-1.3,0) -- node[above] {S01} (u1);
+  \draw[arr] (u1) -- node[above] {S05} (u2);
+  \draw[arr] (2.2,1.1) -- node[right] {S02} (u2);
+  \draw[arr] (u2) -- node[above] {S06} (u4);
+  \draw[arr] (u4) -- node[right] {S07 (60\,\%)} (u3);
+  \draw[arr,red!70!black] (u3) -- node[pos=0.55,below] {S04 (visszavezetés, 40\,\%)} (0,-1.7) -- (u1);
+  \draw[red!70!black,thick] (3.2,-1.95) -- (3.35,-1.45) (3.35,-1.95) -- (3.5,-1.45);
+  \node[red!70!black] at (3.35,-1.25) {szakítás};
+  \draw[arr] (u4) -- node[above] {S08 (40\,\%)} (u5);
+  \draw[arr] (7.2,1.1) -- node[right] {S03} (u5);
+  \draw[arr] (u3) -- node[above,pos=0.6] {S09} ++(1.8,0);
+  \draw[arr] (u5) -- node[above] {S10} ++(1.3,0);
+\end{tikzpicture}
+\caption{\Azr{ex:fs-recycle}.~példa visszavezetést tartalmazó hálózata. Az S04 visszavezetett
+áramot szakítjuk: megbecsüljük, kiszámítjuk az U1--U2--U4--U3 hurkot, és a számított S04-et
+összevetjük a becsléssel.}
+\label{fig:fs-recycle}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\scriptsize}, node distance=0.45cm]
+  \node[blk] (a) {a szakított áram becslése: $\vect x^{(0)}$, $k = 0$};
+  \node[blk,below=of a] (b) {az U1 $\to$ U2 $\to$ U4 $\to$ U3 hurok számítása: $\vect g(\vect x^{(k)})$};
+  \node[draw,diamond,aspect=3.2,fill=orange!8,inner sep=1pt,below=of b,align=center] (c) {$\|\vect g(\vect x^{(k)}) - \vect x^{(k)}\| < \varepsilon$?};
+  \node[blk,right=1.2cm of c] (d) {$\vect x^{(k+1)}$ frissítése\\(helyettesítés vagy Wegstein)};
+  \node[blk,below=of c] (e) {U5 számítása, mérlegek ellenőrzése, eredmények};
+  \draw[arr] (a) -- (b); \draw[arr] (b) -- (c);
+  \draw[arr] (c) -- node[above] {nem} (d);
+  \draw[arr] (d) |- (b);
+  \draw[arr] (c) -- node[right] {igen} (e);
+\end{tikzpicture}
+\caption{Az iteratív szekvenciális (szakításos) algoritmus \azr{fig:fs-recycle}.~ábra hálózatára.}
+\label{fig:fs-algorithm}
+\end{figure}
+
+\subsection{Analitikus megoldás}
+
+Ebben a hálózatban minden mérleg lineáris az áramokban, így a hurok kézzel is zárható. A hurok körüli
+teljes mérleg:
+\begin{equation}
+  F_{04} = 0{,}4\cdot0{,}6\,(F_{01} + F_{02} + F_{04})
+  \;\Rightarrow\; F_{04} = \frac{0{,}24\cdot1750}{1-0{,}24} = \SI{552.6}{kg/h},
+\end{equation}
+és ugyanez a gondolatmenet az $F w_k$ komponensáramokra, valamint az entalpiajellegű $F c_p$ és
+$F c_p T$ mennyiségekre $w_{A,04} = 0{,}586$, $c_{p,04} = \SI{3.890}{kJ/(kg.K)}$ és
+$T_{04} = \SI{369.3}{K}$ értéket ad. Ez az egyenletorientált megoldás: a hurok összes egyenletét
+egyszerre, iteráció nélkül oldjuk meg. \Azr{tab:fs-recycle}.~táblázat a konvergált áramokat
+tartalmazza.
+
+\begin{table}[ht]
+\centering
+\caption{A visszavezetést tartalmazó hálózat konvergált áramai (\ref{ex:fs-recycle}.~példa).}
+\label{tab:fs-recycle}
+\small
+\begin{tabular}{lrrrrrrr}
+\toprule
+ & S04 & S05 & S06 & S07 & S08 & S09 & S10 \\
+\midrule
+$F$ [kg/h] & 552,6 & 1552,6 & 2302,6 & 1381,6 & 921,1 & 828,9 & 1571,1 \\
+$w_A$      & 0,586 & 0,724 & 0,586 & 0,586 & 0,586 & 0,586 & 0,385 \\
+$w_B$      & 0,329 & 0,246 & 0,329 & 0,329 & 0,329 & 0,329 & 0,317 \\
+$w_C$      & 0,086 & 0,031 & 0,086 & 0,086 & 0,086 & 0,086 & 0,298 \\
+$T$ [K]    & 369,3 & 356,5 & 369,3 & 369,3 & 369,3 & 369,3 & 354,7 \\
+$c_p$ [kJ/(kg\,K)] & 3,890 & 4,078 & 3,890 & 3,890 & 3,890 & 3,890 & 3,397 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Szukcesszív helyettesítés}
+
+A legegyszerűbb iteráció $\vect x^{(k+1)} = \vect g(\vect x^{(k)})$. Akkor konvergál, ha a hurok
+kontrakció, és a hiba iterációnként nagyjából a \emph{hurokerősítéssel} csökken. \Azr{ex:fs-recycle}.~példa tömegáramára az erősítés $0{,}6\cdot0{,}4 = 0{,}24$. Üres
+visszavezetésből indulva a szukcesszív helyettesítésnek 15 iteráció kell a $10^{-6}$ tolerancia
+eléréséhez (\ref{fig:fs-convergence}.~ábra). $e_0$ kezdeti hibával és $\varepsilon$ toleranciával az
+iterációk száma nagyjából
+\begin{equation}\label{eq:fs-iter}
+  k \approx \frac{\ln(\varepsilon/e_0)}{\ln a},
+\end{equation}
+ahol $a$ a hurokerősítés. Egyhez közeli hurokerősítésnél a konvergencia nagyon lassúvá válik
+(\ref{exr:fs-gain}.~feladat).
+
+\subsection{Wegstein-gyorsítás}
+
+A Wegstein-módszer minden szakítási változót az utolsó két iteráció szelője mentén extrapolál. Az
+$s_i = [g_i(\vect x^{(k)}) - g_i(\vect x^{(k-1)})]/[x_i^{(k)} - x_i^{(k-1)}]$ meredekségbecsléssel
+\begin{equation}
+  x_i^{(k+1)} = q_i\,x_i^{(k)} + (1-q_i)\,g_i(\vect x^{(k)}), \qquad q_i = \frac{s_i}{s_i - 1},
+\end{equation}
+ahol $q_i$-t a robusztusság érdekében általában korlátozzuk, például a $[-5, 0]$ intervallumra.
+Lineáris huroknál a szelő pontos, és a módszer néhány lépésben konvergál: itt három iterációban. \Azr{fig:fs-wegstein}.~ábra az S04 tömegáramára mutatja a geometriát: a szukcesszív helyettesítés
+lépcsőt jár be $y = g(x)$ és $y = x$ között, míg $g$ két pontján átmenő szelő egy lépésben eltalálja a
+fixpontot. A $q_i$ korlátja a lépést határolja: lineáris huroknál $q = a/(a-1)$, amely $a > 5/6$
+esetén kilép a $[-5,0]$ intervallumból, így nagyon erős visszavezetések már nem konvergálnak egy
+lépésben.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.5\textwidth]{ch03/wegstein_graph.pdf}
+  \caption{Szukcesszív helyettesítés (lépcső) és egy Wegstein-lépés (szelő) az S04 szakított áram
+  tömegáramára, $g(x) = 0{,}24\,(1750 + x)$.}
+  \label{fig:fs-wegstein}
+\end{figure}
+
+A kereskedelmi szimulátorok a szakított áramokra alapértelmezésként a Wegstein-módszert, erősen
+csatolt hurkokra Broyden- vagy Newton-módszert használnak.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.6\textwidth]{ch03/tear_convergence.pdf}
+  \caption{Az S04 szakított áram konvergenciája szukcesszív helyettesítéssel és
+  Wegstein-gyorsítással.}
+  \label{fig:fs-convergence}
+\end{figure}
+
+A konvergált eredmény megegyezik az analitikus megoldással: S09 \SI{828.9}{kg/h}, S10
+\SI{1571.1}{kg/h} \SI{354.7}{K}-en, és a teljes mérlegek zárulnak.
+
+\begin{keypoint}
+A szekvenciális-moduláris szimuláció az áramlás sorrendjében számítja a készülékeket. A
+visszavezetéseket egy áram szakításával és az $\vect x = \vect g(\vect x)$ fixpont-feladat
+megoldásával kezeljük. A hurokerősítés határozza meg, milyen gyorsan konvergál a szukcesszív
+helyettesítés; a gyorsító módszerek, például a Wegstein-módszer, drasztikusan csökkentik az
+iterációk számát.
+\end{keypoint}
+
+\section{Feladatok megoldással}\label{sec:fs-exercises}
+
+A numerikus eredményeket a kísérő notebook második része számítja ki.
+
+\begin{exercise}[Visszavezetési arány és hurokerősítés][exr:fs-gain]
+Változtassa meg \azr{ex:fs-recycle}.~példában U3 visszavezetési arányát 0,4-ről 0,9-re! Hány
+iteráció kell a szukcesszív helyettesítésnek a $10^{-6}$ eléréséhez üres visszavezetésből indulva?
+Kapcsolja az eredményt a hurokerősítéshez, és vizsgálja meg általánosan, hogyan függ mindkét módszer
+iterációszáma a hurokerősítéstől!
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} A hurokerősítés a szakított áram egy változásának az a hányada, amely egy
+körbejárás után visszatér: $a = \xi_{U4}\,\xi_{U3} = 0{,}6\cdot0{,}9 = 0{,}54$. A kezdeti hiba a
+konvergált visszavezetett áram, $e_0 = a\,1750/(1-a)$, az iterációkat a (\ref{eq:fs-iter}) egyenlet
+becsüli.
+\solstep{Számítás} $F_{04} = 0{,}54\cdot1750/0{,}46 = \SI{2054.3}{kg/h}$, így
+$k \approx \ln(10^{-6}/2054)/\ln 0{,}54 = 35$. A notebooknak 35 iteráció kell ($a=0{,}24$-nél 15).
+A Wegstein-módszernek mindkét esetben 3. Ha $a$-t 0,1 és 0,98 között változtatjuk, \azr{fig:fs-gain}.~ábrát kapjuk.
+\solstep{Eredmény} A szukcesszív helyettesítés iterációszáma $1/|\ln a|$ szerint nő: $a=0{,}5$-nél kb.\
+30, $a=0{,}9$-nél 200, $a=0{,}98$-nál több mint 1000. A Wegstein-módszernek $a\approx0{,}8$-ig 3
+iteráció kell, utána több, mert $q$ eléri a $-5$-ös korlátot.
+\solstep{Értelmezés} A friss betápláláshoz képest nagy visszavezetés egyhez közeli hurokerősítést és
+lassú konvergenciát jelent: egy változásról szóló információ sokszor körbejár a hurokban, mielőtt
+lecseng. A visszavezetési arány tehát nemcsak tervezési, hanem numerikus mennyiség is. Ha egy erős
+visszavezetésű szimuláció lassan konvergál, a $q$ korlátját lazítsuk, vagy váltsunk Broyden- vagy
+Newton-módszerre, ahelyett hogy az iterációs korlátot emelnénk.
+\end{solution}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.55\textwidth]{ch03/iterations_gain.pdf}
+  \caption{A $10^{-6}$ eléréséhez szükséges iterációk száma a hurokerősítés függvényében
+  (\ref{exr:fs-gain}.~feladat).}
+  \label{fig:fs-gain}
+\end{figure}
+
+\begin{exercise}[A szakított áram megválasztása][exr:fs-tear]
+\Azr{ex:fs-recycle}.~példában S04 helyett az S06-ot szakítsa! Változik-e az iterációk száma?
+Próbáljon ki két kezdeti becslést: üres S06-ot, és visszavezetés nélkül számított S06-ot
+(S01 + S02).
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} A hurok most U4 $\to$ U3 $\to$ U1 $\to$ U2, a szakítási változó S06, és a
+$g_{06}$ hurokfüggvény erősítése ugyanúgy $0{,}24$, mert ugyanazokat az elosztókat tartalmazza.
+\solstep{Számítás} A szukcesszív helyettesítésnek üres S06-ból 16, S01 + S02-ből 15 iteráció kell; a
+Wegstein-módszernek mindkét esetben 3. Minden szakítási választás $F_{06} = \SI{2302.6}{kg/h}$-ra
+konvergál.
+\solstep{Eredmény} Az iterációk száma alig változik; csak a kezdeti hiba más.
+\solstep{Értelmezés} Egyetlen hurokban a kör minden áramának ugyanaz a hurokerősítése, így a
+konvergencia sebessége nem függ a szakítástól. Az számít, mennyire jó a kezdeti becslés: az
+S01 + S02 becslés csak a visszavezetés járulékával téved, és itt egy iterációt megspórol. Több hurkot
+tartalmazó folyamatábrában a szakítási halmaz azt is eldönti, hány hurkot nyit fel egy szakított áram
+(\ref{exr:repr-hda}.~feladat), így ott a szakítás megválasztása többet számít.
+\end{solution}
+
+\begin{exercise}[Egyenletorientált megoldás][exr:fs-eo]
+Írja fel \azr{ex:fs-recycle}.~példa hálózatának komponensmérlegeit lineáris egyenletrendszerként az
+S04--S10 áramok $m_{k,j} = F_j w_{k,j}$ komponensáramaira, és oldja meg
+\texttt{np.linalg.solve}-val!
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} Minden készülék lineáris egyenleteket ad a komponensáramokra: a keverő
+$m_{\mathrm{out}} = \sum m_{\mathrm{in}}$, az elosztó $m_{\mathrm{out},n} = \xi_n m_{\mathrm{in}}$.
+Az együtthatómátrix minden komponensre ugyanaz; csak a jobb oldal (a betáplálások) különbözik.
+\solstep{Számítás} Az ismeretleneket S04, \dots, S10 sorrendbe rendezve a hét egyenlet
+\begin{align*}
+  \text{U1: } m_{05} - m_{04} &= m_{01}, & \text{U2: } m_{06} - m_{05} &= m_{02}, &
+  \text{U5: } m_{10} - m_{08} &= m_{03},\\
+  \text{U4: } m_{07} - 0{,}6\,m_{06} &= 0, & m_{08} - 0{,}4\,m_{06} &= 0, &&\\
+  \text{U3: } m_{04} - 0{,}4\,m_{07} &= 0, & m_{09} - 0{,}6\,m_{07} &= 0. &&
+\end{align*}
+Egyetlen \texttt{np.linalg.solve} hívás három jobb oldallal például S04 $= (323{,}7;\ 181{,}6;\
+47{,}4)$~kg/h (A, B, C) eredményt ad, azaz \SI{552.6}{kg/h}-t $w_A = 0{,}586$ mellett, valamint S10
+$= (604{,}5;\ 497{,}6;\ 469{,}0)$~kg/h. A mátrix kondíciószáma 7,6.
+\solstep{Eredmény} Azonos a szakításos megoldással (\ref{tab:fs-recycle}.~táblázat), iteráció nélkül.
+\solstep{Értelmezés} Lineáris készülékmodellekre az egyenletorientált megközelítés pontos és gyors, a
+visszavezetés pedig semmilyen nehézséget nem okoz: csupán egy főátlón kívüli együttható. A valós
+készülékmodellek (egyensúlyi fokozatok, kinetika) nemlineárisak, így a rendszert Newton-módszerrel
+kell megoldani, amelyhez jó kezdőértékek kellenek; elterjedt stratégia az egyenletorientált modellt
+szekvenciális-moduláris megoldással inicializálni.
+\end{solution}
+
+\begin{exercise}[Fűtő a hurokban][exr:fs-heater]
+U2 után egy fűtőt építenek be, amely S06 hőmérsékletét \SI{20}{K}-nel emeli. Mely egyenletek
+változnak? Mennyivel nő a termékek hőmérséklete, és mekkora a hőteljesítmény?
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} A fűtő egy új készülék $F_\mathrm{out} = F_\mathrm{in}$,
+$w_\mathrm{out} = w_\mathrm{in}$, $T_\mathrm{out} = T_\mathrm{in} + \Delta T$ mérlegekkel és
+$Q = F c_p \Delta T$ hőteljesítménnyel. A hálózat tömeg- és komponensmérlegei nem változnak, csak az
+entalpiamérleg.
+\solstep{Számítás} A hurkot a fűtővel megoldva $T_{04} = T_{09} = \SI{395.6}{K}$ (korábban 369,3),
+a fűtő belépő hőmérséklete \SI{375.6}{K}, $T_{10} = \SI{372.4}{K}$ (korábban 354,7). A
+hőteljesítmény $Q = 2302{,}6\cdot3{,}890\cdot20/3600 = \SI{49.8}{kW}$.
+\solstep{Eredmény} A hurok áramai \SI{26.3}{K}-nel lesznek melegebbek, nem \SI{20}{K}-nel; S10
+\SI{17.7}{K}-nel melegszik.
+\solstep{Értelmezés} A hő egy része a visszavezetéssel visszatér: a fűtő belépő árama már
+\SI{6.3}{K}-nel melegebb. Az állandósult emelkedés $\Delta T/(1-a) = 20/0{,}76 = \SI{26.3}{K}$, ahol
+$a = 0{,}24$ most az S06 entalpiaáramának visszatérő hányada. A visszavezetések a zavarásokat és a
+tervmódosításokat egyaránt felerősítik; az a tervező, aki a nyílt hurkú képlettel \SI{26}{K}-es
+emelkedésre méretezi a fűtőt, túlfűtené a terméket. S10 az S06-nak csak az U5-be menő 40\,\%-át
+kapja, és ezt a hideg S03 hígítja, ezért kisebb az emelkedése.
+\end{solution}
+
+\begin{exercise}[Egy Wegstein-lépés kézzel][exr:fs-wegstein]
+Az S04 tömegáramára a hurokfüggvény $g(x) = 0{,}24\,(1750 + x)$. $x^{(0)} = 0$-ból indulva tegyen
+egy szukcesszív helyettesítési, majd egy Wegstein-lépést!
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} A szukcesszív helyettesítés $x^{(1)} = g(x^{(0)})$-t adja. A Wegstein-módszer
+a két pont közötti meredekséggel extrapolál.
+\solstep{Számítás} $x^{(1)} = g(0) = 420$, $g(420) = 520{,}8$; a meredekség
+$s = (520{,}8 - 420)/(420 - 0) = 0{,}24$; $q = s/(s-1) = -0{,}3158$;
+$x^{(2)} = q\,x^{(1)} + (1-q)\,g(x^{(1)}) = -0{,}3158\cdot420 + 1{,}3158\cdot520{,}8 = 552{,}6$.
+\solstep{Eredmény} $x^{(2)} = \SI{552.6}{kg/h}$, a pontos megoldás, egyetlen Wegstein-lépésben
+(\ref{fig:fs-wegstein}.~ábra).
+\solstep{Értelmezés} Lineáris $g$ esetén a szelő maga a függvény, így metszéspontja az $y=x$
+egyenessel a fixpont. Az $s$ meredekség a numerikusan mért hurokerősítés: a Wegstein-módszer két
+iterációból megtanulja a hurokerősítést, és kiküszöböli. Negatív $q$ gyorsítást jelent
+($g(x)$-en túli extrapolációt); $0 < q < 1$ csillapítást jelentene, amelyet $s < 0$ esetén, oszcilláló
+hurkoknál alkalmaznak.
+\end{solution}
+
+\section*{Ajánlott irodalom}
+\addcontentsline{toc}{section}{Ajánlott irodalom}
+\citet{biegler1997} részletesen tárgyalja a szekvenciális-moduláris és az egyenletorientált
+folyamatszámítást, a szakítást és a konvergenciamódszereket.

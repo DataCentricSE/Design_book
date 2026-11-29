@@ -1,0 +1,586 @@
+\chapter{Folyamatváltozatok leírása: gráfok és szuperstruktúrák}\label{ch:repr}
+\chaptermark{Folyamatváltozatok leírása}
+
+\begin{objectives}
+A fejezet feldolgozása után képes lesz
+\begin{itemize}
+  \item egy folyamatot bemeneti-kimeneti, visszavezetési és folyamatábra-szinten leírni;
+  \item a technológiai folyamatábrát strukturális gráfként ábrázolni, és felírni illeszkedési,
+        szomszédsági és körmátrixát;
+  \item elmagyarázni, mi a szuperstruktúra és a döntési fa, és miért van rájuk szükség az
+        optimalizáláson alapuló szintézisben;
+  \item egy folyamatábrát particionálni, szakított áramokat választani és számítási sorrendet
+        meghatározni kézzel és Pythonnal;
+  \item megbecsülni a változatok számát egy szuperstruktúrában vagy döntési fában.
+\end{itemize}
+\end{objectives}
+
+\begin{notebook}{notebooks/ch02\_representation.ipynb}
+Felépíti a fejezet mátrixait, és \texttt{networkx} segítségével elemzi \azr{ch:flowsheet}.~fejezet hálózatát.
+\end{notebook}
+
+\section{A leírás szintjei}\label{sec:repr-levels}
+
+A folyamatszintézis változatokat állít elő, és a változatokat le kell írni, mielőtt kiszámíthatnánk
+vagy összehasonlíthatnánk őket. Egy etilénből és vízből etanolt gyártó, dietil-éter mellékterméket
+adó üzem egyre részletesebb szinteken írható le (\ref{fig:repr-levels}.~ábra).
+\begin{description}
+  \item[Bemeneti-kimeneti szint] Egyetlen blokk a betáplálásokkal (etilén, víz, szennyezők) és a
+        termékekkel (etanol, dietil-éter, lefúvatás). Ez a szint elegendő \azr{ch:intro}.~fejezet $EP_2$ gazdasági potenciáljához.
+  \item[Visszavezetési szint] Betáplálás-előkészítés, reakció és kinyerés, az el nem reagált etilén
+        és víz visszavezetésével. Ez a szint rögzíti a visszavezetett áramokat és a reaktor méretét.
+  \item[Folyamatábra-szint] Az egyes készülékek és áramok (\ref{fig:intro-ethanol}.~ábra). Ez a
+        szimulátor szintje.
+  \item[Műveleti szint] Az egyes készülékekben végbemenő fizikai és kémiai változások: nyomás-,
+        hőmérséklet- és összetétel-változás, keveredés és reakció. Egy műveletet különböző
+        készülékek végezhetnek el, és egy készülék több műveletet is végezhet; például egy reaktív
+        desztillációs kolonna egyszerre valósít meg reakciót és elválasztást.
+\end{description}
+A szintek nem egymás alternatívái: mindegyik az előzőt finomítja, és egy durva szinten hozott döntés
+(pl.\ az etilén visszavezetése) minden finomabb szintet korlátoz. A számításhoz és az optimalizáláshoz
+a folyamatábrát olyan formában kell leírni, amelyet a számítógép kezelni tud. Ez a forma a gráf és a
+mátrix.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\scriptsize}]
+  % (a) input-output
+  \node[font=\small\bfseries] at (-1.6,1.1) {(a)};
+  \node[blk,minimum width=2.2cm,minimum height=1.1cm] (pl) at (1.4,0) {etanol-\\üzem};
+  \draw[arr] (-1.4,0.3) node[left,align=right] {etilén\\(+ metán)} -- (pl.west|-0,0.3);
+  \draw[arr] (-1.4,-0.3) node[left] {víz} -- (pl.west|-0,-0.3);
+  \draw[arr] (pl.east|-0,0.35) -- ++(1.2,0) node[right] {lefúvatás};
+  \draw[arr] (pl.east|-0,0) -- ++(1.2,0) node[right] {etanol};
+  \draw[arr] (pl.east|-0,-0.35) -- ++(1.2,0) node[right] {dietil-éter};
+  % (b) recycle level
+  \begin{scope}[yshift=-2.6cm]
+  \node[font=\small\bfseries] at (-1.6,1.1) {(b)};
+  \node[blk,minimum height=0.9cm] (fp) at (0,0) {betáplálás-\\előkészítés};
+  \node[blk,minimum height=0.9cm,right=0.9cm of fp] (rx) {reakció};
+  \node[blk,minimum height=0.9cm,right=0.9cm of rx] (rc) {kinyerés};
+  \draw[arr] (-1.6,0) node[left,align=right] {betáplálás} -- (fp);
+  \draw[arr] (fp) -- (rx); \draw[arr] (rx) -- (rc);
+  \draw[arr] (rc.east) -- ++(0.9,0) node[right,align=left] {termékek\\lefúvatás};
+  \draw[arr] (rc.north) -- ++(0,0.5) -| node[pos=0.25,above] {etilén-visszavezetés (gáz)} (rx.north);
+  \draw[arr] (rc.south) -- ++(0,-0.5) -| node[pos=0.25,below] {víz-visszavezetés (folyadék)} (fp.south);
+  \end{scope}
+  % (c) task level
+  \begin{scope}[yshift=-5.0cm]
+  \node[font=\small\bfseries] at (-1.6,0.6) {(c)};
+  \foreach \t/\x [count=\i] in {keverés/0,{$p$\\növelése}/1.35,{$T$\\növelése}/2.7,reakció/4.05,{$T$\\csökk.}/5.4,{fázis-\\szétvál.}/6.75}
+    \node[draw,rounded corners=1pt,fill=orange!8,align=center,minimum width=1.0cm,minimum height=0.75cm] (t\i) at (\x,0) {\t};
+  \foreach \i [evaluate=\i as \j using int(\i+1)] in {1,...,5} \draw[arr] (t\i) -- (t\j);
+  \draw[decorate,decoration={brace,amplitude=4pt,mirror}] (-0.5,-0.55) -- (3.15,-0.55)
+     node[midway,below=4pt,align=center] {betáplálás-előkészítés:\\keverő, kompresszor, kemence};
+  \draw[decorate,decoration={brace,amplitude=4pt,mirror}] (3.55,-0.55) -- (7.25,-0.55)
+     node[midway,below=4pt,align=center] {reakció és kinyerés:\\reaktor, hűtő, flashtartály};
+  \end{scope}
+\end{tikzpicture}
+\caption{Az etanolfolyamat leírásának szintjei: (a) bemeneti-kimeneti szint, (b) visszavezetési
+szint, (c) a reakciós szakasz műveleti szintje. A folyamatábra-szintet \azr{fig:intro-ethanol}.~ábra mutatja.}
+\label{fig:repr-levels}
+\end{figure}
+
+\section{Gráfok és mátrixok}\label{sec:repr-graphs}
+
+A technológiai folyamatábra egy $(U, S)$ irányított gráf: a készülékek $U = \{u_1,\dots,u_n\}$
+halmaza a csúcsok, az áramok $S = \{s_1,\dots,s_m\}$ halmaza az irányított élek. A betáplálási és a
+termékáramok egy készüléket a környezettel kötnek össze. Ha minden áramhoz hozzárendeljük a
+készülékekhez való viszonyát (belépő áramnál pozitív, kilépőnél negatív előjellel), a
+\emph{jelfolyamgráfot} $(U, S, C)$ kapjuk.
+
+\begin{example}[Keverő--reaktor--szeparátor visszavezetéssel][ex:repr-mrs]
+Az M keverő az $s_1$ és $s_2$ betáplálást az $s_5$ visszavezetett árammal egyesíti, és az $s_3$
+áramot az R reaktorba küldi. A reaktor kilépő $s_4$ áramát az Se szeparátor az $s_5$ visszavezetett
+áramra és az $s_6$ termékáramra bontja. \Azr{fig:repr-mrs}.~ábra a folyamatábrát és a gráfját
+mutatja.
+\end{example}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\scriptsize}]
+  \node[font=\small\bfseries] at (-1.4,1.3) {(a)};
+  \node[blk,minimum width=0.9cm,minimum height=0.8cm] (m) at (0,0) {M};
+  \node[blk,minimum width=0.9cm,minimum height=0.8cm] (r) at (1.9,0) {R};
+  \node[blk,minimum width=0.9cm,minimum height=0.8cm] (se) at (3.8,0) {Se};
+  \draw[arr] (-1.2,0.2) -- node[above] {$s_1$} (m.west|-0,0.2);
+  \draw[arr] (-1.2,-0.2) -- node[below] {$s_2$} (m.west|-0,-0.2);
+  \draw[arr] (m) -- node[above] {$s_3$} (r);
+  \draw[arr] (r) -- node[above] {$s_4$} (se);
+  \draw[arr] (se.east) -- node[above] {$s_6$} ++(1.0,0);
+  \draw[arr] (se.north) -- ++(0,0.55) -| node[pos=0.25,above] {$s_5$ (visszavezetés)} (m.north);
+  \begin{scope}[xshift=7.0cm]
+  \node[font=\small\bfseries] at (-1.0,1.3) {(b)};
+  \tikzset{nd/.style={circle,draw,fill=blue!8,minimum size=0.75cm,inner sep=0}}
+  \node[nd] (M) at (0,0) {M};
+  \node[nd] (R) at (1.6,0.9) {R};
+  \node[nd] (S) at (3.2,0) {Se};
+  \node[circle,draw,dashed,minimum size=0.75cm,inner sep=0] (E) at (1.6,-1.3) {kör.};
+  \draw[arr] (M) -- node[above left] {$s_3$} (R);
+  \draw[arr] (R) -- node[above right] {$s_4$} (S);
+  \draw[arr] (S) -- node[above] {$s_5$} (M);
+  \draw[arr,gray] (E) to[bend left=20] node[left] {$s_1$} (M);
+  \draw[arr,gray] (E) to[bend left=55] node[below left] {$s_2$} (M);
+  \draw[arr,gray] (S) to[bend left=30] node[right] {$s_6$} (E);
+  \end{scope}
+\end{tikzpicture}
+\caption{\Azr{ex:repr-mrs}.~példa keverő--reaktor--szeparátor folyamata: (a) folyamatábra, (b)
+strukturális gráf. A szaggatott csúcs a környezet, a betáplálások forrása és a termékek nyelője; a
+fekete élek alkotják az egyetlen kört.}
+\label{fig:repr-mrs}
+\end{figure}
+
+\paragraph{Illeszkedési mátrix.} $\mat A\in\{-1,0,1\}^{n\times m}$, ahol $A_{ij} = +1$, ha a $j$-edik
+áram belép az $i$-edik készülékbe, $-1$, ha kilép belőle, egyébként $0$. \Azr{ex:repr-mrs}.~példára
+\begin{equation}
+  \mat A = \bordermatrix{ & s_1 & s_2 & s_3 & s_4 & s_5 & s_6 \cr
+            \mathrm{M}  & 1 & 1 & -1 & 0 & 1 & 0 \cr
+            \mathrm{R}  & 0 & 0 & 1 & -1 & 0 & 0 \cr
+            \mathrm{Se} & 0 & 0 & 0 & 1 & -1 & -1 }.
+\end{equation}
+Minden belső áram oszlopában pontosan egy $+1$ és egy $-1$ áll; a betáplálásoknak és a termékeknek
+egyetlen elemük van. Az illeszkedési mátrix egyben a teljes anyagmérlegek együtthatómátrixa is:
+stacionárius állapotban az áramok $\vect F$ vektorára $\mat A\vect F = \vect 0$.
+
+\paragraph{Szomszédsági mátrix.} $\mat N\in\{0,1\}^{n\times n}$, ahol $N_{ik} = 1$, ha az $i$-edik
+készülékből áram megy a $k$-adikba:
+\begin{equation}
+  \mat N = \bordermatrix{ & \mathrm{M} & \mathrm{R} & \mathrm{Se} \cr
+            \mathrm{M}  & 0 & 1 & 0 \cr
+            \mathrm{R}  & 0 & 0 & 1 \cr
+            \mathrm{Se} & 1 & 0 & 0 }.
+\end{equation}
+$\mat N$ hatványai az utakat számolják: $(\mat N^k)_{ii} > 0$ azt jelenti, hogy az $i$-edik készülék
+egy $k$ hosszúságú körön fekszik.
+
+\paragraph{Körmátrix.} Minden sora egy kör áramait jelöli. Itt egyetlen kör van,
+$\vect c_1 = (0,0,1,1,1,0)$, amelyet $s_3$, $s_4$ és $s_5$ alkot. Egy kör \emph{független}, ha van
+legalább egy éle, amely egyetlen más körhöz sem tartozik.
+
+Pythonban a mátrixok közvetlenül az áramok szótárából építhetők fel. A köröket a \texttt{networkx}
+Johnson-algoritmusa keresi meg:
+\begin{lstlisting}
+streams = {"s1": (None, "M"), "s2": (None, "M"), "s3": ("M", "R"),
+           "s4": ("R", "Se"), "s5": ("Se", "M"), "s6": ("Se", None)}
+G = nx.DiGraph([(a, b) for a, b in streams.values() if a and b])
+list(nx.simple_cycles(G))        # [['M', 'R', 'Se']]
+\end{lstlisting}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.62\textwidth]{ch02/network_graph.pdf}
+  \caption{\Azr{ch:flowsheet}.~fejezet elosztó--keverő hálózatának strukturális gráfja. A
+  betáplálási és a termékáramokat nem rajzoltuk be. Az egyetlen U1--U2--U4--U3 kört az S04
+  visszavezetett áram zárja.}
+  \label{fig:repr-network}
+\end{figure}
+
+\section{Struktúraanalízis}\label{sec:repr-structure}
+
+A gráfból kiderül, hogyan számítható a folyamatábra. Az egyszerre egy készüléket számító
+szimulátornak (\ref{ch:flowsheet}.~fejezet) egy készülék előtt annak belépő áramaira van szüksége.
+Körök nélkül a gráf \emph{topologikus rendezése} érvényes sorrendet ad. Körök esetén néhány áramot
+becsülni kell (\emph{szakítani}), hogy a maradék körmentes legyen. A struktúraanalízisnek ezért négy
+lépése van:
+\begin{enumerate}
+  \item körkeresés;
+  \item particionálás együtt megoldandó készülékcsoportokra (a gráf erősen összefüggő
+        komponenseire);
+  \item minden kört felnyitó, minimális számú szakított áram kiválasztása;
+  \item a számítási sorrend meghatározása.
+\end{enumerate}
+\Azr{fig:repr-network}.~ábra hálózatában az egyetlen kör U1--U2--U4--U3. A particionálás két
+blokkot ad, \{U1, U2, U3, U4\} és \{U5\}; az S04, S05, S06 és S07 közül bármelyik felnyitja a kört.
+Az S04 szakításával a sorrend U1 $\rightarrow$ U2 $\rightarrow$ U4 $\rightarrow$ U3
+$\rightarrow$ U5. Nagyobb folyamatábránál a particionálás többet számít: a blokkokat egymás után,
+mindegyiket konvergenciáig oldjuk meg, így az iteráció sosem érint egy blokknál több készüléket
+(\ref{fig:repr-partition}.~ábra, \ref{exr:repr-partition}.~feladat).
+
+A szakított áramok választása nem egyértelmű. A minimális számú szakítás adja a legkevesebb
+iterációs változót; ha egy több körhöz tartozó áramot szakítunk, egyszerre mindegyik kört
+felnyitjuk. A gyakorlatban a mérnökök gyakran inkább a visszavezetett áramokat szakítják, mert ezekre
+jó kezdeti becslés adható (a visszavezetett áram gyakran kicsi, és összetétele ismert). A szakítási
+változók száma az áramváltozók (komponensáramok, hőmérséklet, nyomás) számának és a szakított áramok
+számának szorzata. \Azr{ch:flowsheet}.~fejezet mutatja be, hogyan konvergáltatjuk a szakított
+áramokat.
+
+Számos körkereső algoritmus létezik. Floyd ,,teknős és nyúl'' algoritmusa és Brent algoritmusa
+sorozatokban keres köröket két, eltérő sebességgel haladó mutatóval. A gráfalgoritmusok, például
+Johnsoné, az összes elemi kört felsorolják. Az egyenletalapú szimulátorokban használt szakítási
+algoritmusokat Waurich és munkatársai hasonlították össze az OpenModelica irodalmában. Az előadás egy
+,,dominó'' algoritmust is bemutat: az illeszkedési mátrixban kódolt kapcsolatokat dominókockákként
+fűzzük össze az utak feltérképezéséhez, az ismétlődések köröket jeleznek, a köröket pedig ezután
+függetlenségre ellenőrizzük. Az algebrai alternatíva a szomszédsági mátrix: $\mat N^k$ főátlója
+pontosan azoknál a készülékeknél nem nulla, amelyek egy $k$ hosszúságú zárt úton fekszenek
+(\ref{exr:repr-powers}.~feladat).
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.72\textwidth]{ch02/partition.pdf}
+  \caption{\Azr{exr:repr-partition}.~feladat folyamatábrájának particionálása. A színek az erősen
+  összefüggő komponenseket jelölik: \{A, B, C\} és \{D, E, F\} visszavezetési blokk, G és H önálló
+  készülék. A blokkokat a köztük lévő nyilak szerinti sorrendben számítjuk.}
+  \label{fig:repr-partition}
+\end{figure}
+
+\section{Szuperstruktúrák és döntési fák}\label{sec:repr-superstructure}
+
+Ahhoz, hogy optimalizálással megtaláljuk a legjobb folyamatábrát, minden változatnak egyetlen
+modellben kell szerepelnie. A \emph{szuperstruktúra} olyan folyamatábra, amely minden jelölt
+készüléket és minden jelölt kapcsolatot tartalmaz. Az egyes változatok egyes készülékek és áramok
+kikapcsolásával adódnak. Az optimalizálási modellben minden jelölt készülék bináris létezési változót
+kap, és logikai feltételek biztosítják a kiválasztott készülékek összhangját (\ref{ch:milp}.~fejezet).
+\citet{ryu2020} általánosított kerete megmutatja, meddig vihető el ez a gondolat.
+
+\paragraph{Desztillációs sorrendek.} Egy háromkomponensű ABC elegy (illékonyság szerinti sorrendben)
+két egyszerű kolonnával kétféleképpen választható szét: a \emph{direkt} sorrend először A-t
+választja le (A/BC, majd B/C), az \emph{indirekt} sorrend először C-t (AB/C, majd A/B). \Azr{fig:repr-sts}.~ábra szuperstruktúrája mindkettőt tartalmazza: egy elosztó osztja meg a
+betáplálást az első kolonnák között, és az optimalizáló dönti el, melyik ágon folyik áram. $n$
+komponens esetén az egyszerű sorrendek száma
+\begin{equation}\label{eq:repr-seq}
+  S_n = \frac{[2(n-1)]!}{n!\,(n-1)!},
+\end{equation}
+ami $n=2,\dots,7$ esetén 1, 2, 5, 14, 42, 132 sorrendet ad, mindössze
+$T_n = n(n-1)(n+1)/6$ különböző kolonnából felépítve (\ref{fig:repr-seqcount}.~ábra). A
+szuperstruktúra minden különböző kolonnát egyszer tartalmaz, így mérete csak köbösen nő, miközben a
+benne foglalt folyamatábrák száma exponenciálisan. \Azr{ch:sim}.~fejezet a benzol--toluol--xilol
+elegy direkt és indirekt sorrendjét hasonlítja össze.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\scriptsize}]
+  \tikzset{col/.style={draw,fill=blue!5,rounded corners=6pt,minimum width=0.9cm,minimum height=1.4cm,align=center}}
+  \node[circle,draw,fill=gray!15,inner sep=1.5pt] (sp) at (0.5,0) {};
+  \draw[arr] (-0.8,0) node[left] {ABC} -- (sp);
+  \node[col] (c1) at (2,1.5) {A/BC};  \node[col] (c3) at (4.5,1.5) {B/C};
+  \node[col] (c2) at (2,-1.5) {AB/C}; \node[col] (c4) at (4.5,-1.5) {A/B};
+  \draw[arr] (sp) |- (c1.west);
+  \draw[arr] (sp) |- (c2.west);
+  % direct sequence
+  \draw[arr] (c1.north) |- (6.3,2.7) node[right] {A};
+  \draw[arr] (c1.south) -- (2,0.45) -- node[above,pos=0.6] {BC} (3.5,0.45) |- (c3.west);
+  \draw[arr] (c3.north) |- (6.3,2.35) node[right] {B};
+  \draw[arr] (c3.south) |- (6.3,0.65) node[right] {C};
+  % indirect sequence
+  \draw[arr] (c2.south) |- (6.3,-2.7) node[right] {C};
+  \draw[arr] (c2.north) -- (2,-0.45) -- node[below,pos=0.6] {AB} (3.5,-0.45) |- (c4.west);
+  \draw[arr] (c4.north) |- (6.3,-0.65) node[right] {A};
+  \draw[arr] (c4.south) |- (6.3,-2.35) node[right] {B};
+  \draw[dashed,gray] (1.2,0.2) rectangle (5.6,3.0);
+  \draw[dashed,gray] (1.2,-0.2) rectangle (5.6,-3.0);
+  \node[gray,anchor=east] at (1.1,2.6) {direkt sorrend};
+  \node[gray,anchor=east] at (1.1,-2.6) {indirekt sorrend};
+\end{tikzpicture}
+\caption{Egy háromkomponensű elegy egyszerű desztillációs sorrendjeinek szuperstruktúrája. Az
+elosztó dönti el, melyik sorrendet használjuk; az optimumban csak egy ágon folyik áram, hacsak a
+megosztott betáplálás nem olcsóbb. A két ág azonos termékeit összekeverjük (nincs berajzolva).}
+\label{fig:repr-sts}
+\end{figure}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.55\textwidth]{ch02/sequence_count.pdf}
+  \caption{Az egyszerű desztillációs sorrendek $S_n$ száma és a szuperstruktúrájukban szereplő
+  különböző kolonnák $T_n$ száma a komponensszám függvényében.}
+  \label{fig:repr-seqcount}
+\end{figure}
+
+\paragraph{Hőcserélő-hálózatok.} Egy hőcserélő-hálózat fokozatos (stage-wise) szuperstruktúrájában
+minden meleg áram minden hideg árammal minden fokozatban hőt cserélhet (\ref{fig:repr-hen}.~ábra).
+Minden fokozatban egy meleg áram annyi ágra bomlik, ahány hideg áram van, és fordítva; minden
+ágpárban egy jelölt hőcserélő áll. A segédhűtők és -fűtők a végeken helyezkednek el. $N_H$ meleg
+árammal, $N_C$ hideg árammal és $K$ fokozattal $N_H N_C K$ jelölt technológiai hőcserélő adódik.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\scriptsize},scale=0.95,transform shape]
+  \tikzset{hx/.style={circle,draw,fill=white,inner sep=0,minimum size=0.42cm,font=\tiny}}
+  \foreach \k/\xs in {1/0,2/4.2} {
+    \draw[dashed,gray] (\xs+0.1,-1.0) rectangle (\xs+4.0,4.5);
+    \node[gray] at (\xs+2.05,4.75) {\k. fokozat};
+    % hot branches
+    \foreach \yb/\ym/\xo/\lab in {4.05/3.8/0.9/11,3.55/3.8/1.7/12,2.85/2.6/2.5/21,2.35/2.6/3.3/22} {
+      \draw[red!70!black,thick] (\xs+0.1,\ym) -- (\xs+0.4,\yb) -- (\xs+3.7,\yb) -- (\xs+4.0,\ym);
+      \node[hx,draw=red!70!black] (h\k\lab) at (\xs+\xo,\yb) {\lab};
+    }
+    % cold branches
+    \foreach \yb/\ym/\xo/\lab in {1.25/1.0/0.9/11,0.75/1.0/2.5/21,0.05/-0.2/1.7/12,-0.45/-0.2/3.3/22} {
+      \draw[blue!70!black,thick] (\xs+0.1,\ym) -- (\xs+0.4,\yb) -- (\xs+3.7,\yb) -- (\xs+4.0,\ym);
+      \node[hx,draw=blue!70!black] (c\k\lab) at (\xs+\xo,\yb) {\lab};
+    }
+    \foreach \lab in {11,12,21,22} \draw[densely dotted] (h\k\lab) -- (c\k\lab);
+  }
+  % main lines and utilities
+  \foreach \y in {3.8,2.6} \draw[red!70!black,thick] (4.0,\y) -- (4.3,\y);
+  \foreach \y in {1.0,-0.2} \draw[blue!70!black,thick] (4.0,\y) -- (4.3,\y);
+  \draw[arr,red!70!black] (-1.0,3.8) node[left] {H1} -- (0.1,3.8);
+  \draw[arr,red!70!black] (-1.0,2.6) node[left] {H2} -- (0.1,2.6);
+  \draw[arr,blue!70!black] (9.4,1.0) -- (8.2,1.0);
+  \draw[arr,blue!70!black] (9.4,-0.2) -- (8.2,-0.2);
+  \node[right] at (9.4,1.0) {C1}; \node[right] at (9.4,-0.2) {C2};
+  \foreach \y in {3.8,2.6} {
+    \draw[red!70!black,thick] (8.2,\y) -- (8.6,\y);
+    \node[hx,fill=cyan!20] at (8.9,\y) {CU};
+    \draw[arr,red!70!black] (9.12,\y) -- (9.6,\y);
+  }
+  \foreach \y in {1.0,-0.2} {
+    \draw[blue!70!black,thick] (0.1,\y) -- (-0.3,\y);
+    \node[hx,fill=orange!25] at (-0.55,\y) {HU};
+    \draw[arr,blue!70!black] (-0.77,\y) -- (-1.3,\y);
+  }
+\end{tikzpicture}
+\caption{Két meleg (H1, H2, balról jobbra) és két hideg (C1, C2, jobbról balra) áramot tartalmazó
+hőcserélő-hálózat fokozatos szuperstruktúrája két fokozattal. Minden pontozott vonallal összekötött
+$ij$ körpár egy jelölt hőcserélő H$i$ és C$j$ között; CU a segédhűtő, HU a segédfűtő. A
+szuperstruktúra $2\cdot2\cdot2 = 8$ jelölt technológiai hőcserélőt tartalmaz.}
+\label{fig:repr-hen}
+\end{figure}
+
+\paragraph{Döntési fák.} A \emph{döntési fa} ugyanezeket a változatokat sorosan ábrázolja. Például
+egy reaktor kilépő árama lehűthető és fázisaira bontható, a gőz lefúvatással visszavezethető,
+membránon keresztül visszavezethető vagy elégethető, a folyadék pedig desztillációra, extrakcióra
+vagy kristályosításra mehet (\ref{fig:repr-tree}.~ábra). Minden ág egy döntés, minden levél egy
+teljes folyamatábra. Egy korlátozást vagy heurisztikát sértő ág az alatta lévő összes levéllel együtt
+levágható; ez a fa fő előnye: folyamatábrák egész családjai esnek ki kiszámításuk nélkül. A döntési
+fák \azr{ch:intro}.~fejezet hierarchikus eljárásához illenek, a szuperstruktúrák a matematikai
+programozáshoz.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\scriptsize,align=center},
+    level 1/.style={sibling distance=7cm,level distance=1.25cm},
+    level 2/.style={sibling distance=3cm,level distance=1.35cm},
+    level 3/.style={sibling distance=1.55cm,level distance=1.35cm},
+    dn/.style={draw,rounded corners=2pt,fill=blue!5,inner sep=3pt},
+    lf/.style={draw,rounded corners=2pt,fill=ForestGreen!10,inner sep=2pt},
+    edge from parent/.style={draw,-{Stealth[length=1.6mm]}}]
+  \node[dn] {a reaktor kilépő árama}
+    child {node[dn] {hűtés + fázisszétválasztás}
+      child {node[dn] {gőz: visszavez.\\+ lefúvatás}
+        child {node[lf] {folyadék:\\desztilláció}}
+        child {node[lf] {folyadék:\\extrakció}}
+        child {node[lf] {folyadék:\\kristályosít.}}}
+      child {node[dn] {gőz:\\membrán}
+        child {node[lf,dashed] {3 folyadék-\\lehetőség}}}
+      child {node[dn] {gőz:\\elégetés}
+        child {node[lf,dashed] {3 folyadék-\\lehetőség}}}}
+    child {node[dn] {nincs fázisszétválasztás}
+      child {node[lf] {minden\\desztillációra}}};
+\end{tikzpicture}
+\caption{Egy reaktor kilépő áramának feldolgozására vonatkozó döntési fa részlete. A kék csúcsok
+döntések, a zöldek teljes folyamatábrák (levelek); a szaggatott dobozok ugyanazt a három
+folyadékkezelési lehetőséget jelölik. A teljes fának $3\cdot3+1 = 10$ levele van.}
+\label{fig:repr-tree}
+\end{figure}
+
+\begin{keypoint}
+A technológiai folyamatábra irányított gráf. Illeszkedési mátrixa az anyagmérlegeket, szomszédsági
+mátrixa a kapcsolatokat, körmátrixa a visszavezetéseket hordozza. A szuperstruktúra minden változatot
+egyetlen gráfba ágyaz, és ezzel a szintézist optimalizálási feladattá alakítja.
+\end{keypoint}
+
+\section{Feladatok megoldással}\label{sec:repr-exercises}
+
+Az alábbi numerikus eredményeket a kísérő notebook második része számítja ki.
+
+\begin{exercise}[Lefúvató elosztó a visszavezetésben][exr:repr-purge]
+\Azr{ex:repr-mrs}.~példa betáplálásával inert szennyezők lépnek be, amelyek a visszavezetésben
+feldúsulnának. Tegyen egy P lefúvató elosztót a visszavezetésbe: Se az $s_5$ áramot P-be küldi, P az
+$s_7$ áramot M-be vezeti vissza, az $s_8$ lefúvatást pedig elvezeti. (a) Írja fel az új illeszkedési,
+szomszédsági és körmátrixot! (b) A betáplálások $F_1 = 100$ és $F_2 = 50$~kg/h, a szeparátor $s_4$
+80\,\%-át küldi $s_5$-be, a lefúvatás $s_5$ 10\,\%-át viszi el. Számítsa ki az összes áramot
+$\mat A\vect F = \vect 0$-ból!
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} Készülékek: M, R, Se, P; áramok: $s_1,\dots,s_8$. Ahol áram lép be egy
+készülékbe, $+1$-et, ahol kilép, $-1$-et írunk; a szomszédsági mátrixban minden belső áramnak egy 1
+felel meg; a kör a készülékeken átmenő zárt út. A (b) részben a négy $\mat A\vect F=\vect 0$
+anyagmérleget négy specifikáció egészíti ki.
+\solstep{Számítás}
+\begin{equation*}
+\mat A = \bordermatrix{ & s_1 & s_2 & s_3 & s_4 & s_5 & s_6 & s_7 & s_8 \cr
+  \mathrm{M}  & 1 & 1 & -1 & 0 & 0 & 0 & 1 & 0 \cr
+  \mathrm{R}  & 0 & 0 & 1 & -1 & 0 & 0 & 0 & 0 \cr
+  \mathrm{Se} & 0 & 0 & 0 & 1 & -1 & -1 & 0 & 0 \cr
+  \mathrm{P}  & 0 & 0 & 0 & 0 & 1 & 0 & -1 & -1 },
+\quad
+\mat N = \bordermatrix{ & \mathrm M & \mathrm R & \mathrm{Se} & \mathrm P \cr
+  \mathrm M & 0 & 1 & 0 & 0 \cr \mathrm R & 0 & 0 & 1 & 0 \cr
+  \mathrm{Se} & 0 & 0 & 0 & 1 \cr \mathrm P & 1 & 0 & 0 & 0 },
+\end{equation*}
+és $\vect c_1 = (0,0,1,1,1,0,1,0)$. A (b) részben a kör mentén
+$F_7 = 0{,}9\cdot0{,}8\,F_3 = 0{,}72\,F_3$ és $F_3 = F_1 + F_2 + F_7$, így
+$F_3 = 150/0{,}28 = 535{,}7$~kg/h. Ebből $F_4 = 535{,}7$, $F_5 = 428{,}6$, $F_6 = 107{,}1$,
+$F_7 = 385{,}7$ és $F_8 = 42{,}9$~kg/h.
+\solstep{Eredmény} A kör most négy áramból áll ($s_3, s_4, s_5, s_7$); a régi kör $s_5$ árama $s_5$-re
+és $s_7$-re bomlott. A kilépő áramok összege $F_6 + F_8 = 150$~kg/h, egyenlő a betáplálással.
+\solstep{Értelmezés} $\mat A$ oszlopösszegei osztályozzák az áramokat: belső áramnál 0, betáplálásnál
+$+1$, terméknél $-1$; ez gyors ellenőrzése egy kézzel felírt mátrixnak. A visszavezetett áram a friss
+betáplálás 2,57-szerese, a reaktorba a friss betáplálás 3,6-szorosa jut: a visszavezetés a körön lévő
+minden készüléket megnöveli, ezért kell \azr{fig:repr-levels}.~ábra visszavezetési szintjéről korán
+dönteni. A lefúvatási arány rögzíti az inert szintjét a körben és az értékes anyag lefúvatással
+elvesző mennyiségét; ez Douglas hierarchiájának 3.~szintjén optimalizált klasszikus kompromisszum.
+\end{solution}
+
+\begin{exercise}[A szomszédsági mátrix hatványai][exr:repr-powers]
+Számítsa ki $\mat N^k$-t ($k = 1,\dots,6$) \azr{ex:repr-mrs}.~példára, és értelmezze a főátlót! Mi
+változik \azr{exr:repr-purge}.~feladat lefúvató elosztójával?
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} $(\mat N^k)_{ij}$ az $i$-edik készüléktől a $j$-edikig vezető $k$ hosszúságú
+utakat számolja, így egy nem nulla főátlóbeli elem azt jelenti, hogy a készülék $k$ lépésben
+önmagából elérhető.
+\solstep{Számítás} $\mat N$ ciklikus permutációs mátrix, így $\mat N^2$ az M$\to$Se, R$\to$M,
+Se$\to$R permutáció, és $\mat N^3 = \mat I$. A főátló $k=1,2,4,5$ esetén nulla, $k=3$ és $k=6$ esetén
+$(1,1,1)$; a nyom $k=3$-ra 3, $k=6$-ra is 3.
+\solstep{Eredmény} Minden készülék egy 3 hosszúságú körön fekszik; a $k=6$-nál jelentkező ismétlődés
+ugyanaz a kör kétszer bejárva, nem új kör. A lefúvató elosztóval $\mat N^4 = \mat I$: a kör hossza 4.
+\solstep{Értelmezés} $\mat N$ hatványai tisztán mátrixalgebrával mutatják ki a köröket: a legkisebb
+$k$, amelyre a főátlóelem nem nulla, az adott készüléken átmenő legrövidebb kör hossza, és
+$\operatorname{tr}(\mat N^k)/k$ a $k$ hosszúságú körök számát adja (itt $3/3 = 1$). Azok a
+készülékek, amelyek főátlóeleme minden $k \le n$-re nulla, nem fekszenek körön, és iteráció nélkül
+számíthatók. Nagy folyamatábráknál a gráfalgoritmusok gyorsabbak, de az alapgondolat ugyanaz.
+\end{solution}
+
+\begin{exercise}[Négykomponensű desztillációs sorrendek][exr:repr-sequences]
+Sorolja fel egy ABCD elegy (illékonyság szerinti sorrendben) éles elválasztású egyszerű
+kolonnáinak összes sorrendjét és szuperstruktúrájuk különböző kolonnáit! Ellenőrizze a számot a
+(\ref{eq:repr-seq}) egyenlettel!
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} Az első kolonna ABCD-t három helyen vághatja el; minden egynél több komponensű
+terméket rekurzívan tovább bontunk.
+\solstep{Számítás} Első vágás A/BCD: BCD bontható B/CD, majd C/D, vagy BC/D, majd B/C szerint
+(2 sorrend). Első vágás AB/CD: A/B és C/D (1 sorrend). Első vágás ABC/D: 2 sorrend, mint A/BCD-nél.
+Az öt sorrend:
+\begin{center}\small
+\begin{tabular}{@{}cl@{}}
+\toprule
+1 & A/BCD, B/CD, C/D \quad (direkt)\\
+2 & A/BCD, BC/D, B/C\\
+3 & AB/CD, A/B, C/D\\
+4 & ABC/D, A/BC, B/C\\
+5 & ABC/D, AB/C, A/B \quad (indirekt)\\
+\bottomrule
+\end{tabular}
+\end{center}
+Ezek tíz különböző kolonnát használnak: A/BCD, AB/CD, ABC/D, A/BC, AB/C, B/CD, BC/D, A/B, B/C, C/D.
+\solstep{Eredmény} $S_4 = 6!/(4!\,3!) = 5$ sorrend és $T_4 = 4\cdot3\cdot5/6 = 10$ kolonna, ahogy a
+felsorolás is adta.
+\solstep{Értelmezés} A szuperstruktúrában tíz jelölt kolonna van, de egy folyamatábrában csak három
+épül meg. Minden kolonna több sorrendben is szerepel (A/B a 3. és az 5. sorrendben), így költségét
+csak egyszer kell kiszámítani: ezért sokkal olcsóbb egy műveleti szuperstruktúrát kiértékelni, mint
+folyamatábrák listáját. Hét komponensnél már 132 sorrend van (\ref{fig:repr-seqcount}.~ábra), és
+heurisztikákra vagy optimalizálásra van szükség.
+\end{solution}
+
+\begin{exercise}[Hidrodealkilezés típusú folyamatábra struktúraanalízise][exr:repr-hda]
+\Azr{fig:repr-hda}.~ábra folyamatábráján a toluolt és a hidrogént a gáz- és a
+toluol-visszavezetéssel összekeverjük (M), kemencében felmelegítjük (H) és reagáltatjuk (R). A kilépő
+áramot lehűtjük és flasheljük (F). A gőz egy részét lefúvatjuk (P), a többit komprimáljuk (C) és a
+keverőbe vezetjük vissza; a folyadék stabilizálóba (S), benzolkolonnába (B) és toluolkolonnába (T)
+jut, amelynek desztillátumát visszavezetjük. Határozza meg (a) a köröket és függetlenségüket, (b) a
+partíciót, (c) a minimális szakítási halmazokat és (d) egy számítási sorrendet!
+\end{exercise}
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\scriptsize}]
+  \tikzset{u/.style={blk,minimum width=0.8cm,minimum height=0.65cm}}
+  \node[u] (M) at (0,0) {M}; \node[u] (H) at (1.6,0) {H}; \node[u] (R) at (3.2,0) {R};
+  \node[u] (F) at (4.8,0) {F}; \node[u] (P) at (4.8,1.5) {P}; \node[u] (C) at (1.6,1.5) {C};
+  \node[u] (S) at (4.8,-1.5) {S}; \node[u] (B) at (6.6,-1.5) {B}; \node[u] (T) at (8.4,-1.5) {T};
+  \draw[arr] (-1.2,0.2) node[left] {H$_2$} -- node[above] {$s_1$} (M.west|-0,0.2);
+  \draw[arr] (-1.2,-0.2) node[left] {toluol} -- node[below] {$s_2$} (M.west|-0,-0.2);
+  \draw[arr] (M) -- node[above] {$s_3$} (H);
+  \draw[arr] (H) -- node[above] {$s_4$} (R);
+  \draw[arr] (R) -- node[above] {$s_5$} (F);
+  \draw[arr] (F) -- node[right] {$s_6$} (P);
+  \draw[arr] (P.east) -- node[above] {$s_7$} ++(1.0,0) node[right] {lefúvatás};
+  \draw[arr] (P) -- node[above] {$s_8$} (C);
+  \draw[arr] (C.west) -| node[pos=0.3,above] {$s_9$} (M.north);
+  \draw[arr] (F) -- node[right] {$s_{10}$} (S);
+  \draw[arr] (S.west) -- node[above] {$s_{11}$} ++(-1.0,0) node[left] {fűtőgáz};
+  \draw[arr] (S) -- node[above] {$s_{12}$} (B);
+  \draw[arr] (B.north) -- node[right] {$s_{13}$} ++(0,0.7) node[above] {benzol};
+  \draw[arr] (B) -- node[above] {$s_{14}$} (T);
+  \draw[arr] (T.east) -- ++(0.7,0) node[right] {difenil} node[pos=0.5,above] {$s_{16}$};
+  \draw[arr] (T.south) -- ++(0,-0.5) -| node[pos=0.25,below] {$s_{15}$ toluol-visszavezetés} (M.south);
+\end{tikzpicture}
+\caption{\Azr{exr:repr-hda}.~feladat hidrodealkilezés típusú folyamatának blokksémája.}
+\label{fig:repr-hda}
+\end{figure}
+\begin{solution}
+\solstep{Megközelítés} Felépítjük a gráfot az áramlistából (a környezet nélkül), felsoroljuk az elemi
+köröket, kiszámítjuk az erősen összefüggő komponenseket, majd megkeressük azt a legkisebb
+áramhalmazt, amelynek eltávolítása után a gráf körmentes, végül topologikusan rendezzük.
+\solstep{Számítás} Két kör van:
+$c_1$: M--H--R--F--P--C--M ($s_3,s_4,s_5,s_6,s_8,s_9$ áramok, a gázvisszavezetés) és
+$c_2$: M--H--R--F--S--B--T--M ($s_3,s_4,s_5,s_{10},s_{12},s_{14},s_{15}$ áramok, a
+folyadék-visszavezetés). Mindkettő független: $c_1$-é az $s_6, s_8, s_9$, $c_2$-é az
+$s_{10},s_{12},s_{14},s_{15}$. Mind a kilenc készülék egyetlen erősen összefüggő komponenst alkot. A
+minimális szakítási halmazok egyetlen áramból állnak: $\{s_3\}$, $\{s_4\}$ vagy $\{s_5\}$, a két kör
+közös áramai.
+\solstep{Eredmény} $s_3$ szakításával a sorrend H, R, F, P, S, C, B, T, M: becsüljük $s_3$-at,
+kiszámítjuk a nyolc készüléket, majd M-et, és az új $s_3$-at összevetjük a becsléssel. Ha helyette a
+két visszavezetett áramot, $s_9$-et és $s_{15}$-öt szakítjuk, a sorrend M, H, R, F, P, S, C, B, T.
+\solstep{Értelmezés} Egy szakítás elég, mert a két hurok közös reaktorszakaszon osztozik. Ez adja a
+legkevesebb iterációs változót, de $s_3$ nagy, forró reaktorbetáplálás nyolc vagy több változóval,
+amelyet nehéz becsülni. A visszavezetett áramok szakításához két szakított áram kell, de áramuk és
+összetételük könnyen becsülhető (főleg hidrogén és metán, illetve főleg toluol), és a szimulátor
+megbízhatóbban konvergáltatja őket. Ezért engedik meg a kereskedelmi szimulátorok, hogy a felhasználó
+felülbírálja a minimális szakítási halmazt. A particionálás itt semmit nem hoz: az egész üzem egyetlen
+blokk, ami több visszavezetéssel rendelkező integrált folyamatokra jellemző.
+\end{solution}
+
+\begin{exercise}[Particionálás szakítás előtt][exr:repr-partition]
+Egy folyamatábrában az A--H készülékek és a következő áramok vannak: $a_1$ (A betáplálása), $a_2$
+A$\to$B, $a_3$ B$\to$C, $a_4$ C$\to$A, $a_5$ C$\to$D, $a_6$ D$\to$E, $a_7$ E$\to$F, $a_8$ F$\to$D,
+$a_9$ E$\to$D, $a_{10}$ F$\to$G, $a_{11}$ G$\to$H, $a_{12}$ (H terméke) és $a_{13}$ B$\to$G.
+Particionálja a folyamatábrát, válasszon minimális számú szakított áramot, és adja meg a számítási
+sorrendet!
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} Először a körök, majd az erősen összefüggő komponensek
+(\ref{fig:repr-partition}.~ábra), végül a szakítás minden blokkon belül külön.
+\solstep{Számítás} A körök: A--B--C, D--E--F és D--E. Az erősen összefüggő komponensek topologikus
+sorrendben: \{A, B, C\}, \{D, E, F\}, \{G\}, \{H\}. Az 1.~blokkban egy kör van; $a_2, a_3, a_4$
+bármelyike felnyitja. A 2.~blokk két köre közös $a_6$ (D$\to$E) élen osztozik, így $a_6$ szakítása
+mindkettőt felnyitja.
+\solstep{Eredmény} $a_4$ és $a_6$ szakításával: A, B, C iterálása $a_4$ konvergenciájáig; majd E, F,
+D iterálása $a_6$ konvergenciájáig; végül G és H egyszeri kiszámítása. Két szakított áram a minimum.
+\solstep{Értelmezés} Particionálás nélkül a megoldó mind a nyolc készüléket együtt iterálná. Vele
+minden iterációs hurok csak három készüléket tartalmaz, G-t és H-t pedig csak egyszer, konvergált
+belépő áramokkal számítjuk. Az 1.~blokkból G-be menő $a_{13}$ áram nem hoz létre kört, így nem
+vonja össze a blokkokat: a particionálás figyelembe veszi az áramlás irányát. A 2.~blokkban a két
+kör közös áramának választása felére csökkenti a szakított áramok számát, ugyanúgy, mint \azr{exr:repr-hda}.~feladatban.
+\end{solution}
+
+\begin{exercise}[Mekkora egy szuperstruktúra?][exr:repr-count]
+(a) Hány hálózati struktúrát tartalmaz \azr{fig:repr-hen}.~ábra szuperstruktúrája a négy
+segédhőcserélő nélkül és velük? Hogyan nő a szám 3, 5 és 10 meleg és hideg áram és ugyanennyi
+fokozat esetén? (b) Hány teljes folyamatábrát ábrázol \azr{fig:repr-tree}.~ábra döntési fája?
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} Minden jelölt hőcserélő egy bináris létezési döntés, így $k$ jelölt legfeljebb
+$2^k$ struktúrát ad. Egy döntési fában a leveleket az egyes ágak menti lehetőségek szorzatával
+számoljuk.
+\solstep{Számítás} (a) $2\cdot2\cdot2 = 8$ technológiai hőcserélő $2^8 = 256$ struktúrát ad; két
+hűtővel és két fűtővel $2^{12} = 4096$-ot. $N_H = N_C = K = 3$ esetén $k = 27 + 6 = 33$ és
+$2^{33} \approx 8{,}6\times10^9$; 5 árammal $k = 135$, $2^{135}\approx 4\times10^{40}$; 10 árammal
+$k = 1020$, $2^{1020}\approx10^{307}$. (b) A fázisszétválasztás után 3 gőz- és 3 folyadékkezelési
+lehetőség 9 levelet ad; a fázisszétválasztás nélküli ág még 1-et: 10 folyamatábra.
+\solstep{Eredmény} A kis hálózatban 256 (segédhőcserélőkkel 4096) struktúra van; a szám a
+feladatmérettel robbanásszerűen nő. A döntési fa 10 folyamatábrát tartalmaz.
+\solstep{Értelmezés} Nem mind a $2^k$ kombináció megengedett (meleg áram nem hűthető a hideg áram
+belépő hőmérséklete alá), de még $10^{40}$ kis töredéke is meghaladja a felsorolás lehetőségeit. A
+szuperstruktúrákat ezért vegyes egészértékű programként oldjuk meg, amelynek korlátozás és
+szétválasztás algoritmusa a kombinációk nagy részét kiértékelés nélkül zárja ki
+(\ref{ch:milp}.~fejezet). A döntési fa azért kicsi, mert minden szinten külön döntünk; ha az
+,,elégetés'' ágat egy heurisztika alapján levágjuk (a gőz értékes hidrogént tartalmaz), egyszerre
+három levél esik ki.
+\end{solution}
+
+\section*{Ajánlott irodalom}
+\addcontentsline{toc}{section}{Ajánlott irodalom}
+\citet{biegler1997} részletesen tárgyalja a folyamatábrák leírását és struktúraanalízisét;
+\citet{ryu2020} általános szuperstruktúra-keretet mutat be.
