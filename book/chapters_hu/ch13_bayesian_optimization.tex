@@ -1,0 +1,453 @@
+\chapter{Helyettesítő modellek és bayesi optimalizálás}\label{ch:bo}
+
+\begin{objectives}
+A fejezet feldolgozása után képes lesz
+\begin{itemize}
+  \item felismerni azokat az optimalizálási feladatokat, amelyekben minden függvénykiértékelés drága,
+        zajos, és nem ad deriváltinformációt;
+  \item megmagyarázni, mi a helyettesítő modell (surrogate), és összehasonlítani a polinomiális, a
+        radiális bázisfüggvényes és a Gauss-folyamat alapú helyettesítő modelleket;
+  \item Gauss-folyamatot illeszteni, és értelmezni prediktív várható értékét és bizonytalanságát;
+  \item megmagyarázni a várható javulás és a felső konfidenciakorlát beszerzési függvényt, valamint a
+        felfedezés és a kiaknázás közötti egyensúlyt;
+  \item bayesi optimalizálási ciklust futtatni Pythonban, és tisztességesen összevetni a véletlen
+        kereséssel és egy populációs módszerrel;
+  \item vázolni a korlátozások és a több célfüggvény kezelését.
+\end{itemize}
+\end{objectives}
+
+\begin{notebook}{notebooks/ch13\_bayesian\_optimization.ipynb}
+A fejezet minden számát és ábráját a kísérő notebook állítja elő. Maga az algoritmus a
+\texttt{src/designopt/bayesopt.py} fájlban van, nagyjából 80 sor Python-kód. A fejezet végi feladatok
+kidolgozott megoldásai a \texttt{notebooks/ch13\_exercises.ipynb} fájlban vannak.
+\end{notebook}
+
+\section{Drága feketedoboz-optimalizálás}\label{sec:bo-intro}
+
+Sok tervezési feladatnak három közös jellemzője van. A célfüggvény csak \emph{kiértékelhető}, de nem
+írható fel: egy laboratóriumi kísérlet, egy félüzemi futtatás vagy egy szigorú folyamatszimuláció
+eredménye, például \azr{ch:sim}.~fejezet Aspen Plus-oszlopmodelljeié. Minden kiértékelés \emph{drága},
+így a keret néhány tíz, nem pedig több ezer kiértékelés. Az eredmény pedig gyakran \emph{zajos}, és nincs
+deriváltinformáció. \Azr{ch:nlp}.~fejezet gradiensalapú módszereinek deriváltakra és sok kiértékelésre van
+szükségük. \Azr{ch:global}.~fejezet genetikus algoritmusának és részecskeraj-optimalizálásának nem kellenek
+deriváltak, de jellemzően több száz kiértékelést igényelnek. \Azr{ch:doe}.~fejezet válaszfelületei
+hatékonyak, de feltételezik, hogy a vizsgált tartomány már ismert, és elég kicsi egy másodfokú modellhez.
+
+Ezt a rést az \emph{adatvezérelt optimalizálás} tölti ki. Az eddigi összes kiértékelésből a célfüggvény
+olcsó \emph{helyettesítő modelljét} építjük fel, és a helyettesítő modell dönti el, hol értékeljünk ki
+legközelebb. A \emph{bayesi optimalizálás} (Bayesian optimisation, BO) ennek a gondolatnak a
+legsikeresebb formája. Valószínűségi helyettesítő modellt használ, amely nemcsak egy értéket, hanem annak
+bizonytalanságát is előre jelzi, valamint egy \emph{beszerzési függvényt} (acquisition function), amely
+mindkettő felhasználásával választja ki a következő kísérletet. A BO ma a gépi tanulási modellek
+hangolásának szokásos eszköze, és egyre gyakrabban használják reakcióoptimalizálásra,
+folyamatfejlesztésre és szimulátoralapú tervezésre.
+
+\section{Helyettesítő modellek}\label{sec:bo-surrogates}
+
+A helyettesítő modell a drága $f(\vect x)$ függvény olcsó $\hat f(\vect x)$ közelítése, amelyet az
+$\{(\vect x_i, y_i)\}_{i=1}^n$ adatokra illesztünk. Három családja elterjedt.
+\begin{description}
+  \item[Polinomok] \Azr{ch:doe}.~fejezet másodfokú válaszfelületei. Olcsók, értelmezhetők és kevés
+        paraméterük van, de csak lokálisan érvényesek.
+  \item[Radiális bázisfüggvények] $\hat f(\vect x) = \sum_i w_i\,\phi(\lVert\vect x - \vect x_i\rVert)$.
+        Interpolálják az adatokat és rugalmasak, de nem adnak bizonytalansági mértéket.
+  \item[Gauss-folyamatok] Rugalmas, nemparaméteres modell, amely prediktív eloszlást ad vissza. A BO-ban
+        ez a szokásos választás.
+\end{description}
+Neurális hálókat és döntésifa-együtteseket is használnak, főként akkor, ha sokkal több adat áll
+rendelkezésre.
+
+\subsection{Gauss-folyamat regresszió}
+
+A Gauss-folyamat (Gaussian process, GP) függvények feletti valószínűségi eloszlás. Egy várhatóérték-függvény,
+itt egy konstans, és egy \emph{kovarianciafüggvény} vagy kernel, $k(\vect x, \vect x')$ határozza meg,
+amely azt adja meg, mennyire erősen korrelálnak a függvényértékek két pontban. A bemenetenként egy
+$\ell_d$ hosszskálát tartalmazó Mat\'ern 5/2 kernel,
+\begin{equation}
+  k(\vect x, \vect x') = s^2\left(1 + \sqrt5\,\rho + \tfrac53\rho^2\right)e^{-\sqrt5\rho},
+  \qquad \rho^2 = \sum_d \frac{(x_d - x'_d)^2}{\ell_d^2},
+\end{equation}
+a szokásos választás. Sima, de nem irreálisan sima függvényeket állít elő. A hosszú hosszskála azt
+jelenti, hogy a válasz az adott irányban lassan változik. A mérési zajt úgy modellezzük, hogy a
+kovarianciamátrix főátlójához $\sigma_n^2$-et adunk.
+
+Az $\mat X$ pontokban mért $\vect y$ adatok ismeretében a GP előrejelzése egy új $\vect x$ pontban normális
+eloszlású, várható értéke és varianciája
+\begin{align}
+  \mu(\vect x) &= \vect k(\vect x)\T\left(\mat K + \sigma_n^2\mat I\right)^{-1}\vect y, \\
+  \sigma^2(\vect x) &= k(\vect x,\vect x) - \vect k(\vect x)\T\left(\mat K + \sigma_n^2\mat I\right)^{-1}\vect k(\vect x),
+\end{align}
+ahol $\mat K_{ij} = k(\vect x_i, \vect x_j)$ és $\vect k(\vect x)_i = k(\vect x, \vect x_i)$ (az
+egyszerűség kedvéért a konstans várható értéket nullának vesszük). Az $s$, $\ell_d$ és $\sigma_n$
+hiperparamétereket az adatok marginális likelihoodjának maximalizálásával becsüljük. Az adatok közelében a
+$\sigma(\vect x)$ bizonytalanság kicsi, tőlük távol visszatér az $s$ a priori szintre. Pythonban a teljes
+modell néhány sor a scikit-learn segítségével:
+\begin{lstlisting}
+from sklearn.gaussian_process import GaussianProcessRegressor
+from sklearn.gaussian_process.kernels import ConstantKernel, Matern, WhiteKernel
+kernel = ConstantKernel() * Matern(length_scale=[0.3, 0.3, 0.3], nu=2.5) + WhiteKernel()
+gp = GaussianProcessRegressor(kernel, normalize_y=True).fit(U, y)
+mu, sd = gp.predict(U_new, return_std=True)
+\end{lstlisting}
+A bemeneteket az egységkockára skálázzuk, ugyanazért, amiért \azr{ch:doe}.~fejezetben kódolt változókat
+használtunk.
+
+\section{Beszerzési függvények}\label{sec:bo-acquisition}
+
+Az $a(\vect x)$ beszerzési függvény a GP előrejelzése alapján pontozza az összes jelölt kísérletet.
+Kiértékelése olcsó, így alaposan maximalizálható, például többindítású gradiensmódszerrel. Két célt kell
+egyensúlyba hoznia: a \emph{kiaknázást} (exploitation), vagyis a mintavételt ott, ahol $\mu(\vect x)$
+nagy, és a \emph{felfedezést} (exploration), vagyis a mintavételt ott, ahol $\sigma(\vect x)$ nagy, mert
+ott rejtőzhet az optimum.
+
+\paragraph{Várható javulás (expected improvement, EI).} Legyen $y^*$ az eddig talált legjobb érték. Egy új
+megfigyelés javulása $\max(0, f(\vect x) - y^*)$; ennek várható értéke a GP szerint zárt alakban
+\begin{equation}
+  \mathrm{EI}(\vect x) = \left(\mu - y^* - \xi\right)\Phi(z) + \sigma\,\varphi(z),
+  \qquad z = \frac{\mu - y^* - \xi}{\sigma},
+  \label{eq:bo-ei}
+\end{equation}
+ahol $\Phi$ és $\varphi$ a standard normális eloszlásfüggvény és sűrűségfüggvény, $\xi\ge0$ pedig egy kis
+ráhagyás, amely a felfedezést ösztönzi. Az első tag a nagy várható értéket, a második a nagy
+bizonytalanságot jutalmazza. Zajos adatok esetén $y^*$-nak célszerűbb a kiértékelt pontokban
+\emph{előre jelzett} legjobb értéket venni, mint a legjobb zajos megfigyelést.
+
+\paragraph{Felső konfidenciakorlát (upper confidence bound, UCB).}
+$\mathrm{UCB}(\vect x) = \mu(\vect x) + \beta\,\sigma(\vect x)$, $f$ optimista becslése. A $\beta$
+paraméter kifejezetten beállítja az egyensúlyt: kis $\beta$ kiaknáz, nagy $\beta$ felfedez.
+
+\paragraph{Javulás valószínűsége (probability of improvement, PI).} $\Phi(z)$ annak valószínűsége, hogy
+egy új pont felülmúlja $y^*$-ot. Figyelmen kívül hagyja a javulás nagyságát, és hajlamos a túlzott
+kiaknázásra.
+
+\begin{example}[Bayesi optimalizálás egy dimenzióban][ex:bo-1d]
+Tekintsük \azr{ch:doe}.~fejezet CSTR-jének $\Phi$ fedezetét csak a tartózkodási idő függvényeként,
+$T=\SI{340}{K}$ és $r = 1{,}25$ mellett, a széles $\tau\in[2, 40]\,\si{min}$ tartományban.
+\Azr{fig:bo-1d}.~ábra három iterációt mutat három kísérletből kiindulva. Itt a kernel hiperparamétereit
+rögzítjük, mert három pont nem határozza meg őket. A kezdeti kísérletek \SIlist{3.9;21;38.1}{min}-nél
+vannak. Az 1.~iterációban a GP az adatok között mindenhol bizonytalan, és az EI \SI{13.2}{min}-nél a
+legnagyobb, a legjobb megfigyelés és egy nagy bizonytalanságú tartomány között. A 2.~iterációban az EI
+\SI{10.9}{min}-t javasol, az új legjobb pont másik oldalát ellenőrizve, a 3.~iterációban pedig
+\SI{14.5}{min}-t, közel a nagyjából \SI{13}{min}-nél lévő valódi optimumhoz. Az EI \SI{30}{min} körüli
+másodlagos csúcsa felfedezés: a GP ott még bizonytalan.
+\end{example}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\textwidth]{ch13/gp_ei_1d.pdf}
+  \caption{A bayesi optimalizálás három iterációja egy dimenzióban. Fent: valódi függvény (szaggatott),
+  a GP várható értéke és $\pm2\sigma$ sávja, kísérletek (pontok). Lent: várható javulás; a függőleges
+  vonal a következő kísérletet jelöli.}
+  \label{fig:bo-1d}
+\end{figure}
+
+\section{A bayesi optimalizálási ciklus}\label{sec:bo-loop}
+
+A teljes algoritmus rövid.
+\begin{enumerate}
+  \item Értékeljünk ki egy $n_0$ pontos kezdeti, térkitöltő tervet, például latin hiperkockát
+        (\ref{sec:doe-spacefilling}.~szakasz).
+  \item Illesszük a GP-t a hiperparamétereivel együtt az összes adatra.
+  \item Maximalizáljuk a beszerzési függvényt a tervezési térben.
+  \item Értékeljük ki $f$-et a maximumhelyen, és adjuk hozzá az eredményt az adatokhoz.
+  \item Ismételjük a 2.~lépéstől, amíg a keret el nem fogy. A kiértékelt pontok közül a legjobb előre
+        jelzett várható értékűt javasoljuk.
+\end{enumerate}
+Egy GP illesztése $\mathcal O(n^3)$ műveletet igényel. Ez a drága feladatokra jellemző néhány tíz vagy
+száz pontnál elhanyagolható, de az egyszerű GP-ket néhány ezer pontra korlátozza. A kezdeti terv
+ökölszabálya $d$ dimenzióban $n_0\approx 2d$--$5d$ pont, így a keret nagy része az adaptív mintavételre
+marad (\ref{exr:bo-ninit}.~feladat). \Azr{fig:bo-loop}.~ábra összefoglalja a ciklust.
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[font=\small, node distance=0.55cm and 1.2cm]
+  \node[blk] (init) {kezdeti terv\\ (latin hiperkocka, $n_0$ futtatás)};
+  \node[blk, right=of init] (gp) {GP helyettesítő modell\\ illesztése: $\mu(\vect x)$, $\sigma(\vect x)$};
+  \node[blk, right=of gp] (acq) {beszerzési függvény\\ maximalizálása: $a(\vect x)$, pl.\ EI};
+  \node[blk, below=of acq, fill=orange!12] (exp) {drága kísérlet\\ vagy szimuláció: $f(\vect x_{n+1})$};
+  \node[blk, below=of gp] (data) {$(\vect x_{n+1}, y_{n+1})$\\ hozzáadása az adatokhoz};
+  \node[blk, left=of data, fill=green!10] (rec) {elfogyott a keret: a legjobb\\ előre jelzett pont javaslata};
+  \draw[arr] (init) -- (gp); \draw[arr] (gp) -- (acq); \draw[arr] (acq) -- (exp);
+  \draw[arr] (exp) -- (data); \draw[arr] (data) -- (gp); \draw[arr, dashed] (data) -- (rec);
+\end{tikzpicture}
+\caption{A bayesi optimalizálási ciklus. Csak a narancssárga doboz drága, minden más másodpercekig
+tart.}
+\label{fig:bo-loop}
+\end{figure}
+
+
+\begin{example}[BO, véletlen keresés és részecskeraj-optimalizálás][ex:bo-benchmark]
+A CSTR fedezetét maximalizáljuk a széles $\tau\in[2,40]\,\si{min}$, $T\in[310,370]\,\si{K}$ és
+$r\in[0{,}8; 2{,}5]$ tartományban, $\sigma = 0{,}01$ mérési zajjal és 30 kísérletes kerettel.
+\Azr{ch:doe}.~fejezettől eltérően nem használunk előzetes ismeretet egy jó tartományról. Három módszert
+hasonlítunk össze, mindegyiket 10 véletlenszám-maggal megismételve:
+\begin{itemize}
+  \item BO EI-vel, 8 kezdeti latin hiperkocka ponttal és 22 adaptív ponttal;
+  \item véletlen keresés, 30 egyenletes eloszlású ponttal;
+  \item részecskeraj-optimalizálás (\ref{ch:global}.~fejezet), 6 részecske 5 generáción át.
+\end{itemize}
+Minden kísérlet után feljegyezzük annak a pontnak a valódi fedezetét, amelyet egy kísérletező javasolna,
+vagyis az eddigi legjobb megfigyelt értékűét. Az eredményt \azr{fig:bo-convergence}.~ábra és
+\azr{tab:bo-benchmark}.~táblázat mutatja.
+
+Az első 10--20 kísérletben a három módszer hasonló. A fedezetfelületnek a jó üzemi pontokból álló hosszú
+gerince van (\ref{fig:doe-contours}.~ábra), így gyakran még a véletlen pontok is a közelébe esnek. A keret
+utolsó harmadában a BO előretör: kísérleteit a gerinc mentén koncentrálja, és a valódi optimum 98,7\,\%-os
+mediánját éri el, szemben a másik két módszer nagyjából 95\,\%-ával. A BO a legmegbízhatóbb is. Tíz
+futtatásából a legrosszabb $0{,}259$-et ér el, a legrosszabb részecskeraj-futtatás $0{,}229$-et. Csak 30
+kiértékeléssel a részecskerajnak mindössze öt generációra jutott ideje, ami túl kevés a konvergenciához.
+\end{example}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.75\textwidth]{ch13/convergence.pdf}
+  \caption{A javasolt pont valódi fedezete a kísérletek számának függvényében: medián (vonal) és
+  interkvartilis terjedelem (sáv) 10 ismétlésre. A pontozott vonal a BO kezdeti tervének végét jelöli.}
+  \label{fig:bo-convergence}
+\end{figure}
+
+\begin{table}[ht]
+\centering
+\caption{Összehasonlítás a CSTR fedezetén (10 ismétlés, 30 kísérletes keret). A valódi optimum
+$\Phi^* = 0{,}278$.}
+\label{tab:bo-benchmark}
+\begin{tabular}{lccccc}
+\toprule
+ & \multicolumn{3}{c}{Medián $n$ kísérlet után} & Legrosszabb & Medián \\
+\cmidrule(lr){2-4}
+Módszer & 10 & 20 & 30 & 30 után & $\Phi^*$ \%-ában \\
+\midrule
+Bayesi optimalizálás & 0,255 & 0,264 & 0,275 & 0,259 & 98,7 \\
+Véletlen keresés & 0,258 & 0,264 & 0,264 & 0,246 & 95,0 \\
+Részecskeraj & 0,251 & 0,262 & 0,262 & 0,229 & 94,3 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\Azr{fig:bo-surrogate}.~ábra egy BO-futtatás GP-jét mutatja 30 kísérlet után. A helyettesítő modell ott
+pontos, ahol számít, az optimum körül és a gerinc mentén, máshol durva. Ez a kívánt viselkedés: a BO nem a
+teljes függvényt próbálja megtanulni, csak azt, hol van a maximuma. A javasolt pont,
+$\tau=\SI{13.2}{min}$, $T=\SI{342}{K}$, $r=1{,}05$, valódi fedezete $0{,}275$.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\textwidth]{ch13/gp_surrogate.pdf}
+  \caption{Balra: a GP várható értéke 30 kísérlet után, a kezdeti latin hiperkockával (fehér) és a BO
+  javaslataival (piros), a $\tau$--$T$ síkra vetítve $r=1{,}05$ mellett. Jobbra: a valódi fedezet; a
+  csillag a valódi optimumot jelöli.}
+  \label{fig:bo-surrogate}
+\end{figure}
+
+\begin{keypoint}
+A bayesi optimalizálás akkor éri meg, ha a kiértékelések drágák és a keret kicsi. A célfüggvényt csak ott
+tanulja meg, ahol az optimum valószínűleg van. A módszereket a javasolt pont minőségével hasonlítsuk össze
+rögzített számú kiértékelés után, több ismétlésen keresztül, és soha ne egyetlen szerencsés futtatás
+alapján.
+\end{keypoint}
+
+\section{Korlátozások, több célfüggvény és párhuzamos kísérletek}\label{sec:bo-extensions}
+
+\paragraph{Korlátozások.} A termék tisztasága, a szelektivitás vagy a biztonsági határértékek gyakran
+maguk is a drága kísérlet kimenetei. Minden ilyen $g(\vect x)\ge 0$ korlátozás saját GP-t kap, és a
+beszerzési függvényt megszorozzuk a \emph{megengedettség} előre jelzett \emph{valószínűségével}:
+$\mathrm{EI}(\vect x)\,\Pr[g(\vect x)\ge0]$. Az olcsó és ismert korlátozásokat, például a korlátokat vagy a
+bemenetekre vonatkozó lineáris határokat, egyszerűen a beszerzési függvény maximalizálásakor írjuk elő.
+
+\paragraph{Több célfüggvény.} A kitermelés és a reaktortérfogat, vagy a tisztaság és az energiaigény
+tipikus kompromisszumok. A cél ilyenkor egy Pareto-front, ahogy \azr{ch:global}.~fejezetben. A
+többcélú BO célfüggvényenként egy GP-t és olyan beszerzési függvényeket használ, mint a várható
+hipertérfogat-javulás, amely azt méri, mennyivel növelné egy új pont az aktuális front által dominált
+területet. A BoTorch- és az Optuna-könyvtár ezeket a módszereket használatra készen tartalmazza.
+\Azr{ch:sim}.~fejezet Aspen Plus-oszlopoptimalizáló szkriptjei, amelyek az Optuna NSGA-II mintavételezőjét
+használják, egyetlen sor megváltoztatásával BO-mintavételezőre állíthatók át.
+
+\paragraph{Párhuzamos kísérletek.} A laboratóriumok gyakran egyszerre több reaktort működtetnek, a
+szimulációk pedig több processzormagon futhatnak. A kötegelt beszerzési függvények egyszerre $q$ pontot
+javasolnak, például úgy, hogy minden javaslatot ,,képzelt'' megfigyelésként hozzáadnak, mielőtt a
+következőt kiválasztanák.
+
+\paragraph{Mikor ne használjunk BO-t?} Ha a kiértékelések olcsók, a gradiensalapú vagy populációs
+módszerek egyszerűbbek és jobban skálázódnak. Ha megbízható mechanisztikus modell áll rendelkezésre, a
+modellalapú optimalizálás (\ref{ch:nlp}.~fejezet) és a modellalapú kísérlettervezés
+(\ref{ch:mbdoe}.~fejezet) hatékonyabban használja ki ezt a tudást. Nagyjából 20 dimenzió felett az
+egyszerű GP-alapú BO nehézkessé válik. A BO a középmezőnyben a legerősebb: néhány folytonos vagy egész
+értékű döntési változó, egy költséges feketedoboz és néhány tíz kiértékelésnyi keret.
+
+\section{Feladatok megoldással}\label{sec:bo-exercises}
+
+\begin{exercise}[UCB és a felfedezési paraméter][exr:bo-ucb]
+Cserélje le az EI-t UCB-re, és hasonlítsa össze a $\beta = 0{,}5$, $2$ és $5$ értéket
+\azr{ex:bo-benchmark}.~példa összehasonlításában! Magyarázza meg a különbségeket a felfedezés és a
+kiaknázás fogalmával!
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} Futtassuk ugyanazt az összehasonlítást (8 kezdeti pont, 30-as keret, 10 mag,
+azonos zaj) $a(\vect x) = \mu + \beta\sigma$ beszerzési függvénnyel, és jegyezzük fel a javasolt pont
+valódi fedezetét.
+\solstep{Számítás}
+\begin{center}
+\begin{tabular}{lcccc}
+\toprule
+beszerzési függvény & medián 20 után & medián 30 után & legrosszabb 30 után & $\Phi^*$ \%-ában \\
+\midrule
+EI & 0,264 & 0,275 & 0,259 & 98,7 \\
+UCB, $\beta = 0{,}5$ & 0,264 & 0,270 & 0,255 & 97,1 \\
+UCB, $\beta = 2$ & 0,265 & 0,274 & 0,262 & 98,6 \\
+UCB, $\beta = 5$ & 0,255 & 0,266 & 0,238 & 95,6 \\
+\bottomrule
+\end{tabular}
+\end{center}
+\solstep{Eredmény} A $\beta = 2$ értékű UCB az EI-hez hasonlóan teljesít. $\beta = 0{,}5$ kissé
+rosszabb, $\beta = 5$ pedig egyértelműen rosszabb és kevésbé megbízható (\ref{fig:bo-ucb}.~ábra).
+\solstep{Értelmezés} $\beta = 5$ esetén a bizonytalanság uralja a pontszámot, így a módszer a széles doboz
+feltáratlan sarkaiból vesz mintát ahelyett, hogy a gerinc mentén finomítana. Mediánja a 10. és a 20.
+kísérlet között nem javul. $\beta = 0{,}5$ esetén túl korán bízik a várható értékben, és az első jó pont
+körül finomít, amely néha nem a gerinc legjobb részén van. Az EI a kettőt automatikusan egyensúlyozza,
+mert $\sigma\varphi(z)$ felfedezési tagja elhalványul ott, ahol a várható érték egyértelműen rosszabb az
+eddigi legjobb megoldásnál. 30-as keretnél a mérsékelt felfedezés optimális; nagyobb keretnél egy
+nagyobb $\beta$-nak lenne ideje megtérülni.
+\end{solution}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.65\textwidth]{ch13/ucb_beta.pdf}
+  \caption{A javasolt pont valódi fedezetének mediánja 10 ismétlésre, EI és háromféle $\beta$ értékű UCB
+  esetén. Pontozott vonal: a kezdeti terv vége és a valódi optimum.}
+  \label{fig:bo-ucb}
+\end{figure}
+
+\begin{exercise}[A kezdeti terv mérete][exr:bo-ninit]
+Tartsa a keretet 30-on, és változtassa a kezdeti terv méretét: $n_0 = 4$, $8$, $16$! Mi a legjobb
+megosztás a térkitöltő és az adaptív kísérletek között?
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} Ismételjük meg az EI-összehasonlítást 4, 8 és 16 pontos latin hiperkockával, amelyet
+26, 22, illetve 14 adaptív pont követ.
+\solstep{Számítás} 30 kísérlet után a mediánok 0,276, 0,275 és 0,275, a legrosszabb futtatások 0,264-et,
+0,259-et és 0,257-et érnek el (\ref{fig:bo-ninit}.~ábra). 10 kísérlet után az $n_0 = 8$ terv vezet
+(0,255, szemben az $n_0 = 4$ terv 0,243-ával); 20 után az $n_0 = 4$ terv van elöl.
+\solstep{Eredmény} Ebben a háromdimenziós feladatban a végeredmény alig függ $n_0$-tól $1{,}3d$ és $5d$
+között. A kis kezdeti terv a végén kissé jobb, a közepes korán.
+\solstep{Értelmezés} A GP-nek néhány pontra van szüksége ahhoz, hogy értelmes hosszskálákat tanuljon;
+mindössze 4 ponttal az első javaslatok részben véletlenszerűek, ezért indul lassan az $n_0 = 4$ terv. Ha a
+modell már elfogadható, minden adaptív pont többet ér egy térkitöltőnél, így a kisebb kezdeti terv több
+keretet hagy a hasznos részre. A nagy kezdeti terv olyan tartományokban pazarol futtatásokat, amelyeket a
+BO soha nem keresne fel. Az $n_0\approx2d$--$3d$ ökölszabály jó kompromisszum. Ha a keret bármikor
+megszakadhat, egy kissé nagyobb $n_0$ biztonságosabb korai eredményt ad.
+\end{solution}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.65\textwidth]{ch13/n_init.pdf}
+  \caption{A javaslat valódi fedezetének mediánja a kezdeti terv három méretére. A függőleges pontozott
+  vonalak az egyes kezdeti tervek végét jelölik.}
+  \label{fig:bo-ninit}
+\end{figure}
+
+\begin{exercise}[Szelektivitási korlátozás][exr:bo-constr]
+Írjon elő legalább $0{,}85$-ös C-szelektivitást (\texttt{CSTRModel.selectivity\_C})! Modellezze a
+korlátozást egy második GP-vel, és használjon korlátozott EI-t!
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} Minden kísérlet a fedezetet és a szelektivitást is méri, 0,01-es zajjal. Mindkettőre
+egy-egy GP-t illesztünk. $\mathrm{EI}(\vect x)\,\Pr[S_C(\vect x)\ge0{,}85]$-öt maximalizáljuk, ahol az
+eddigi legjobb megoldás a megengedettnek előre jelzett pontok közül a legjobb előre jelzett fedezet. A
+végén a megengedettnek előre jelzett kiértékelt pontok közül a legjobb előre jelzett fedezetűt javasoljuk.
+Viszonyításként a valódi korlátozott optimum (SLSQP a modellen) $\tau = \SI{14.4}{min}$,
+$T = \SI{334.9}{K}$, $r = 1{,}28$, 0,272-es fedezettel.
+\solstep{Számítás} 10 ismétlésre a javaslatok valódi fedezetének mediánja 0,268, a korlátozott optimum
+98,6\,\%-a, a legrosszabb 0,254. Futtatásonként a 30 kísérletből 5--9 nem megengedett. Két javaslat valódi
+szelektivitása 0,849, illetve 0,850, éppen a határ alatt.
+\solstep{Eredmény} A korlátozott BO majdnem olyan jól találja meg a korlátozott optimumot, ahogy a
+korlátozás nélküli feladatot megoldotta, de a kísérletek nagyjából negyede megsérti az előírást.
+\solstep{Értelmezés} A nem megengedett kísérletek annak az ára, hogy megtanuljuk, hol húzódik a határ, és
+többségük közel van hozzá. Az optimum a korlátozáson fekszik, így a javaslatok a határra kerülnek, és
+zajos korlátozás esetén némelyik a zaj töredékével alá esik. A gyakorlatban a korlátozást nagyjából egy
+zajszórással szigorítjuk (itt $S_C\ge0{,}86$), vagy a végső javaslathoz nagy, például 95\,\%-os
+megengedettségi valószínűséget követelünk meg. Ha a nem megengedett kísérletek nemcsak pazarlók, hanem
+veszélyesek is, a megengedettség valószínűségét a keresés során is szigorú korlátozásként kell előírni.
+\end{solution}
+
+\begin{exercise}[Két célfüggvény][exr:bo-mo]
+Optimalizálja a kitermelést és a tartózkodási időt mint két célfüggvényt, és ábrázolja a Pareto-frontot!
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} A ParEGO-t használjuk, a legegyszerűbb többcélú BO-módszert. Minden iterációban
+húzzunk egy véletlen $\lambda\in[0,1]$ súlyt, a normált célfüggvényeket ($-Y_C$ és $\tau$, mindkettőt
+minimalizálva) vonjuk össze a kiterjesztett Csebisev-skalarizációval,
+$\max_j w_j\tilde f_j + 0{,}05\sum_jw_j\tilde f_j$, illesszünk rá GP-t, és maximalizáljuk az EI-t.
+Változók: $\tau\in[1,40]$~min és $T\in[320,370]$~K, $r = 1{,}2$ mellett, 6 kezdeti pont és 30-as keret.
+Az Optuna többcélú mintavételezői vagy a BoTorch várható hipertérfogat-javulása közvetlenül behelyettesíthető
+alternatívák.
+\solstep{Számítás} A 30 kiértékelésből 15 nem dominált. Ezek $\tau = 1$-től \SI{33}{min}-ig terjednek, és
+\azr{ex:glob-pareto}.~példa valódi frontjától való elmaradásuk mediánja kitermelésben 0,003. A legnagyobb
+rés, 0,038, nagyjából \SI{4}{min}-nél van, ahová nem került pont (\ref{fig:bo-parego}.~ábra).
+\solstep{Eredmény} 30 kiértékeléssel a BO a teljes frontot szorosan közelíti, egy ritkán mintavételezett
+szakasz kivételével.
+\solstep{Értelmezés} Minden véletlen súly más kérdést tesz fel: ,,mi a legjobb terv, ha ennyire fontos
+számomra a reaktor mérete?'' Sok iteráció során a válaszok lefedik a frontot. \Azr{ch:global}.~fejezet
+determinisztikus $\varepsilon$-korlát módszerének több száz modellkiértékelésre volt szüksége ugyanennek a
+görbének a felrajzolásához, ami egy modellnél megengedhető, kísérleteknél azonban nem. A front lapos felső
+része, nagyjából \SI{20}{min} felett, ismét a legfontosabb mérnöki üzenet: a nagy reaktorokkal alig nyerünk
+többlet-kitermelést.
+\end{solution}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.65\textwidth]{ch13/parego.pdf}
+  \caption{A kitermelés--tartózkodási idő Pareto-front 30 ParEGO-kiértékelésből (piros), a valódi
+  fronttal (fekete) összevetve. Szürke: dominált kiértékelések.}
+  \label{fig:bo-parego}
+\end{figure}
+
+\begin{exercise}[BO vagy válaszfelületek?][exr:bo-vs-rsm]
+Hasonlítsa össze a 30 kísérletes BO-eredményt \azr{ex:doe-ccd}.~példa 20 futtatásos válaszfelület-vizsgálatával!
+Mikor melyik megközelítést választaná?
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} A két vizsgálatot a kiinduló ismeretek, a futtatások száma és a javaslat valódi
+fedezete alapján hasonlítjuk össze.
+\solstep{Számítás} A CCD 20 futtatást használt egy, az üzem aktuális munkapontja körül választott dobozban,
+és 0,268 valódi fedezetű pontot javasolt (az optimum 96\,\%-a). A BO-nak nem volt előzetes tartománya,
+térfogatban nagyjából 30-szor nagyobb dobozban keresett, és 20 kísérlet után 0,264-es, 30 után 0,275-ös
+(98,7\,\%) mediánt ért el.
+\solstep{Eredmény} Ugyanannyi futtatással mindkettő nagyjából 95--96\,\%-ot ér el. A BO több futtatással
+tovább jut, és nincs szüksége előzetes tartományra; az RSM olvasható és értelmezhető illesztett modellt ad.
+\solstep{Értelmezés} Az RSM-et válasszuk, ha egy jó üzemi tartomány ismert, a tényezők kevesek és
+folytonosak, a futtatások blokkban tervezhetők (mint egy félüzemben, ahol a munkapont minden változtatása
+időbe kerül), és hatásokat és kanonikus analízist tartalmazó, értelmezhető modellre van szükség. A BO-t
+válasszuk, ha az ígéretes tartomány ismeretlen, a válaszfelület bonyolultabb lehet egy másodfokúnál, a
+kísérletek egymás után történnek, és a cél az optimum, nem pedig egy modell. A kettő jól kombinálható:
+térkitöltő vagy faktoriális kezdés, BO az optimum megkeresésére, és körülötte egy kis CCD a környezet
+leírására az üzemi mérnökök számára.
+\end{solution}
+
+\begin{exercise}[Egész értékű változók: a BTX-oszlop][exr:bo-btx]
+Alkalmazza a BO-t \azr{ch:sim}.~fejezet BTX-oszlopának tányérszámára és betáplálási tányérjára, a kísérő
+kód oszlopmodelljét használva, ha az Aspen Plus nem áll rendelkezésre! Hogyan kezeli az egész értékű
+változókat?
+\end{exercise}
+\begin{solution}
+\solstep{Megközelítés} Egy folytonos javaslat kerekítése helyett soroljuk fel az összes
+$20\le N\le60$, $4\le N_F\le N-4$ egész számpárt tartalmazó jelölthalmazt, amely nagyjából 1300 tervből
+áll. Illesszük a GP-t a skálázott egész koordinátákra, értékeljük ki az EI-t minden jelöltre, zárjuk ki a
+már szimuláltakat, és válasszuk a legjobbat. A sikertelen szimulációk, amelyekben a tisztaság nem érhető
+el, a legrosszabb megengedett TAC-nál rosszabb értéket kapnak, így a GP megtanulja elkerülni azt a
+tartományt. Keret: 8 véletlen kezdeti terv és összesen 30 szimuláció, 5 ismétlés.
+\solstep{Számítás} Az öt futtatás 459,2, 462,8, 464,5, 468,4 és 468,9~k\$/év TAC-ot talál, a legjobbat
+$N = 39$, $N_F = 22$ mellett. Minden futtatásban 4--6 sikertelen szimuláció van.
+\solstep{Eredmény} 1300 jelöltből 30 szimulációval a BO 0,1--2\,\%-on belül megközelíti a mintakeresés
+által talált legjobb tervet, a 459,0~k\$/év TAC-ú $(38; 22)$-t.
+\solstep{Értelmezés} A jelöltek felsorolása az egész értékű változók legegyszerűbb helyes kezelése, ha
+kevés van belőlük: soha nem javasol nem egész pontot, és soha nem ismétel meg szimulációt. Egy folytonos
+javaslat kerekítése, ahogy \azr{exr:sim-bo}.~feladatban, ismételten ugyanazt az egész tervet javasolhatja,
+és elakadhat. A TAC-felület az optimum közelében lapos, így a futtatások közötti 2\,\%-os szórásnak kevés
+gyakorlati jelentősége van. A sikertelenségek rossz értékként való kódolása pragmatikus választás; ha a
+sikertelenségek gyakoriak, jobb egy külön osztályozó a megengedettségre, ahogy \azr{exr:bo-constr}.~feladatban.
+\end{solution}
+
+\section*{Ajánlott irodalom}
+\addcontentsline{toc}{section}{Ajánlott irodalom}
+A kísérlettervezési háttér \citet{box2005} és \citet{myers2016} művében található; a latin hiperkocka
+kezdeti tervek \citet{mckay1979} munkájára vezethetők vissza. A scikit-learn (Gauss-folyamatok), a BoTorch
+és az Optuna dokumentációja gyakorlati útmutatást ad a kernelekről, a beszerzési függvényekről és a többcélú
+mintavételezőkről.
