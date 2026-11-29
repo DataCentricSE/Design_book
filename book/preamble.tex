@@ -59,13 +59,20 @@
 \providecommand{\lblSolution}{Solution}
 \providecommand{\lblDraft}{Draft status}
 \providecommand{\lblSource}{Source material}
+\providecommand{\lblCode}{Code}
+\providecommand{\lblOpenFile}{open this chapter's code on GitHub}
 
 % ---------------------------------------------------------------- boxes
 \newtcolorbox{objectives}{colback=MidnightBlue!5,colframe=MidnightBlue!70,
   title=\lblObjectives,fonttitle=\bfseries,breakable}
+% Code repository; \begin{notebook}{<path in the repository>} links to the file on GitHub.
+\newcommand{\repourl}{https://github.com/DataCentricSE/Design_book}
+\newcommand{\reponame}{github.com/DataCentricSE/Design\_book}
 \newtcolorbox{notebook}[1]{colback=ForestGreen!5,colframe=ForestGreen!70,
   title=\lblNotebook,fonttitle=\bfseries,breakable,
-  after title={\hfill\texttt{#1}}}
+  after title={\hfill\href{\repourl/blob/main/\detokenize{#1}}{\texttt{\detokenize{#1}}}},
+  before upper={\noindent\textbf{\lblCode:} \href{\repourl}{\texttt{\reponame}}%
+    \ \textbullet\ \href{\repourl/blob/main/\detokenize{#1}}{\lblOpenFile}\par\smallskip}}
 \newtcolorbox{keypoint}{colback=Goldenrod!8,colframe=Goldenrod!80!black,
   title=\lblKeypoint,fonttitle=\bfseries,breakable}
 % usage: \begin{example}[title][label]
