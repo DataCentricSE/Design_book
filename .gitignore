@@ -11,6 +11,7 @@
 *.lof
 *.lot
 main.pdf
+main_hu.pdf
 # Python
 __pycache__/
 *.pyc
