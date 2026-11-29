@@ -891,7 +891,7 @@ Regret: $R_{ij} = \max_kV_{kj} - V_{ij}$, the loss against the best decision for
 Minimax regret (Savage): $\min_i\max_jR_{ij}$. Expected value (Bayes): $\max_i\sum_jP(s_j)V_{ij}$
 with $P(s) = (0.2, 0.3, 0.5)$.
 \solstep{Calculation} The column maxima are 4, 5 and $-1$.
-\solstep{Calculation} (a) Regrets: $d_1$: $(4-4, 5-4, -1+2) = (0, 1, 1)$; $d_2$: $(4, 2, 0)$;
+(a) Regrets: $d_1$: $(4-4, 5-4, -1+2) = (0, 1, 1)$; $d_2$: $(4, 2, 0)$;
 $d_3$: $(3, 0, 2)$. The largest regrets are 1, 4 and 3, so minimax regret chooses $d_1$.
 (b) $E[V(d_1)] = 0.2\cdot4 + 0.3\cdot4 + 0.5\cdot(-2) = 1.0$,
 $E[V(d_2)] = 0 + 0.9 - 0.5 = 0.4$, $E[V(d_3)] = 0.2 + 1.5 - 1.5 = 0.2$.
@@ -899,8 +899,10 @@ $E[V(d_2)] = 0 + 0.9 - 0.5 = 0.4$, $E[V(d_3)] = 0.2 + 1.5 - 1.5 = 0.2$.
 situation $s_3$ is the most probable.
 \solstep{Interpretation} $d_1$ is a robust decision: it is never far from the best decision in any
 situation (maximum regret 1). Its worst case ($-2$) is worse than that of $d_2$, so a strongly
-risk-averse company using maximin would still prefer $d_2$. The notebook shows that $d_1$ remains
-the expected-value choice until $P(s_3)$ exceeds about 0.75.
+risk-averse company using maximin would still prefer $d_2$. If $P(s_3)$ grows while $s_1$ and $s_2$
+keep the $2:3$ ratio of this exercise, $E[V(d_1)] = 4 - 6P(s_3)$ and $E[V(d_2)] = 1.8 - 2.8P(s_3)$,
+so $d_1$ remains the expected-value choice up to $P(s_3) = 2.2/3.2 \approx 0.69$, after which $d_2$
+takes over. With the $5:3$ ratio of the chapter, as in the notebook, the switch is at about 0.74.
 \end{solution}
 
 \begin{exercise}[Hierarchical design of an ethanol plant][exr:intro-ethanol]
@@ -932,6 +934,9 @@ compressor, and a purge removes the methane. Excess water is recycled as liquid
 into a gas (ethylene, methane), which goes to the recycle and purge, and a liquid (water, ethanol,
 ether). The liquid is separated by distillation: an ether column, then an ethanol--water column
 that gives the azeotrope; water is recycled.
+\solstep{Result} The process is continuous, with a gas recycle and purge, a liquid water recycle,
+and an ether and an ethanol--water column. $EP_2 = 20.56$~\euro/kmol of ethylene, about
+0.47~\euro/kg of ethanol.
 \solstep{Interpretation} $EP_2$ is clearly positive, so the alternative is worth developing. It is,
 however, only an upper bound: every further level subtracts costs (compressor, purge losses of
 ethylene, columns, steam), and the low conversion per pass makes the recycle compressor and the
@@ -985,6 +990,9 @@ distillation, extraction, adsorption, membrane), whether to treat the water at t
 the end of the pipe, and whether to reduce the loss in the process itself. The other options at
 each decision form the alternatives; the later decisions (column type, heat integration) are
 listed as future decision points.
+\solstep{Result} A well-defined task: minimum total annual cost, subject to the discharge limit,
+from the measured waste-water data, over a stated set of alternatives that includes reducing the
+loss at the source.
 \solstep{Interpretation} The vague request has become an optimisation problem with an objective,
 constraints, given data and a defined set of alternatives, which can be screened with the
 synthesis--analysis--evaluation cycle. The most important step is often the fourth: the
@@ -1011,8 +1019,10 @@ still \SI{35}{m^3}. The heuristic is a fair approximation of the volume, but wit
 fixed costs per vessel the cost optimum is only two tanks.
 \solstep{(b)} The BTX study of \cref{ch:sim} confirms the heuristic: the direct sequence is 13\,\%
 cheaper, because the indirect sequence evaporates most of the feed in its first column.
-\solstep{(c)} The same study finds an optimal reflux ratio of $1.05R_{\min}$ for the first column,
+\solstep{(c)} The same study finds an optimal reflux ratio of $1.07R_{\min}$ for the first column,
 with many stages, at current steam prices.
+\solstep{Result} Heuristic (a) holds for volume but not for cost, (b) is confirmed, and (c) is
+refuted: the optimal reflux ratio is $1.07R_{\min}$, not $1.2$--$1.3R_{\min}$.
 \solstep{Interpretation} Heuristics encode the economics of the time and place they were derived.
 A model replaces them where the prices or the scale differ, and confirms them where the physics
 dominates.
@@ -1029,6 +1039,7 @@ the budget $=$ study cost / project cost; the accuracy is that of the estimate c
 \solstep{Calculation} A preliminary estimate for a 1--5~M\$ project costs 30--60~k\$, so three
 cost 90--180~k\$, i.e. 3--6\,\% of the project budget, and each has an accuracy of about
 $\pm12\,\%$.
+\solstep{Result} 90--180~k\$ for three estimates with an accuracy of about $\pm12\,\%$ each.
 \solstep{Interpretation} If the alternatives differ by less than about 12\,\% in cost, the
 estimates cannot rank them reliably, and the money spent on three preliminary estimates is a large
 fraction of the 5--10\,\% usually available for design. This is the economic argument for

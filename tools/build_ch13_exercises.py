@@ -1,10 +1,10 @@
 from nbtools import Notebook
 
-nb = Notebook("ch13_exercises", "ch13")
+nb = Notebook("ch11_exercises", "ch13")
 nb.md(r"""
 # Bayesian optimisation – solutions of the exercises
 
-Companion to `ch13_bayesian_optimization.ipynb`. The runs are distributed over the CPU cores
+Companion to `ch11_bayesian_optimization.ipynb`. The runs are distributed over the CPU cores
 with `joblib`; one full notebook run takes a few minutes.
 """)
 nb.setup("from joblib import Parallel, delayed\nfrom scipy.optimize import minimize\nfrom scipy.stats import norm, qmc\n"

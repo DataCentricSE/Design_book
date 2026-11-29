@@ -20,8 +20,8 @@ main document on Overleaf).
 | `data/` | Offline simulation data |
 | `tools/` | Notebook builder scripts |
 
-File names keep the original chapter numbering (`chNN`); the chapter numbers in the book follow
-the table below.
+Notebook names follow the printed chapter numbers. The LaTeX sources, figure folders, data files
+and builder scripts keep the original numbering (`chNN`); the table below maps them.
 
 ## Contents
 
@@ -35,11 +35,11 @@ the table below.
 | | 6 | Integer and Mixed-Integer Programming | `ch06_milp` | `ch06_milp.ipynb`, `ch06_exercises.ipynb` |
 | IV Nonlinear, Global and Derivative-Free Optimisation | 7 | Nonlinear Programming | `ch07_nlp` | `ch07_nlp.ipynb`, `ch07_exercises.ipynb` |
 | | 8 | Global and Derivative-Free Optimisation | `ch08_global` | `ch08_global.ipynb`, `ch08_exercises.ipynb` |
-| V Experiments and Data-Driven Optimisation | 9 | Design of Experiments and Response Surfaces | `ch11_doe` | `ch11_design_of_experiments.ipynb`, `ch11_exercises.ipynb` |
-| | 10 | Model-Based Design of Experiments | `ch12_mbdoe` | `ch12_model_based_doe.ipynb`, `ch12_exercises.ipynb` |
-| | 11 | Surrogate Models and Bayesian Optimisation | `ch13_bayesian_optimization` | `ch13_bayesian_optimization.ipynb`, `ch13_exercises.ipynb` |
-| VI Design Applications | 12 | Reactor Design and Kinetic Parameter Estimation | `ch10_reactor_design` | `ch10_reactor_design.ipynb` |
-| | 13 | Simulator-Based Optimisation: Distillation Superstructures | `ch09_simulator_optimization` | `ch09_simulator_optimization.ipynb`, `ch09_exercises.ipynb` |
+| V Experiments and Data-Driven Optimisation | 9 | Design of Experiments and Response Surfaces | `ch11_doe` | `ch09_design_of_experiments.ipynb`, `ch09_exercises.ipynb` |
+| | 10 | Model-Based Design of Experiments | `ch12_mbdoe` | `ch10_model_based_doe.ipynb`, `ch10_exercises.ipynb` |
+| | 11 | Surrogate Models and Bayesian Optimisation | `ch13_bayesian_optimization` | `ch11_bayesian_optimization.ipynb`, `ch11_exercises.ipynb` |
+| VI Design Applications | 12 | Reactor Design and Kinetic Parameter Estimation | `ch10_reactor_design` | `ch12_reactor_design.ipynb` |
+| | 13 | Simulator-Based Optimisation: Distillation Superstructures | `ch09_simulator_optimization` | `ch13_simulator_optimization.ipynb`, `ch13_exercises.ipynb` |
 | Appendix | A | Python for Process Engineers | `appA_python` | `appA_python.ipynb` |
 | | B | Connecting Python to Aspen Plus | `appB_aspen` | `src/designopt/aspen.py` |
 

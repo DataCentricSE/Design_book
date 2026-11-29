@@ -444,8 +444,15 @@ $T = \SI{360}{K}$, $r = 1{,}2$ pontból! Mi történik, és hogyan módosíthat�
   \max\;\Phi(\tau, T, r)\quad\text{f.h.}\quad S_C(\tau, T, r) = \frac{c_C}{c_C + c_D}\ge0{,}95,\\
   1\le\tau\le60,\quad 320\le T\le370,\quad 1\le r\le3,
 \end{gather*}
-a $\Phi = c_C/c_{A0} - 0{,}2(r - 1) - 0{,}005\tau$ fedezettel és \azr{sec:doe-case}.~szakasz
-stacionárius koncentrációival ($c_D = \tau k_2c_C$). Az extrém barrier minden nem megengedett pontban
+a $\Phi = c_C/c_{A0} - 0{,}2(r - 1) - 0{,}005\tau$ fedezettel és a CSTR stacionárius
+koncentrációival (\ref{exr:nlp-scaling}.~feladat), $c_{A0} = 1$~mol/L, $c_{B0} = rc_{A0}$ mellett:
+\begin{gather*}
+  c_{A0} - c_A = \tau k_1c_Ac_B,\qquad c_B = c_{B0} - (c_{A0} - c_A),\qquad
+  c_C = \frac{c_{A0} - c_A}{1 + \tau k_2},\qquad c_D = \tau k_2c_C,\\
+  k_i = k_{i,\mathrm{ref}}\,e^{-\frac{E_i}{R}\left(\frac1T - \frac1{340}\right)},\\
+  k_{1,\mathrm{ref}} = 0{,}10~\text{L/(mol\,min)},\quad k_{2,\mathrm{ref}} = 0{,}02~\text{min}^{-1},\quad
+  E_1 = 50,\ E_2 = 90~\text{kJ/mol}.
+\end{gather*} Az extrém barrier minden nem megengedett pontban
 $+\infty$-re cseréli a célfüggvényt: $f_\Omega(\vect x) = -\Phi(\vect x)$, ha $S_C\ge0{,}95$,
 egyébként $+\infty$. A kétfázisú változat először a $v(\vect x) = \max(0;\ 0{,}95 - S_C)$
 feltételsértést minimalizálja, és az első megengedett pontban megáll (1. fázis), majd innen
@@ -465,7 +472,7 @@ lekérdezési irányokkal 229 kiértékelés után a $(\SI{11.4}{min};\ \SI{325.
 véget 0,199 fedezettel.
 \solstep{Eredmény} Az extrém barrierhez megengedett kezdőpont kell, mert nem tud különbséget tenni
 egy majdnem megengedett és egy reménytelen pont között. A kétfázisú módszer összesen 346
-kiértékeléssel eléri a 0,199-et, a 0,2001-es referenciaértéktől 0,5\,\%-on belül.
+kiértékeléssel eléri a 0,199-et, a 0,2001-es referenciaértéktől kb.\ 0,5\,\%-on belül.
 \solstep{Értelmezés} A barrier minden információt eldob arról, \emph{mennyire} nem megengedett egy
 pont. Az 1. fázis visszaadja ezt az információt. A MADS \emph{progresszív barrierje} ugyanezt
 elegánsabban teszi: elfogadja azokat a nem megengedett pontokat, amelyek feltételsértése csökken, és
@@ -539,8 +546,10 @@ $F(t)$ sebességgel, $D = F/V$ hígítással:
   \dot c_C = r_1 - r_2 - Dc_C,\quad \dot c_D = r_2 - Dc_D,
 \end{gather*}
 $V = 1$~m$^3$, $c_A = 2$~mol/L kezdőállapotból, B, C és D nélkül. Döntési változók: az 1~m$^3$ B
-oldatnak a 10~órás sarzs $N$ egyenlő intervallumában betáplált $w_1,\dots,w_N\ge0$,
-$\sum_jw_j = 1$ hányadai, így a $j$-edik intervallumban $F = w_j\cdot1/(10/N)$~m$^3$/h. A cél C
+oldatnak a 10~órás sarzs $N$ egyenlő intervallumában betáplált $w_1,\dots,w_N$ hányadai,
+$0{,}01\le w_j\le1$ és $\sum_jw_j = 1$. Az összegkorlátot nem adjuk át az optimalizálónak: a
+szimuláció a normált $w_j/\sum_kw_k$ hányadokkal számol, így az automatikusan teljesül,
+és a $j$-edik intervallumban $F = w_j\cdot1/(10/N)$~m$^3$/h. A cél C
 mennyisége a végén: $\max\,n_C = V(10)\,c_C(10)$ [kmol].
 \solstep{Számítás} A differenciálegyenleteket intervallumonként \texttt{solve\_ivp}-vel integráljuk,
 az SLSQP pedig az egyenletes betáplálásból indulva optimalizálja a hányadokat $N = 5$, 10 és 20

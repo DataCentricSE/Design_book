@@ -16,11 +16,11 @@ A fejezet feldolgozása után képes lesz
 \end{itemize}
 \end{objectives}
 
-\begin{notebook}{notebooks/ch11_design_of_experiments.ipynb}
+\begin{notebook}{notebooks/ch09_design_of_experiments.ipynb}
 A fejezet minden számát és ábráját a kísérő notebook állítja elő. A kísérleteket egy szimulált
 reaktoron futtatjuk, így megismételhetők, a terv megváltoztatható, és a következtetések összevethetők a
 valódi válasszal. A fejezet végi feladatok kidolgozott megoldásai és az alábbi OFAT-szemléltetés a
-\texttt{notebooks/ch11\_exercises.ipynb} fájlban vannak.
+\texttt{notebooks/ch09\_exercises.ipynb} fájlban vannak.
 \end{notebook}
 
 \section{Miért tervezzünk kísérleteket?}\label{sec:doe-why}
@@ -549,8 +549,10 @@ Az erő 2 centrumpontnál 2\,\%, 6-nál 42\,\%, 8-nál 62\,\%, 12-nél 79\,\% (\
 $p<0{,}01$ szinten, szemben az eredeti zajnál szükséges 4-gyel.
 \solstep{Értelmezés} $n_C$ növelésével két dolog javul: $\bar y_C$ standard hibája csökken, és az
 $s_C$ tiszta hiba becslése több szabadsági fokot kap, ami csökkenti a kritikus $t$-értéket (egy
-szabadsági foknál 63,7, tizenegynél 3,1). Kis $n_C$-nél a második hatás dominál. A zaj
-megháromszorozása nagyjából megháromszorozza a szükséges kísérletszámot. Egy kísérleti kampány előtt
+szabadsági foknál 63,7, tizenegynél 3,1). Kis $n_C$-nél a második hatás dominál. Itt a zaj
+megháromszorozása a centrumpontok számát háromszorozta (4-ről 12-re), így a teljes terv 12-ről 20
+kísérletre nő. Ez kevesebb, mint amit a variancia alapján várnánk (a variancia kilencszeresére nő),
+mert a faktoriális kísérletek maradnak, és $s_C$ több szabadsági fokával a $t$-érték csökken. Egy kísérleti kampány előtt
 egy ilyen rövid erőszámítás megmutatja, hogy a tervezett terv egyáltalán képes-e megválaszolni a
 kérdést.
 \end{solution}

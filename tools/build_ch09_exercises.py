@@ -1,10 +1,10 @@
 from nbtools import Notebook
 
-nb = Notebook("ch09_exercises", "ch09")
+nb = Notebook("ch13_exercises", "ch09")
 nb.md(r"""
 # Chapter 13 – Illustrations and solutions of the exercises
 
-Companion to `ch09_simulator_optimization.ipynb`. It uses the Python column model of
+Companion to `ch13_simulator_optimization.ipynb`. It uses the Python column model of
 `designopt.column`; every call of `prob.evaluate` stands for one simulator run.
 Run time: about 8 minutes.
 
@@ -17,7 +17,7 @@ nb.setup("import time, warnings\n"
          "import designopt.column as colmod\n"
          "from designopt.column import BTXProblem, shortcut, rigorous, ALPHA, COMPONENTS\n"
          "from designopt.metaheuristics import pattern_search\n"
-         "from designopt.bayesopt import make_gp, expected_improvement\n")
+         "from designopt.bayesopt import make_gp, expected_improvement\n", single_thread=True)
 
 nb.md("## 1. Composition profile of the optimal column B | TX (N = 37, NF = 21)")
 nb.code(r"""

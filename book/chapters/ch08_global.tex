@@ -435,7 +435,14 @@ $T = \SI{360}{K}$, $r = 1.2$. What happens, and how could the method be modified
   1\le\tau\le60,\quad 320\le T\le370,\quad 1\le r\le3,
 \end{gather*}
 with the margin $\Phi = c_C/c_{A0} - 0.2(r - 1) - 0.005\tau$ and the steady-state concentrations
-of \cref{sec:doe-case} ($c_D = \tau k_2c_C$). The extreme barrier replaces the objective by
+of the CSTR (\cref{exr:nlp-scaling}), $c_{A0} = 1$~mol/L, $c_{B0} = rc_{A0}$:
+\begin{gather*}
+  c_{A0} - c_A = \tau k_1c_Ac_B,\qquad c_B = c_{B0} - (c_{A0} - c_A),\qquad
+  c_C = \frac{c_{A0} - c_A}{1 + \tau k_2},\qquad c_D = \tau k_2c_C,\\
+  k_i = k_{i,\mathrm{ref}}\,e^{-\frac{E_i}{R}\left(\frac1T - \frac1{340}\right)},\\
+  k_{1,\mathrm{ref}} = 0.10~\text{L/(mol\,min)},\quad k_{2,\mathrm{ref}} = 0.02~\text{min}^{-1},\quad
+  E_1 = 50,\ E_2 = 90~\text{kJ/mol}.
+\end{gather*} The extreme barrier replaces the objective by
 $+\infty$ at every infeasible point, $f_\Omega(\vect x) = -\Phi(\vect x)$ if $S_C\ge0.95$, else
 $+\infty$. The two-phase alternative first minimises the violation $v(\vect x) = \max(0, 0.95 -
 S_C)$ and stops at the first feasible point (phase 1), then minimises $f_\Omega$ from there
@@ -454,7 +461,7 @@ $(\SI{1}{min}, \SI{335}{K}, 2.2)$ with $S_C = 0.988$ after 117 evaluations. Phas
 poll directions, then ends at $(\SI{11.4}{min}, \SI{325.0}{K}, 1.01)$ with margin 0.199 after 229
 evaluations.
 \solstep{Result} The extreme barrier needs a feasible start, because it cannot tell an almost
-feasible point from a hopeless one. The two-phase method reaches 0.199, within 0.5\,\% of the
+feasible point from a hopeless one. The two-phase method reaches 0.199, within about 0.5\,\% of the
 reference 0.2001, with 346 evaluations in total.
 \solstep{Interpretation} The barrier discards all information about \emph{how} infeasible a
 point is. Phase 1 restores that information. The \emph{progressive barrier} of MADS does the
@@ -531,8 +538,9 @@ dilution $D = F/V$:
   \dot c_C = r_1 - r_2 - Dc_C,\quad \dot c_D = r_2 - Dc_D,
 \end{gather*}
 from $V = 1$~m$^3$, $c_A = 2$~mol/L, no B, C or D. Decision variables: the fractions
-$w_1,\dots,w_N\ge0$, $\sum_jw_j = 1$, of the 1~m$^3$ of B fed in $N$ equal intervals of the 10~h
-batch, so $F = w_j\cdot1/(10/N)$~m$^3$/h in interval $j$. Objective: the amount of C at the end,
+$w_1,\dots,w_N$ of the 1~m$^3$ of B fed in $N$ equal intervals of the 10~h batch, with
+$0.01\le w_j\le1$ and $\sum_jw_j = 1$. The sum constraint is not passed to the optimiser: the
+simulation uses the normalised fractions $w_j/\sum_kw_k$, so it holds automatically, so $F = w_j\cdot1/(10/N)$~m$^3$/h in interval $j$. Objective: the amount of C at the end,
 $\max\,n_C = V(10)\,c_C(10)$ [kmol].
 \solstep{Calculation} The ODEs are integrated interval by interval with \texttt{solve\_ivp}, and
 SLSQP optimises the fractions from uniform feeding, for $N = 5$, 10 and 20:

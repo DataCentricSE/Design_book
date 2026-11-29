@@ -16,6 +16,12 @@ FIG.mkdir(parents=True, exist_ok=True)
 plt.rcParams.update({{"figure.dpi": 110, "font.size": 10}})
 '''
 
+# the column model solves many small systems; BLAS threads only add overhead
+THREADS = """import os
+for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
+    os.environ.setdefault(_v, "1")
+"""
+
 
 class Notebook:
     def __init__(self, name, fig):
@@ -27,8 +33,11 @@ class Notebook:
     def code(self, s):
         self.cells.append(nbf.v4.new_code_cell(s.strip("\n")))
 
-    def setup(self, extra=""):
-        self.code(SETUP.format(fig=self.fig) + extra)
+    def setup(self, extra="", single_thread=False):
+        s = SETUP.format(fig=self.fig) + extra
+        if single_thread:
+            s = THREADS + s
+        self.code(s)
 
     def write(self):
         nb = nbf.v4.new_notebook(cells=self.cells, metadata={

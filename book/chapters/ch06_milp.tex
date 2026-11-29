@@ -191,7 +191,8 @@ Product B is required at \SI{10}{kmol/h}. It can be made from A in reactor R1, w
 or in reactor R2, with yield 0.67, or in both. The annualised investment costs are $5.5u_1^{0.6}$
 and $4.0u_2^{0.6}$~\euro/h, where $u_i$ is the feed of A in kmol/h, and A costs 5~\euro/kmol. The
 concave costs are linearised over $0\le u_i\le20$ as $7.5e_1 + 1.4u_1$ and $5.5e_2 + 1.0u_2$,
-with maximum errors of 6.26 and 4.60~\euro/h. The MILP is
+with errors of at most 6.26 and 4.60~\euro/h for $0.1\le u_i\le20$; as $u_i\to0^+$ the error
+approaches the whole fixed cost, 7.5 and 5.5~\euro/h, the supremum over a built reactor. The MILP is
 \begin{align*}
   \min\;& 7.5e_1 + 5.5e_2 + (1.4+5)u_1 + (1.0+5)u_2 \\
   \text{s.t.}\;& 0.8u_1 + 0.67u_2 = 10,\quad u_1\le20e_1,\quad u_2\le20e_2,\quad e_1+e_2\ge1,\\
@@ -302,7 +303,8 @@ a fractional variable $x_j = v$, the node is split into $x_j\le\lfloor v\rfloor$
 $x_j\ge\lceil v\rceil$; a node is pruned when its LP is infeasible, integer (a new incumbent if it is
 better), or has a bound no better than the incumbent. The only change here is the rule ``branch on
 $x_2$ whenever both variables are fractional''.
-\solstep{Calculation} Depth first, with the bounds added to \texttt{linprog}:
+\solstep{Calculation} Depth first, always exploring the $\le$ branch first, with the bounds added
+to \texttt{linprog} (the node counts below hold for this exploration order):
 \begin{lstlisting}
 def node(lb, ub):
     return linprog([-5, -8], A_ub=[[1, 1], [5, 9]], b_ub=[6, 45], bounds=list(zip(lb, ub)))
@@ -336,7 +338,7 @@ the usefulness scores $\vect v = (8, 3, 2, 9, 2, 6, 3, 2, 1, 5, 10, 1, 4)$:
          & {} + 10y_{11} + y_{12} + 4y_{13} \\
   \text{s.t.}\; & 3.5y_1 + 2.5y_2 + 1.5y_3 + 4y_4 + 2y_5 + 4.5y_6 + y_7 + 2y_8 + 1.5y_9\\
   & \quad{} + 2y_{10} + 5y_{11} + 1.5y_{12} + 2y_{13}\le19,\\
-  & z_a\le y_{12},\quad z_a\le y_8,\quad z_b\le y_6,\quad z_b\le y_7\\\
+  & z_a\le y_{12},\quad z_a\le y_8,\quad z_b\le y_6,\quad z_b\le y_7\\
   & y_9 + z_a\ge1,\quad y_2 + z_b\ge1,\quad y_3 + y_5\ge1
 \end{align*}
 The model is solved once without and once with the last line.
@@ -349,7 +351,9 @@ Without the conditions the optimum packs $\{1,3,4,7,10,11,13\}$, weight
 $3.5 + 1.5 + 4 + 1 + 2 + 5 + 2 = 19$~kg, value $8 + 2 + 9 + 3 + 5 + 10 + 4 = 41$. It contains
 neither the fishing rod nor the net and boots, and neither the food nor the coffee and flask. With
 the conditions the optimum is $\{1,2,3,7,9,10,11,13\}$, weight 19~kg, value 36: item 4 (4~kg) is
-replaced by the food (2.5~kg) and the rod (1.5~kg).
+replaced by the food (2.5~kg) and the rod (1.5~kg). This optimum is not unique:
+$\{1,2,3,4,7,9,11\}$ also weighs 19~kg and is worth 36, keeping item 4 and dropping items 10 and 13
+(4~kg, 9 points) instead.
 \solstep{Result} The first two conditions are active and cost 5 points of value. The camera
 condition is inactive, because the camera is packed anyway.
 \solstep{Interpretation} Each active ``or'' condition is met by its lightest alternative: the rod
@@ -433,8 +437,10 @@ R2: $a_{2s}$, $b_{2s}$ & 0, 3.031 & 3.441, 1.311 & 7.124, 0.851 \\
   l_sz_{is}\le w_{is}\le u_sz_{is},\qquad \textstyle\sum_sz_{is}\le1,
 \end{align*}
 and $u_i = \sum_sw_{is}$. A reactor with all $z_{is} = 0$ is not built.
-\solstep{Calculation} The largest error of the approximation falls from 6.26 to 1.55~\euro/h for
-R1 and from 4.60 to 1.13~\euro/h for R2 (\cref{fig:milp-cost}). Solved with \texttt{milp}
+\solstep{Calculation} The largest error of the approximation for $0.1\le u_i\le20$ falls from 6.26 to
+1.55~\euro/h for R1 and from 4.60 to 1.13~\euro/h for R2 (the supremum of the fixed-plus-variable model,
+7.5 and 5.5~\euro/h at $u_i\to0^+$, drops to the same 1.55 and 1.13, because the first segment starts at
+the origin) (\cref{fig:milp-cost}). Solved with \texttt{milp}
 (12 variables, 6 of them binary): for $P = 10$~kmol/h both models build R1 alone with
 $u_1 = 10/0.8 = 12.5$, i.e.\ on segment $[8,20]$. The piecewise model predicts
 $9.795 + (1.170 + 5)\cdot12.5 = 86.92$~\euro/h, the fixed-plus-variable model
@@ -531,9 +537,9 @@ built:
 \begin{align*}
   \max\;& 1800s_1 + 1500s_2 - (500 + 250)a - 950b - 400x_2 - 550x_3 \\
           & {} - 1000y_1 - 1500y_2 - 2000y_3 \\
-  \text{s.t.}\;& 0.9a + b = x_2 + x_3\\\
-  & 0.82x_2 + 0.95x_3 = s_1 + s_2\\\
-  & a\le16y_1,\quad x_2\le 50y_2,\quad x_3\le 50y_3\\\
+  \text{s.t.}\;& 0.9a + b = x_2 + x_3\\
+  & 0.82x_2 + 0.95x_3 = s_1 + s_2\\
+  & a\le16y_1,\quad x_2\le 50y_2,\quad x_3\le 50y_3\\
   & s_1\le10,\quad s_2\le5, \qquad \text{all}\ge0,\ y_j\in\{0,1\},
 \end{align*}
 with $s_2\le0$ when there is no extra market. Parts (a)--(c) fix some of these decisions and can be answered with unit costs.

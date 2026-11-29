@@ -1,8 +1,8 @@
 from nbtools import Notebook
 
-nb = Notebook("ch09_simulator_optimization", "ch09")
+nb = Notebook("ch13_simulator_optimization", "ch09")
 nb.md(r"""
-# Chapter 9 – Simulator-Based Optimisation: Distillation Superstructures
+# Chapter 13 – Simulator-Based Optimisation: Distillation Superstructures
 
 Separation of a benzene–toluene–p-xylene (BTX) mixture, 10 000 kg/h, one third of each by mass,
 into three products of at least 99.5 % purity.
@@ -22,7 +22,7 @@ nb.setup("import time, warnings\nimport optuna\n"
          "from designopt.column import BTXProblem, shortcut, gilliland_R, ALPHA, COMPONENTS\n"
          "from designopt.metaheuristics import pattern_search\n"
          "optuna.logging.set_verbosity(optuna.logging.WARNING)\n"
-         "USE_ASPEN = False\n")
+         "USE_ASPEN = False\n", single_thread=True)
 nb.md(r"""
 ## 1. Shortcut design
 
@@ -201,7 +201,7 @@ nb.md(r"""
 
 Students without Aspen can work from a table of simulation results. Here the table is produced
 by the Python model and saved as CSV; the same columns can be exported from Aspen Plus
-(Sensitivity block or the Python link). A Gaussian-process surrogate (Chapter 13) fitted to
+(Sensitivity block or the Python link). A Gaussian-process surrogate (Chapter 11) fitted to
 40 Latin-hypercube designs is then optimised instead of the simulator.
 """)
 nb.code(r"""

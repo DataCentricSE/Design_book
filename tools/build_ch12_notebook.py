@@ -1,4 +1,4 @@
-"""Build notebooks/ch12_model_based_doe.ipynb from the cell list below."""
+"""Build notebooks/ch10_model_based_doe.ipynb from the cell list below."""
 import nbformat as nbf
 from pathlib import Path
 
@@ -7,11 +7,11 @@ md = lambda s: cells.append(nbf.v4.new_markdown_cell(s.strip("\n")))
 code = lambda s: cells.append(nbf.v4.new_code_cell(s.strip("\n")))
 
 md(r"""
-# Chapter 12 – Model-Based Design of Experiments
+# Chapter 10 – Model-Based Design of Experiments
 
-Companion notebook to Chapter 12 of *Design: Process Synthesis and Optimization*.
+Companion notebook to Chapter 10 of *Design: Process Synthesis and Optimization*.
 
-The reaction network of Chapter 11, $A + B \rightarrow C \rightarrow D$, is now run in an
+The reaction network of Chapter 9, $A + B \rightarrow C \rightarrow D$, is now run in an
 isothermal **batch** reactor. The structure of the kinetic model is known; its four parameters
 
 $$\boldsymbol\theta = [\ln k_{1,\mathrm{ref}},\ \ln k_{2,\mathrm{ref}},\ E_{a1}/10^4,\ E_{a2}/10^4]$$
@@ -319,6 +319,6 @@ nb = nbf.v4.new_notebook(cells=cells, metadata={
     "kernelspec": {"name": "python3", "display_name": "Python 3", "language": "python"},
     "language_info": {"name": "python"},
 })
-out = Path(__file__).resolve().parents[1] / "notebooks" / "ch12_model_based_doe.ipynb"
+out = Path(__file__).resolve().parents[1] / "notebooks" / "ch10_model_based_doe.ipynb"
 nbf.write(nb, out)
 print("wrote", out)

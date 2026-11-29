@@ -16,11 +16,11 @@ After working through this chapter you will be able to
 \end{itemize}
 \end{objectives}
 
-\begin{notebook}{notebooks/ch11_design_of_experiments.ipynb}
+\begin{notebook}{notebooks/ch09_design_of_experiments.ipynb}
 Every number and figure in this chapter is produced by the companion notebook. The
 experiments are run on a simulated reactor, so you can repeat them, change the design,
 and compare your conclusions with the true answer. The worked solutions of the end-of-chapter
-exercises, and the OFAT illustration below, are in \texttt{notebooks/ch11\_exercises.ipynb}.
+exercises, and the OFAT illustration below, are in \texttt{notebooks/ch09\_exercises.ipynb}.
 \end{notebook}
 
 \section{Why design experiments?}\label{sec:doe-why}
@@ -571,7 +571,10 @@ curvature at $p<0.01$, against 4 with the original noise.
 \solstep{Interpretation} Two things improve with $n_C$: the standard error of $\bar y_C$
 decreases, and the pure-error estimate $s_C$ gets more degrees of freedom, which lowers the
 critical $t$ value (63.7 for one degree of freedom, 3.1 for eleven). The second effect dominates
-for small $n_C$. Tripling the noise roughly triples the number of runs needed. Before an
+for small $n_C$. Here tripling the noise tripled the number of centre points (4 to 12), so the whole
+design grows from 12 to 20 runs. This is less than the variance argument alone suggests (the
+variance grows ninefold), because the factorial runs are kept and the $t$ value falls as $s_C$
+gains degrees of freedom. Before an
 experimental campaign, a short power calculation of this kind tells whether the planned design
 can answer the question at all.
 \end{solution}

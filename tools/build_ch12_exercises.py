@@ -1,10 +1,10 @@
 from nbtools import Notebook
 
-nb = Notebook("ch12_exercises", "ch12")
+nb = Notebook("ch10_exercises", "ch12")
 nb.md(r"""
 # Model-based design of experiments – solutions of the exercises
 
-Companion to `ch12_model_based_doe.ipynb`.
+Companion to `ch10_model_based_doe.ipynb`.
 """)
 nb.setup("import itertools\nfrom matplotlib.patches import Ellipse\nfrom scipy.optimize import least_squares\n"
          "from scipy.integrate import solve_ivp\n"

@@ -16,10 +16,10 @@ A fejezet feldolgozása után képes lesz
 \end{itemize}
 \end{objectives}
 
-\begin{notebook}{notebooks/ch13_bayesian_optimization.ipynb}
+\begin{notebook}{notebooks/ch11_bayesian_optimization.ipynb}
 A fejezet minden számát és ábráját a kísérő notebook állítja elő. Maga az algoritmus a
 \texttt{src/designopt/bayesopt.py} fájlban van, nagyjából 80 sor Python-kód. A fejezet végi feladatok
-kidolgozott megoldásai a \texttt{notebooks/ch13\_exercises.ipynb} fájlban vannak.
+kidolgozott megoldásai a \texttt{notebooks/ch11\_exercises.ipynb} fájlban vannak.
 \end{notebook}
 
 \section{Drága feketedoboz-optimalizálás}\label{sec:bo-intro}
@@ -103,11 +103,11 @@ ott rejtőzhet az optimum.
 \paragraph{Várható javulás (expected improvement, EI).} Legyen $y^*$ az eddig talált legjobb érték. Egy új
 megfigyelés javulása $\max(0, f(\vect x) - y^*)$; ennek várható értéke a GP szerint zárt alakban
 \begin{equation}
-  \mathrm{EI}(\vect x) = \left(\mu - y^* - \xi\right)\Phi(z) + \sigma\,\varphi(z),
+  \mathrm{EI}(\vect x) = \left(\mu - y^* - \xi\right)\Phi_{\mathcal N}(z) + \sigma\,\varphi(z),
   \qquad z = \frac{\mu - y^* - \xi}{\sigma},
   \label{eq:bo-ei}
 \end{equation}
-ahol $\Phi$ és $\varphi$ a standard normális eloszlásfüggvény és sűrűségfüggvény, $\xi\ge0$ pedig egy kis
+ahol $\Phi_{\mathcal N}$ és $\varphi$ a standard normális eloszlásfüggvény és sűrűségfüggvény, $\xi\ge0$ pedig egy kis
 ráhagyás, amely a felfedezést ösztönzi. Az első tag a nagy várható értéket, a második a nagy
 bizonytalanságot jutalmazza. Zajos adatok esetén $y^*$-nak célszerűbb a kiértékelt pontokban
 \emph{előre jelzett} legjobb értéket venni, mint a legjobb zajos megfigyelést.
@@ -116,7 +116,7 @@ bizonytalanságot jutalmazza. Zajos adatok esetén $y^*$-nak célszerűbb a kié
 $\mathrm{UCB}(\vect x) = \mu(\vect x) + \beta\,\sigma(\vect x)$, $f$ optimista becslése. A $\beta$
 paraméter kifejezetten beállítja az egyensúlyt: kis $\beta$ kiaknáz, nagy $\beta$ felfedez.
 
-\paragraph{Javulás valószínűsége (probability of improvement, PI).} $\Phi(z)$ annak valószínűsége, hogy
+\paragraph{Javulás valószínűsége (probability of improvement, PI).} $\Phi_{\mathcal N}(z)$ annak valószínűsége, hogy
 egy új pont felülmúlja $y^*$-ot. Figyelmen kívül hagyja a javulás nagyságát, és hajlamos a túlzott
 kiaknázásra.
 
@@ -191,7 +191,7 @@ vagyis az eddigi legjobb megfigyelt értékűét. Az eredményt \azr{fig:bo-conv
 
 Az első 10--20 kísérletben a három módszer hasonló. A fedezetfelületnek a jó üzemi pontokból álló hosszú
 gerince van (\ref{fig:doe-contours}.~ábra), így gyakran még a véletlen pontok is a közelébe esnek. A keret
-utolsó harmadában a BO előretör: kísérleteit a gerinc mentén koncentrálja, és a valódi optimum 98,7\,\%-os
+utolsó harmadában a BO előretör: kísérleteit a gerinc mentén koncentrálja, és a valódi optimum 98,9\,\%-os
 mediánját éri el, szemben a másik két módszer nagyjából 95\,\%-ával. A BO a legmegbízhatóbb is. Tíz
 futtatásából a legrosszabb $0{,}259$-et ér el, a legrosszabb részecskeraj-futtatás $0{,}229$-et. Csak 30
 kiértékeléssel a részecskerajnak mindössze öt generációra jutott ideje, ami túl kevés a konvergenciához.
@@ -216,8 +216,8 @@ $\Phi^* = 0{,}278$.}
 \cmidrule(lr){2-4}
 Módszer & 10 & 20 & 30 & 30 után & $\Phi^*$ \%-ában \\
 \midrule
-Bayesi optimalizálás & 0,255 & 0,264 & 0,275 & 0,259 & 98,7 \\
-Véletlen keresés & 0,258 & 0,264 & 0,264 & 0,246 & 95,0 \\
+Bayesi optimalizálás & 0,255 & 0,264 & 0,275 & 0,259 & 98,9 \\
+Véletlen keresés & 0,258 & 0,264 & 0,264 & 0,246 & 94,9 \\
 Részecskeraj & 0,251 & 0,262 & 0,262 & 0,229 & 94,3 \\
 \bottomrule
 \end{tabular}
@@ -310,14 +310,14 @@ def bo_run(seed, acq="EI", beta=2.0, n_init=8, budget=30):
 beszerzési & medián & medián & legrosszabb & medián \\
 függvény & 20 után & 30 után & 30 után & $\Phi^*$ \%-ában \\
 \midrule
-EI & 0,264 & 0,275 & 0,259 & 98,7 \\
+EI & 0,264 & 0,275 & 0,259 & 98,9 \\
 UCB, $\beta = 0{,}5$ & 0,264 & 0,270 & 0,255 & 97,1 \\
-UCB, $\beta = 2$ & 0,265 & 0,274 & 0,262 & 98,6 \\
+UCB, $\beta = 2$ & 0,265 & 0,274 & 0,262 & 98,5 \\
 UCB, $\beta = 5$ & 0,255 & 0,266 & 0,238 & 95,6 \\
 \bottomrule
 \end{tabular}
 \end{center}
-Például az első sor utolsó oszlopa $0{,}275/0{,}2781 = 98{,}7\,\%$.
+Például az első sor utolsó oszlopa $0{,}275/0{,}2781 = 98{,}9\,\%$.
 \solstep{Eredmény} A $\beta = 2$ értékű UCB az EI-hez hasonlóan teljesít. $\beta = 0{,}5$ kissé
 rosszabb, $\beta = 5$ pedig egyértelműen rosszabb és kevésbé megbízható (\ref{fig:bo-ucb}.~ábra).
 \solstep{Értelmezés} $\beta = 5$ esetén a bizonytalanság uralja a pontszámot, így a módszer a széles doboz
@@ -355,7 +355,7 @@ print(summarise(traces))
 30 kísérlet után a mediánok 0,276, 0,275 és 0,275, a legrosszabb futtatások 0,264-et,
 0,259-et és 0,257-et érnek el (\ref{fig:bo-ninit}.~ábra). 10 kísérlet után az $n_0 = 8$ terv vezet
 (0,255, szemben az $n_0 = 4$ terv 0,243-ával); 20 után az $n_0 = 4$ terv van elöl.
-\solstep{Eredmény} Ebben a háromdimenziós feladatban a végeredmény alig függ $n_0$-tól $1{,}3d$ és $5d$
+\solstep{Eredmény} Ebben a háromdimenziós feladatban a végeredmény alig függ $n_0$-tól $1{,}3d$ és $5{,}3d$
 között. A kis kezdeti terv a végén kissé jobb, a közepes korán.
 \solstep{Értelmezés} A GP-nek néhány pontra van szüksége ahhoz, hogy értelmes hosszskálákat tanuljon;
 mindössze 4 ponttal az első javaslatok részben véletlenszerűek, ezért indul lassan az $n_0 = 4$ terv. Ha a
@@ -403,7 +403,7 @@ def a(u):
     return expected_improvement(mu, sd, y_best) * norm.cdf((mg - 0.85) / sg)
 \end{lstlisting}
 10 ismétlésre a javaslatok valódi fedezetének mediánja 0,268, a korlátozott optimum
-98,6\,\%-a, a legrosszabb 0,254. Futtatásonként a 30 kísérletből 5--9 nem megengedett. Két javaslat valódi
+98,5\,\%-a, a legrosszabb 0,254. Futtatásonként a 30 kísérletből 5--9 nem megengedett. Két javaslat valódi
 szelektivitása 0,849, illetve 0,850, éppen a határ alatt.
 \solstep{Eredmény} A korlátozott BO majdnem olyan jól találja meg a korlátozott optimumot, ahogy a
 korlátozás nélküli feladatot megoldotta, de a kísérletek nagyjából negyede megsérti az előírást.
@@ -477,7 +477,7 @@ $[8; 20]\times[330; 350]\times[1; 1{,}5]$ téglatestben dolgozik (térfogata $12
 a BO a $[2; 40]\times[310; 370]\times[0{,}8; 2{,}5]$ téglatestben (térfogata $38\cdot60\cdot1{,}7 =
 3876$), amely nagyjából 32-szer nagyobb.
 \solstep{Számítás} A CCD 20 kísérletet használt, és 0,268 valódi fedezetű pontot javasolt, ez az optimum
-$0{,}268/0{,}2781 = 96\,\%$-a. A BO 20 kísérlet után 0,264 (95\,\%), 30 után 0,275 (98,7\,\%) mediánt ért el
+$0{,}268/0{,}2781 = 96\,\%$-a. A BO 20 kísérlet után 0,264 (95\,\%), 30 után 0,275 (98,9\,\%) mediánt ért el
 (\ref{exr:bo-ucb}.~feladat).
 \solstep{Eredmény} Ugyanannyi futtatással mindkettő nagyjából 95--96\,\%-ot ér el. A BO több futtatással
 tovább jut, és nincs szüksége előzetes tartományra; az RSM olvasható és értelmezhető illesztett modellt ad.
@@ -521,8 +521,8 @@ while len(idx) < 30:
 \end{lstlisting}
 Az öt futtatás 459,2, 462,8, 464,5, 468,4 és 468,9~k\$/év TAC-ot talál, a legjobbat
 $N = 39$, $N_F = 22$ mellett. Minden futtatásban 4--6 sikertelen szimuláció van.
-\solstep{Eredmény} 1353 jelöltből 30 szimulációval a BO 0,1--2\,\%-on belül megközelíti a mintakeresés
-által talált legjobb tervet, a 459,0~k\$/év TAC-ú $(38; 22)$-t.
+\solstep{Eredmény} 1353 jelöltből 30 szimulációval a BO 0,1--2\,\%-on belül megközelíti \azr{ch:sim}.~fejezet
+referencia-optimumát, a 459,0~k\$/év TAC-ú $(37; 21)$ tervet.
 \solstep{Értelmezés} A jelöltek felsorolása az egész értékű változók legegyszerűbb helyes kezelése, ha
 kevés van belőlük: soha nem javasol nem egész pontot, és soha nem ismétel meg szimulációt. Egy folytonos
 javaslat kerekítése ismételten ugyanazt az egész tervet javasolhatja, és elakadhat; \azr{exr:sim-bo}.~feladat

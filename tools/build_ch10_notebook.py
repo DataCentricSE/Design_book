@@ -1,8 +1,8 @@
 from nbtools import Notebook
 
-nb = Notebook("ch10_reactor_design", "ch10")
+nb = Notebook("ch12_reactor_design", "ch10")
 nb.md(r"""
-# Chapter 10 – Reactor Design and Kinetic Parameter Estimation
+# Chapter 12 – Reactor Design and Kinetic Parameter Estimation
 
 1. Identifying the reaction order: integral and differential methods
 2. Arrhenius parameters from rate constants at several temperatures

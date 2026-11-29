@@ -16,10 +16,10 @@ After working through this chapter you will be able to
 \end{itemize}
 \end{objectives}
 
-\begin{notebook}{notebooks/ch13_bayesian_optimization.ipynb}
+\begin{notebook}{notebooks/ch11_bayesian_optimization.ipynb}
 All numbers and figures of this chapter are produced by the companion notebook. The
 algorithm itself is in \texttt{src/designopt/bayesopt.py}, about 80 lines of Python. The
-worked solutions of the end-of-chapter exercises are in \texttt{notebooks/ch13\_exercises.ipynb}.
+worked solutions of the end-of-chapter exercises are in \texttt{notebooks/ch11\_exercises.ipynb}.
 \end{notebook}
 
 \section{Expensive black-box optimisation}\label{sec:bo-intro}
@@ -103,11 +103,11 @@ large, because the optimum may be hidden there.
 improvement of a new observation is $\max(0, f(\vect x) - y^*)$; its expectation under the GP
 has the closed form
 \begin{equation}
-  \mathrm{EI}(\vect x) = \left(\mu - y^* - \xi\right)\Phi(z) + \sigma\,\varphi(z),
+  \mathrm{EI}(\vect x) = \left(\mu - y^* - \xi\right)\Phi_{\mathcal N}(z) + \sigma\,\varphi(z),
   \qquad z = \frac{\mu - y^* - \xi}{\sigma},
   \label{eq:bo-ei}
 \end{equation}
-where $\Phi$ and $\varphi$ are the standard normal distribution and density functions, and
+where $\Phi_{\mathcal N}$ and $\varphi$ are the standard normal distribution and density functions, and
 $\xi\ge0$ is a small margin that encourages exploration. The first term rewards a high mean,
 the second a high uncertainty. With noisy data $y^*$ is better taken as the best \emph{predicted}
 value at the evaluated points than as the best noisy observation.
@@ -116,7 +116,7 @@ value at the evaluated points than as the best noisy observation.
 an optimistic estimate of $f$. The parameter $\beta$ sets the balance explicitly: a small $\beta$
 exploits, a large $\beta$ explores.
 
-\paragraph{Probability of improvement (PI)} $\Phi(z)$ is the probability that a new point
+\paragraph{Probability of improvement (PI)} $\Phi_{\mathcal N}(z)$ is the probability that a new point
 beats $y^*$. It ignores how large the improvement is and tends to exploit too much.
 
 \begin{example}[Bayesian optimisation in one dimension][ex:bo-1d]
@@ -193,7 +193,7 @@ the one with the best observed value so far. \Cref{fig:bo-convergence} and
 For the first 10 to 20 experiments the three methods are similar. The margin surface has a long
 ridge of good operating points (\cref{fig:doe-contours}), so even random points often land near
 it. In the last third of the budget BO pulls ahead: it concentrates its experiments along the
-ridge and reaches a median of 98.7\,\% of the true optimum, compared with about 95\,\% for the
+ridge and reaches a median of 98.9\,\% of the true optimum, compared with about 95\,\% for the
 other two methods. BO is also the most reliable. Its worst run out of ten reaches $0.259$; the
 worst particle-swarm run reaches $0.229$. With only 30 evaluations, a particle swarm has had
 time for just five generations, too few to converge.
@@ -218,8 +218,8 @@ time for just five generations, too few to converge.
 \cmidrule(lr){2-4}
 Method & 10 & 20 & 30 & after 30 & \% of $\Phi^*$ \\
 \midrule
-Bayesian optimisation & 0.255 & 0.264 & 0.275 & 0.259 & 98.7 \\
-Random search & 0.258 & 0.264 & 0.264 & 0.246 & 95.0 \\
+Bayesian optimisation & 0.255 & 0.264 & 0.275 & 0.259 & 98.9 \\
+Random search & 0.258 & 0.264 & 0.264 & 0.246 & 94.9 \\
 Particle swarm & 0.251 & 0.262 & 0.262 & 0.229 & 94.3 \\
 \bottomrule
 \end{tabular}
@@ -310,14 +310,14 @@ def bo_run(seed, acq="EI", beta=2.0, n_init=8, budget=30):
 \toprule
 acquisition & median after 20 & median after 30 & worst after 30 & \% of $\Phi^*$ \\
 \midrule
-EI & 0.264 & 0.275 & 0.259 & 98.7 \\
+EI & 0.264 & 0.275 & 0.259 & 98.9 \\
 UCB, $\beta = 0.5$ & 0.264 & 0.270 & 0.255 & 97.1 \\
-UCB, $\beta = 2$ & 0.265 & 0.274 & 0.262 & 98.6 \\
+UCB, $\beta = 2$ & 0.265 & 0.274 & 0.262 & 98.5 \\
 UCB, $\beta = 5$ & 0.255 & 0.266 & 0.238 & 95.6 \\
 \bottomrule
 \end{tabular}
 \end{center}
-For example, the last column of the first row is $0.275/0.2781 = 98.7\,\%$.
+For example, the last column of the first row is $0.275/0.2781 = 98.9\,\%$.
 \solstep{Result} UCB with $\beta = 2$ performs like EI. $\beta = 0.5$ is slightly worse, and
 $\beta = 5$ is clearly worse and less reliable (\cref{fig:bo-ucb}).
 \solstep{Interpretation} With $\beta = 5$ the uncertainty dominates the score, so the method keeps
@@ -356,7 +356,7 @@ After 30 experiments the medians are 0.276, 0.275 and 0.275, and the worst runs 
 and 0.257 (\cref{fig:bo-ninit}). After 10 experiments the design with $n_0 = 8$ is ahead (0.255
 against 0.243 for $n_0 = 4$); after 20 the design with $n_0 = 4$ leads.
 \solstep{Result} In this three-dimensional problem the final result hardly depends on $n_0$ between
-$1.3d$ and $5d$. A small initial design is slightly better at the end, and a medium one is better
+$1.3d$ and $5.3d$. A small initial design is slightly better at the end, and a medium one is better
 early.
 \solstep{Interpretation} The GP needs a few points to learn sensible length scales; with only 4
 points the first proposals are partly random, which is why $n_0 = 4$ starts slowly. Once the
@@ -405,7 +405,7 @@ def a(u):
     mg, sg = gp_g.predict(u, return_std=True)
     return expected_improvement(mu, sd, y_best) * norm.cdf((mg - 0.85) / sg)
 \end{lstlisting}
-Over 10 repetitions the recommendations reach a median true margin of 0.268, 98.6\,\%
+Over 10 repetitions the recommendations reach a median true margin of 0.268, 98.5\,\%
 of the constrained optimum, with the worst at 0.254. Between 5 and 9 of the 30
 experiments in each run are infeasible. Two recommendations have true selectivities of 0.849 and
 0.850, just below the limit.
@@ -482,7 +482,7 @@ around the plant operating point (volume $12\cdot20\cdot0.5 = 120$), BO in $[2, 
 370]\times[0.8, 2.5]$ (volume $38\cdot60\cdot1.7 = 3876$), about 32 times larger.
 \solstep{Calculation} The CCD used 20 runs and recommended a point with a true margin of 0.268,
 $0.268/0.2781 = 96\,\%$ of the optimum. BO reached a median of 0.264 (95\,\%) after 20 experiments and
-0.275 (98.7\,\%) after 30 (\cref{exr:bo-ucb}).
+0.275 (98.9\,\%) after 30 (\cref{exr:bo-ucb}).
 \solstep{Result} With the same number of runs both reach about 95--96\,\%. BO gets further with more
 runs and needs no prior region; RSM gives a fitted model that can be read and interpreted.
 \solstep{Interpretation} Choose RSM when a good operating region is known, the factors are few and
@@ -525,7 +525,7 @@ while len(idx) < 30:
 The five runs find TACs of 459.2, 462.8, 464.5, 468.4 and 468.9~k\$/yr, the best at $N = 39$,
 $N_F = 22$. Each run has 4--6 failed simulations.
 \solstep{Result} With 30 simulations out of 1353 candidates, BO comes within 0.1--2\,\% of the
-best design found by pattern search, $(38, 22)$ with 459.0~k\$/yr.
+reference optimum of \cref{ch:sim}, $(37, 21)$ with 459.0~k\$/yr.
 \solstep{Interpretation} Enumerating the candidates is the simplest correct treatment of integer
 variables when there are few of them: it never proposes a non-integer point and never repeats a
 simulation. Rounding a continuous proposal can propose the same integer design repeatedly

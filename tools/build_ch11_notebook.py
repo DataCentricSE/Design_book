@@ -1,4 +1,4 @@
-"""Build notebooks/ch11_design_of_experiments.ipynb from the cell list below."""
+"""Build notebooks/ch09_design_of_experiments.ipynb from the cell list below."""
 import nbformat as nbf
 from pathlib import Path
 
@@ -7,9 +7,9 @@ md = lambda s: cells.append(nbf.v4.new_markdown_cell(s.strip("\n")))
 code = lambda s: cells.append(nbf.v4.new_code_cell(s.strip("\n")))
 
 md(r"""
-# Chapter 11 – Design of Experiments and Response Surfaces
+# Chapter 9 – Design of Experiments and Response Surfaces
 
-Companion notebook to Chapter 11 of *Design: Process Synthesis and Optimization*.
+Companion notebook to Chapter 9 of *Design: Process Synthesis and Optimization*.
 
 We treat a continuous stirred-tank reactor (CSTR) as a **virtual laboratory**. Every call
 to `lab.run(...)` is one "experiment" that returns a noisy measurement of the reactor's
@@ -318,7 +318,7 @@ approximation: outside the dashed region it deviates from the true surface.
 Classical designs place runs on the edges of the region and assume a low-order polynomial.
 **Latin hypercube sampling (LHS)** spreads $n$ runs so that each factor's range is divided into
 $n$ strata with exactly one run in each. Space-filling designs are the usual starting point for
-surrogate models and Bayesian optimisation (Chapter 13). Below we compare a 20-run LHS with the
+surrogate models and Bayesian optimisation (Chapter 11). Below we compare a 20-run LHS with the
 20-run CCD by the prediction error of the fitted quadratic model on a test grid.
 """)
 
@@ -368,6 +368,6 @@ nb = nbf.v4.new_notebook(cells=cells, metadata={
     "kernelspec": {"name": "python3", "display_name": "Python 3", "language": "python"},
     "language_info": {"name": "python"},
 })
-out = Path(__file__).resolve().parents[1] / "notebooks" / "ch11_design_of_experiments.ipynb"
+out = Path(__file__).resolve().parents[1] / "notebooks" / "ch09_design_of_experiments.ipynb"
 nbf.write(nb, out)
 print("wrote", out)

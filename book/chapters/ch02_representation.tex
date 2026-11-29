@@ -444,8 +444,10 @@ $(1,1,1)$ for $k=3$ and $k=6$; the trace is 3 for $k=3$ and 6.
 \solstep{Result} Every unit lies on a cycle of length 3; the repetition at $k=6$ is the same cycle
 traversed twice, not a new cycle. With the purge splitter $\mat N^4 = \mat I$: the cycle has length 4.
 \solstep{Interpretation} The powers of $\mat N$ detect cycles by pure matrix algebra: the smallest
-$k$ with a non-zero diagonal element gives the shortest cycle through that unit, and
-$\operatorname{tr}(\mat N^k)/k$ counts the cycles of length $k$ (here $3/3 = 1$). Units whose
+$k$ with a non-zero diagonal element gives the shortest cycle through that unit, and at
+the length of the shortest cycle $\operatorname{tr}(\mat N^k)/k$ counts the cycles of that length
+(here $k = 3$, $3/3 = 1$). For longer $k$ the trace also counts shorter cycles traversed repeatedly,
+so the ratio is no longer a cycle count: at $k = 6$ it gives $3/6 = 0.5$. Units whose
 diagonal stays zero for all $k \le n$ are not on any cycle and can be calculated without
 iteration. For large flowsheets graph algorithms are faster, but the idea is the same.
 \end{solution}

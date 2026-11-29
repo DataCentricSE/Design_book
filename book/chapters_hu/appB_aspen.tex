@@ -286,8 +286,9 @@ for N in range(20, 61, 5):
 best = pd.DataFrame(rows).nsmallest(1, "TAC")
 \end{lstlisting}
 \solstep{Eredmény} 81 futtatás. Egy BTX-oszlop RadFrac-futtatása jellemzően 0,5--3~s, így a
-felsorolás néhány percig tart; \azr{ch:sim}.~fejezet Python-modelljével az optimum $N=37$, $N_F = 21$
-(\ref{fig:sim-landscape}.~ábra).
+felsorolás néhány percig tart. \Azr{ch:sim}.~fejezet Python-modelljével e durva rács legjobb pontja
+$N = 40$, $N_F = 22$, $R = 1{,}52$, TAC 460,2~k\$/év; a $(37; 21)$ referencia-optimum, 459,0~k\$/év
+(\ref{fig:sim-landscape}.~ábra), nincs a rácson, ami 0,3\,\%-ba kerül.
 \solstep{Értelmezés} Két egész értékű változóra a felsorolás megfizethető, és a teljes tájképet megadja,
 ami segít megérteni a feladatot. A nagyon eltérő előző tervből induló futtatások tovább tartanak és
 gyakrabban hiúsulnak meg; ha a belső ciklus $N_F$-en megy végig, az egymást követő tervek hasonlóak
@@ -316,8 +317,11 @@ study = optuna.create_study(direction="minimize",
 study.optimize(objective, n_trials=50)
 df = study.trials_dataframe()            # minden probalkozas parameterekkel es TAC-cal
 \end{lstlisting}
-\solstep{Eredmény} A Python-modellel a TPE nagyjából 70 szimulációval éri el a felsorolás optimumát, szemben
-a rács 178-ával (\ref{ch:sim}.~fejezet); 50 próbálkozással jellemzően az optimum 1\,\%-án belül végez.
+\solstep{Eredmény} A Python-modellel (\ref{ch:sim}.~fejezet) a TPE 64 szimuláció után a $(39; 22)$
+tervet találta 459,2~k\$/év-vel, 0,05\,\%-kal a referencia-optimum felett, míg \azr{ch:sim}.~fejezet
+finomabb rácsán a felsorolásnak 178 szimuláció kellett. 50 próbálkozással jellemzően az optimum
+1\,\%-án belül végez, és jobb eredményt ad \azr{exr:aspen-enum}.~feladat 81 pontos rácsánál
+(460,2~k\$/év).
 \solstep{Értelmezés} A megtakarítás a változók számával nő, mert a rács exponenciálisan nő, a
 mintavételező nem. A nem megengedett próbálkozások ($+\infty$ visszatérési értékkel) is egy szimulációba
 kerülnek; ha az $N_F < N$ feltételt büntetés helyett a keresési térben írjuk elő, elkerüljük a

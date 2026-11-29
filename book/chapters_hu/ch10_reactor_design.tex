@@ -15,7 +15,7 @@ A fejezet feldolgozása után képes lesz
 \end{itemize}
 \end{objectives}
 
-\begin{notebook}{notebooks/ch10_reactor_design.ipynb}
+\begin{notebook}{notebooks/ch12_reactor_design.ipynb}
 Rendűségi tesztek, Arrhenius-diagram, az A + B $\to$ C $\to$ D kinetika szimultán becslése, CSTR és PFR
 összehasonlítása, optimális CSTR-kaszkád és egy adiabatikus CSTR többszörös stacionárius állapotai.
 \end{notebook}
@@ -469,7 +469,7 @@ k1, k2 = 0.10, 0.02
 tau_c = 1 / np.sqrt(k1 * k2); Y_c = 1 / (1 + np.sqrt(k2 / k1))**2
 tau_p = np.log(k1 / k2) / (k1 - k2); Y_p = (k1 / k2)**(k2 / (k2 - k1))
 \end{lstlisting}
-\solstep{Eredmény} A PFR 40\,\%-kal több C-t ad valamivel rövidebb tartózkodási idővel. $k_1/k_2 = 2$, 5,
+\solstep{Eredmény} A PFR 40\,\%-kal több C-t ad ($0{,}669$, szemben a $0{,}477$-tel) valamivel rövidebb tartózkodási idővel. $k_1/k_2 = 2$, 5,
 10, 50 esetén a CSTR/PFR kitermelések 0,34/0,50, 0,48/0,67, 0,58/0,77 és 0,77/0,92.
 \solstep{Értelmezés} CSTR-ben C ugyanabban a tökéletesen kevert térfogatban keletkezik és bomlik el, így a
 friss A és a már keletkezett C mindig együtt van. A PFR időben elválasztja őket. A PFR előnye akkor a

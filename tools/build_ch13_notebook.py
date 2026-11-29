@@ -1,4 +1,4 @@
-"""Build notebooks/ch13_bayesian_optimization.ipynb from the cell list below."""
+"""Build notebooks/ch11_bayesian_optimization.ipynb from the cell list below."""
 import nbformat as nbf
 from pathlib import Path
 
@@ -7,11 +7,11 @@ md = lambda s: cells.append(nbf.v4.new_markdown_cell(s.strip("\n")))
 code = lambda s: cells.append(nbf.v4.new_code_cell(s.strip("\n")))
 
 md(r"""
-# Chapter 13 – Surrogate Models and Bayesian Optimisation
+# Chapter 11 – Surrogate Models and Bayesian Optimisation
 
-Companion notebook to Chapter 13 of *Design: Process Synthesis and Optimization*.
+Companion notebook to Chapter 11 of *Design: Process Synthesis and Optimization*.
 
-We return to the CSTR "virtual laboratory" of Chapter 11, but now treat it as a **black box**
+We return to the CSTR "virtual laboratory" of Chapter 9, but now treat it as a **black box**
 over a wide operating region: every evaluation is an expensive, noisy experiment, and no
 local polynomial is assumed. Bayesian optimisation (BO) builds a Gaussian-process (GP)
 surrogate of the response and chooses each new experiment by an acquisition function that
@@ -219,7 +219,7 @@ md(r"""
    Fit a second GP to the constraint and multiply EI by the probability of feasibility.
 4. Optimise the yield and the reactor size $\tau$ as two objectives with Optuna's NSGA-II or
    a multi-objective BO sampler, and plot the Pareto front.
-5. Compare the 30-experiment BO result with the 20-run response-surface study of Chapter 11.
+5. Compare the 30-experiment BO result with the 20-run response-surface study of Chapter 9.
    Which would you use when the region of interest is known, and which when it is not?
 """)
 
@@ -227,6 +227,6 @@ nb = nbf.v4.new_notebook(cells=cells, metadata={
     "kernelspec": {"name": "python3", "display_name": "Python 3", "language": "python"},
     "language_info": {"name": "python"},
 })
-out = Path(__file__).resolve().parents[1] / "notebooks" / "ch13_bayesian_optimization.ipynb"
+out = Path(__file__).resolve().parents[1] / "notebooks" / "ch11_bayesian_optimization.ipynb"
 nbf.write(nb, out)
 print("wrote", out)

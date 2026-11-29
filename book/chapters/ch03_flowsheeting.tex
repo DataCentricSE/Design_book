@@ -395,13 +395,19 @@ change? How much do the product temperatures rise, and what is the heat duty?
 \solstep{Model} The heater adds one unit with the balances $F_\mathrm{out} = F_\mathrm{in}$,
 $w_\mathrm{out} = w_\mathrm{in}$, $T_\mathrm{out} = T_\mathrm{in} + \Delta T$ ($\Delta T = 20$~K) and
 the duty $Q = Fc_p\Delta T$. The mass and component balances of the network do not change; only the
-enthalpy balance does. With equal heat capacities the mixer temperatures are flow-weighted means, so
+enthalpy balance does. The loop streams share one heat capacity, $c_p = 3.890$~kJ/(kg\,K), so the loop mixer
+temperature is a flow-weighted mean and
 the loop equation for the temperature has the same gain $a = 0.24$ as the flow:
 $T_{06} = T_{\mathrm{mix}} + \Delta T$, where the mixer receives the fraction $a$ of the enthalpy flow
 of S06 back through S04.
 \solstep{Calculation} Solving the loop with the heater gives $T_{04} = T_{09} = \SI{395.6}{K}$ (was
 369.3), the heater inlet \SI{375.6}{K} and $T_{10} = \SI{372.4}{K}$ (was 354.7). The duty is
-$Q = 2302.6\cdot3.890\cdot20/3600 = \SI{49.8}{kW}$.
+$Q = 2302.6\cdot3.890\cdot20/3600 = \SI{49.8}{kW}$. At the U5 mixer the
+\SI{921}{kg/h} of S08 meet the \SI{650}{kg/h} of S03 with $c_p = 2.7$~kJ/(kg\,K), so the
+weights are heat-capacity flows:
+\begin{equation*}
+  \Delta T_{10} = 26.3\cdot\frac{921\cdot3.890}{921\cdot3.890 + 650\cdot2.7} = \SI{17.7}{K}.
+\end{equation*}
 \solstep{Result} The loop streams become \SI{26.3}{K} hotter, not \SI{20}{K}; S10 becomes
 \SI{17.7}{K} hotter.
 \solstep{Interpretation} Part of the heat returns with the recycle: the heater inlet is already

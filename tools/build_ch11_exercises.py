@@ -1,10 +1,10 @@
 from nbtools import Notebook
 
-nb = Notebook("ch11_exercises", "ch11")
+nb = Notebook("ch09_exercises", "ch11")
 nb.md(r"""
 # Design of experiments – illustrations and solutions of the exercises
 
-Companion to `ch11_design_of_experiments.ipynb`. The CSTR is again used as a virtual laboratory.
+Companion to `ch09_design_of_experiments.ipynb`. The CSTR is again used as a virtual laboratory.
 """)
 nb.setup("import itertools\nimport statsmodels.formula.api as smf\nfrom scipy import stats\n"
          "from scipy.optimize import minimize\nfrom pyDOE3 import ff2n\nfrom designopt import CSTRModel, VirtualLab\n")

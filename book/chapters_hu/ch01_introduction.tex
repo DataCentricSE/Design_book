@@ -913,9 +913,11 @@ $E[V(d_2)] = 0 + 0{,}9 - 0{,}5 = 0{,}4$, $E[V(d_3)] = 0{,}2 + 1{,}5 - 1{,}5 = 0{
 kedvezőtlen $s_3$ helyzet a legvalószínűbb.
 \solstep{Értelmezés} $d_1$ robusztus döntés: egyik helyzetben sem kerül messze a legjobb döntéstől
 (legnagyobb sajnálat 1). Legrosszabb esete ($-2$) rosszabb, mint $d_2$-é, így egy erősen
-kockázatkerülő, maximin kritériumot használó vállalat továbbra is $d_2$-t választaná. A notebook
-megmutatja, hogy $d_1$ marad a várható érték szerinti választás, amíg $P(s_3)$ nem haladja meg a kb.\
-0,75-ot.
+kockázatkerülő, maximin kritériumot használó vállalat továbbra is $d_2$-t választaná. Ha $P(s_3)$ nő,
+miközben $s_1$ és $s_2$ megtartja e feladat $2:3$ arányát, akkor $E[V(d_1)] = 4 - 6P(s_3)$ és
+$E[V(d_2)] = 1{,}8 - 2{,}8P(s_3)$, így $d_1$ marad a várható érték szerinti választás
+$P(s_3) = 2{,}2/3{,}2 \approx 0{,}69$-ig, ezután $d_2$ veszi át a helyét. A fejezet $5:3$ arányával,
+ahogy a notebookban, a váltás kb.\ 0,74-nél van.
 \end{solution}
 
 \begin{exercise}[Etanolüzem hierarchikus tervezése][exr:intro-ethanol]
@@ -946,6 +948,9 @@ folyadékként vezetjük vissza (\ref{fig:intro-ethanol}.~ábra).
 gázra (etilén, metán) bontja, amely a visszavezetésbe és a lefúvatásba megy, valamint folyadékra
 (víz, etanol, éter). A folyadékot desztillációval választjuk szét: először egy éterkolonna, majd egy
 etanol--víz kolonna, amely az azeotropot adja; a vizet visszavezetjük.
+\solstep{Eredmény} Folytonos folyamat gázvisszavezetéssel és lefúvatással, folyadékként visszavezetett
+vízzel, valamint egy éter- és egy etanol--víz kolonnával. $EP_2 = 20{,}56$~\euro/kmol etilén, kb.\
+0,47~\euro/kg etanol.
 \solstep{Értelmezés} $EP_2$ egyértelműen pozitív, tehát a változatot érdemes kidolgozni. Ez azonban
 csak felső korlát: minden további szint költségeket von le (kompresszor, etilénveszteség a
 lefúvatással, kolonnák, gőz), és az átmenetenkénti kis konverzió miatt a 3.~szinten a
@@ -999,6 +1004,9 @@ szabad terület.
 adszorpció, membrán), a víz kezelése a keletkezés helyén vagy a csővégen, és a veszteség csökkentése
 magában a folyamatban. Az egyes döntésekhez tartozó többi lehetőség adja a változatokat; a későbbi
 döntéseket (kolonnatípus, hőintegráció) jövőbeli döntési pontként rögzítjük.
+\solstep{Eredmény} Jól definiált feladat: minimális éves összköltség a kibocsátási határérték
+betartásával, a mért szennyvízadatokból, egy rögzített változathalmazon, amely a veszteség
+keletkezési helyén történő csökkentését is tartalmazza.
 \solstep{Értelmezés} A homályos kérésből célfüggvénnyel, korlátozásokkal, adott adatokkal és
 meghatározott változathalmazzal rendelkező optimalizálási feladat lett, amely a
 szintézis--analízis--értékelés ciklussal szűrhető. Gyakran a negyedik lépés a legfontosabb: a
@@ -1026,8 +1034,10 @@ közelítés, de tartályonkénti fix költséggel a költségoptimum csak két 
 \solstep{(b)} A szimulátoros fejezet BTX-vizsgálata (\ref{ch:sim}.~fejezet) megerősíti a
 heurisztikát: a direkt sorrend 13\,\%-kal olcsóbb, mert az indirekt sorrend első kolonnájában a
 betáplálás nagy részét el kell párologtatni.
-\solstep{(c)} Ugyanez a vizsgálat az első kolonnára $1{,}05R_{\min}$ optimális refluxarányt talál, sok
+\solstep{(c)} Ugyanez a vizsgálat az első kolonnára $1{,}07R_{\min}$ optimális refluxarányt talál, sok
 tányérral, a jelenlegi gőzárak mellett.
+\solstep{Eredmény} Az (a) heurisztika a térfogatra igaz, a költségre nem, a (b) teljesül, a (c) nem:
+az optimális refluxarány $1{,}07R_{\min}$, nem $1{,}2$--$1{,}3R_{\min}$.
 \solstep{Értelmezés} A heurisztikák annak a kornak és helynek a gazdasági viszonyait hordozzák,
 amelyben megszülettek. Ahol az árak vagy a méretek eltérnek, a modell felváltja őket, ahol a fizika
 dominál, megerősíti.
@@ -1042,6 +1052,7 @@ becslés költsége a projekt méreténél), \azr{sec:intro-design}.~szakasz tá
 költségvetésben $=$ a vizsgálat költsége / a projekt költsége; a pontosság a becslési osztályé.
 \solstep{Számítás} Egy 1--5~M\$-os projekt előzetes becslése 30--60~k\$, így három becslés
 90--180~k\$, azaz a projekt költségvetésének 3--6\,\%-a, és mindegyik pontossága kb.\ $\pm12\,\%$.
+\solstep{Eredmény} Három becslés 90--180~k\$, egyenként kb.\ $\pm12\,\%$ pontossággal.
 \solstep{Értelmezés} Ha a változatok költsége kb.\ 12\,\%-nál kevésbé tér el, a becslések nem tudják
 megbízhatóan rangsorolni őket, és a három előzetes becslésre fordított pénz a tervezésre általában
 rendelkezésre álló 5--10\,\% jelentős része. Ez a modellalapú szűrés gazdasági indoka: egy validált

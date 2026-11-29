@@ -445,8 +445,10 @@ $(1,1,1)$; a nyom $k=3$-ra 3, $k=6$-ra is 3.
 \solstep{Eredmény} Minden készülék egy 3 hosszúságú körön fekszik; a $k=6$-nál jelentkező ismétlődés
 ugyanaz a kör kétszer bejárva, nem új kör. A lefúvató elosztóval $\mat N^4 = \mat I$: a kör hossza 4.
 \solstep{Értelmezés} $\mat N$ hatványai tisztán mátrixalgebrával mutatják ki a köröket: a legkisebb
-$k$, amelyre a főátlóelem nem nulla, az adott készüléken átmenő legrövidebb kör hossza, és
-$\operatorname{tr}(\mat N^k)/k$ a $k$ hosszúságú körök számát adja (itt $3/3 = 1$). Azok a
+$k$, amelyre a főátlóelem nem nulla, az adott készüléken átmenő legrövidebb kör hossza, a
+legrövidebb kör hosszánál pedig $\operatorname{tr}(\mat N^k)/k$ az ilyen hosszú körök számát adja
+(itt $k = 3$, $3/3 = 1$). Nagyobb $k$-ra a nyom a többször bejárt rövidebb köröket is számolja, így
+a hányados már nem körszám: $k = 6$-ra $3/6 = 0{,}5$. Azok a
 készülékek, amelyek főátlóeleme minden $k \le n$-re nulla, nem fekszenek körön, és iteráció nélkül
 számíthatók. Nagy folyamatábráknál a gráfalgoritmusok gyorsabbak, de az alapgondolat ugyanaz.
 \end{solution}

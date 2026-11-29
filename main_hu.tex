@@ -1,8 +1,9 @@
 % Folyamattervezés, -szintézis és -optimalizálás -- magyar főfájl (Overleafen: Menu > Main document = main_hu.tex).
 \documentclass[11pt,a4paper,openany]{book}
 \input{book/preamble_hu}
-% Csak a már lefordított fejezeteket emeli be.
-\newcommand{\huchap}[1]{\IfFileExists{book/chapters_hu/#1.tex}{\input{book/chapters_hu/#1}}{}}
+% Beemeli a magyar fejezetet; ha a fájl hiányzik, hibát jelez, hogy egy fejezet ne maradjon ki csendben.
+\newcommand{\huchap}[1]{\IfFileExists{book/chapters_hu/#1.tex}{\input{book/chapters_hu/#1}}%
+  {\PackageError{main_hu}{Hianyzo magyar fejezet: book/chapters_hu/#1.tex}{A fajlt ellenorizze.}}}
 
 \title{\textbf{Folyamattervezés, -szintézis és -optimalizálás}\\[0.4em]
 \large Elmélet és gyakorlat Pythonnal}

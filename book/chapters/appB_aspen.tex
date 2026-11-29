@@ -285,8 +285,9 @@ for N in range(20, 61, 5):
 best = pd.DataFrame(rows).nsmallest(1, "TAC")
 \end{lstlisting}
 \solstep{Result} 81 runs. A RadFrac run of a BTX column takes typically 0.5--3~s, so the
-enumeration takes a few minutes; with the Python model of \cref{ch:sim} the optimum is $N=37$,
-$N_F = 21$ (\cref{fig:sim-landscape}).
+enumeration takes a few minutes. With the Python model of \cref{ch:sim}, the best point of this
+coarse grid is $N = 40$, $N_F = 22$, $R = 1.52$, TAC 460.2~k\$/yr; the reference optimum
+$(37, 21)$, 459.0~k\$/yr (\cref{fig:sim-landscape}), is not on the grid, which costs 0.3\,\%.
 \solstep{Interpretation} Enumeration is affordable for two integer variables and gives the whole
 landscape, which helps to understand the problem. Runs starting from a very different previous
 design take longer and fail more often; looping over $N_F$ in the inner loop keeps consecutive
@@ -314,9 +315,10 @@ study = optuna.create_study(direction="minimize",
 study.optimize(objective, n_trials=50)
 df = study.trials_dataframe()            # every trial with its parameters and TAC
 \end{lstlisting}
-\solstep{Result} With the Python model TPE reaches the enumeration optimum in about 70
-simulations against 178 for the grid (\cref{ch:sim}); with 50 trials it typically ends within 1\,\%
-of the optimum.
+\solstep{Result} With the Python model (\cref{ch:sim}) TPE found $(39, 22)$ with 459.2~k\$/yr,
+0.05\,\% above the reference optimum, after 64 simulations, while the enumeration on the finer grid of
+\cref{ch:sim} needed 178. With 50 trials it typically ends within 1\,\% of the optimum, and better
+than the 81-point grid of \cref{exr:aspen-enum} (460.2~k\$/yr).
 \solstep{Interpretation} The saving grows with the number of variables, because the grid grows
 exponentially and the sampler does not. Infeasible trials (returned as $+\infty$) still cost a
 simulation; restricting $N_F < N$ in the search space instead of penalising it avoids wasting

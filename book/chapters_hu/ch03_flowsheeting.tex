@@ -398,13 +398,19 @@ változnak? Mennyivel nő a termékek hőmérséklete, és mekkora a hőteljesí
 \begin{solution}
 \solstep{Modell} A fűtő egy új egység az $F_\mathrm{ki} = F_\mathrm{be}$, $w_\mathrm{ki} = w_\mathrm{be}$,
 $T_\mathrm{ki} = T_\mathrm{be} + \Delta T$ ($\Delta T = 20$~K) mérlegekkel és a $Q = Fc_p\Delta T$
-hőteljesítménnyel. A hálózat tömeg- és komponensmérlegei nem változnak, csak az entalpiamérleg. Egyenlő
-hőkapacitások mellett a keverők hőmérséklete áramokkal súlyozott átlag, így a hőmérséklet
+hőteljesítménnyel. A hálózat tömeg- és komponensmérlegei nem változnak, csak az entalpiamérleg. A hurok
+áramainak azonos a hőkapacitása, $c_p = 3{,}890$~kJ/(kg\,K), ezért a hurokbeli keverő hőmérséklete
+áramokkal súlyozott átlag, így a hőmérséklet
 hurokegyenletének erősítése ugyanaz, $a = 0{,}24$, mint az áramé: $T_{06} = T_{\mathrm{kev}} + \Delta T$,
 ahol a keverő S04-en keresztül S06 entalpiaáramának $a$ hányadát kapja vissza.
 \solstep{Számítás} A hurkot a fűtővel megoldva $T_{04} = T_{09} = \SI{395.6}{K}$ (korábban 369,3),
 a fűtő belépő hőmérséklete \SI{375.6}{K}, $T_{10} = \SI{372.4}{K}$ (korábban 354,7). A
-hőteljesítmény $Q = 2302{,}6\cdot3{,}890\cdot20/3600 = \SI{49.8}{kW}$.
+hőteljesítmény $Q = 2302{,}6\cdot3{,}890\cdot20/3600 = \SI{49.8}{kW}$. Az U5 keverőben az S08
+\SI{921}{kg/h}-ja a $c_p = 2{,}7$~kJ/(kg\,K) hőkapacitású S03 \SI{650}{kg/h}-jával keveredik,
+így a súlyok a hőkapacitás-áramok:
+\begin{equation*}
+  \Delta T_{10} = 26{,}3\cdot\frac{921\cdot3{,}890}{921\cdot3{,}890 + 650\cdot2{,}7} = \SI{17.7}{K}.
+\end{equation*}
 \solstep{Eredmény} A hurok áramai \SI{26.3}{K}-nel lesznek melegebbek, nem \SI{20}{K}-nel; S10
 \SI{17.7}{K}-nel melegszik.
 \solstep{Értelmezés} A hő egy része a visszavezetéssel visszatér: a fűtő belépő árama már

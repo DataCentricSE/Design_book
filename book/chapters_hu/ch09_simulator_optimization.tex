@@ -14,13 +14,13 @@ A fejezet feldolgozása után képes lesz
 \end{itemize}
 \end{objectives}
 
-\begin{notebook}{notebooks/ch09_simulator_optimization.ipynb}
+\begin{notebook}{notebooks/ch13_simulator_optimization.ipynb}
 A BTX-oszlopok közelítő és szigorú tervezése, a tányérszám és a betáplálási tányér optimalizálása
 felsorolással, mintakereséssel és Optunával, a direkt és az indirekt sorrend összehasonlítása, valamint
 offline adatokból épített helyettesítő modell. Az oszlopmodellek a \texttt{src/designopt/column.py}
 fájlban vannak; \texttt{USE\_ASPEN = True} beállítással ugyanez a kód az Aspen Plust vezérli
 (\ref{app:aspen}.~függelék). A fejezethez tartozó ábrák és feladatmegoldások a
-\texttt{notebooks/ch09\_exercises.ipynb} fájlban vannak.
+\texttt{notebooks/ch13\_exercises.ipynb} fájlban vannak.
 \end{notebook}
 
 \section{Miért van szükség külső optimalizálóra a folyamatszimulátorokhoz?}\label{sec:sim-why}
@@ -195,8 +195,10 @@ Optuna (TPE-mintavételező) & 39, 22 & 459,2 & 64 \\
 \bottomrule
 \end{tabular}
 \end{center}
-Mindhárom gyakorlatilag ugyanazt a tervet találja meg. Az optimum a minimális tányérszám nagyjából
-2,7-szeresénél van, $R = 1{,}54$, azaz $1{,}05R_{\min}$ értékkel: ezeken az energiaárakon megéri magas
+Mindhárom gyakorlatilag ugyanazt a tervet találja meg. A völgy olyan lapos, hogy $(37; 21)$ és
+$(38; 22)$ költsége 1~\$/év-en belül azonos (458,98 és 458,97~k\$/év; az összes egész számpár teljes
+felsorolása szerint $(38; 22)$ alig jobb). A könyv további részében $(37; 21)$ a referencia-optimum. Ez a
+minimális tányérszám nagyjából 2,7-szeresénél van, $R = 1{,}557$, azaz $1{,}07R_{\min}$ értékkel: ezeken az energiaárakon megéri magas
 oszlopot építeni és gőzt megtakarítani. Ez magasabb az $R = 1{,}2$--$1{,}3R_{\min}$ ökölszabálynál, amely
 az acél és az energia régebbi árarányait tükrözi. A felsorolás nem igényel hangolást, és a teljes
 tájképet megmutatja, de költsége a változók számával exponenciálisan nő. A mintakeresésnek és a
@@ -244,7 +246,9 @@ Indirekt & 32, 20, 0,76 & 1376 & 35, 20, 1,50 & 983 & 998 & 242 \\
 \bottomrule
 \end{tabular}
 \end{center}
-A direkt sorrend 13\,\%-kal olcsóbb. Az indirekt sorrendben az első oszlop a betáplálás 72\,\%-át
+A szekvenciális vizsgálat durvább rácson sorolja fel a betáplálási tányért, ezért első oszlopa a
+$(38; 21)$ pontba kerül, 0,3~k\$/év-vel az egyedül optimalizált oszlop $(37; 21)$ optimuma fölé. A
+direkt sorrend 13\,\%-kal olcsóbb. Az indirekt sorrendben az első oszlop a betáplálás 72\,\%-át
 (benzolt és toluolt) viszi a fejtermékbe, így gőzárama és visszaforraló-teljesítménye nagy, bár
 refluxaránya kicsi. A direkt sorrendben az első oszlopban csak a benzolt párologtatjuk el.
 \Azr{fig:sim-seqcost}.~ábra szétbontja a költségeket: az indirekt sorrend főként a segédanyag- és
@@ -297,7 +301,7 @@ modellen talált optimumot szimulációval kell igazolni.
 
 \section{Feladatok megoldással}\label{sec:sim-exercises}
 
-A megoldásokat a \texttt{notebooks/ch09\_exercises.ipynb} számítja ki a Python-oszlopmodellel; az Aspen
+A megoldásokat a \texttt{notebooks/ch13\_exercises.ipynb} számítja ki a Python-oszlopmodellel; az Aspen
 Plusszal a számok eltérnek, a következtetések nem.
 
 \begin{exercise}[Közelítő tervezés kézzel][exr:sim-shortcut]
@@ -313,7 +317,7 @@ kerül. Adatok: $F = 110{,}25$~kmol/h, $\vect z = (0{,}387; 0{,}328; 0{,}285)$, 
 $D, B$ termékáramok, a $d_i, b_i$ kulcskomponens-áramok [kmol/h] és a két közelítő mennyiség.
 Egyenletek:
 \begin{align*}
-  &\text{mérlegek:} && D = Fz_B,\quad B = F - D,\quad d_T = 0{,}002D,\quad b_B = 0{,}002B,\\
+  &\text{mérlegek:} && D \approx Fz_B,\quad B = F - D,\quad d_T = 0{,}002D,\quad b_B = 0{,}002B,\\
   & && d_B = Fz_B - b_B,\quad b_T = Fz_T - d_T,\\
   &\text{Fenske:} && N_{\min} = \ln\!\left[\frac{d_B}{d_T}\cdot\frac{b_T}{b_B}\right]\Big/
      \ln\alpha_{BT},\qquad \alpha_{BT} = \alpha_B/\alpha_T,\\
@@ -321,6 +325,8 @@ Egyenletek:
      \alpha_T < \vartheta < \alpha_B;\qquad
      R_{\min} + 1 = \sum_i\frac{\alpha_ix_{D,i}}{\alpha_i - \vartheta}.
 \end{align*}
+$D \approx Fz_B$ közelítés: a desztillátumot a betáplált benzollal tesszük egyenlővé; a pontos
+mérleg $D = d_B + d_T = 42{,}62$~kmol/h-t ad, és az alábbi közelítő eredmények nem változnak.
 \solstep{Számítás} Mérlegek: $D = 110{,}25\cdot0{,}387 = 42{,}67$, $B = 67{,}57$~kmol/h; $d_T =
 0{,}002\cdot42{,}67 = 0{,}085$, $b_B = 0{,}002\cdot67{,}57 = 0{,}135$, így $d_B = 42{,}67 - 0{,}135 =
 42{,}54$ és $b_T = 36{,}18 - 0{,}085 = 36{,}09$~kmol/h. $\alpha_{BT} = 5{,}4/2{,}3 = 2{,}348$ értékkel:
@@ -503,7 +509,8 @@ for x0 in [(20, 8), (30, 15), (50, 20), (65, 45), (45, 35)]:
 \end{lstlisting}
 A $(30; 15)$, $(50; 20)$, $(65; 45)$ és $(45; 35)$ pontból a keresés 82, 56, 93, illetve 74 szimuláció
 után $N=38$, $N_F=22$ pontban áll meg 459,0~k\$/év TAC-cal. A $(20; 8)$ pontból 39 szimuláció után
-$N=36$, $N_F=20$ pontban áll meg 459,7~k\$/év-vel.
+$N=36$, $N_F=20$ pontban áll meg 459,7~k\$/év-vel. $(38; 22)$ és a felsorolás $(37; 21)$ optimuma
+1~\$/év-en belül azonos TAC-ú: ugyanannak a lapos völgyfenéknek két pontja.
 \solstep{Eredmény} Az öt indításból négy ugyanahhoz a tervhez jut; egy egy csak 0,15\,\%-kal rosszabb
 szomszédnál áll meg. A költség 39 és 93 szimuláció között változik.
 \solstep{Értelmezés} A mintakeresés lokális módszer: ott áll meg, ahol egyetlen próbapont sem javít, és ez
@@ -525,10 +532,11 @@ fel, amelyet az offline táblázat megengedett pontjaira illesztünk ($[0, 1]$-r
 A $\mu(\vect x)$ poszterior várható értékkel, $\sigma(\vect x)$ szórással és az eddigi legjobb
 $y^* = \min y_i$ értékkel a következő terv a várható javulást maximalizálja (\ref{ch:bo}.~fejezet):
 \begin{equation*}
-  \mathrm{EI}(\vect x) = (y^* - \mu)\,\Phi(u) + \sigma\,\varphi(u),\qquad
+  \mathrm{EI}(\vect x) = (y^* - \mu)\,\Phi_{\mathcal N}(u) + \sigma\,\varphi(u),\qquad
   u = \frac{y^* - \mu(\vect x)}{\sigma(\vect x)},
 \end{equation*}
-$\mathcal C$-n, a már szimulált tervek nélkül. A javasolt tervet szimuláljuk; ha megengedett, hozzáadjuk
+ahol $\Phi_{\mathcal N}$ és $\varphi$ a standard normális eloszlás- és sűrűségfüggvény. Az EI-t
+$\mathcal C$-n maximalizáljuk, a már szimulált tervek nélkül. A javasolt tervet szimuláljuk; ha megengedett, hozzáadjuk
 az adatokhoz, és a GP-t újraillesztjük; tíz lépés.
 \solstep{Számítás}
 \begin{lstlisting}

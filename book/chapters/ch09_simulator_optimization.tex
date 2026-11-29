@@ -13,12 +13,12 @@ After working through this chapter you will be able to
 \end{itemize}
 \end{objectives}
 
-\begin{notebook}{notebooks/ch09_simulator_optimization.ipynb}
+\begin{notebook}{notebooks/ch13_simulator_optimization.ipynb}
 Shortcut and rigorous design of the BTX columns, optimisation of stages and feed stage by
 enumeration, pattern search and Optuna, comparison of the direct and indirect sequences, and a
 surrogate built from offline data. The column models are in \texttt{src/designopt/column.py}; with
 \texttt{USE\_ASPEN = True} the same code drives Aspen Plus (\cref{app:aspen}). The figures and
-exercise solutions added in this chapter are in \texttt{notebooks/ch09\_exercises.ipynb}.
+exercise solutions added in this chapter are in \texttt{notebooks/ch13\_exercises.ipynb}.
 \end{notebook}
 
 \section{Why flowsheet simulators need external optimisers}\label{sec:sim-why}
@@ -192,8 +192,11 @@ Optuna (TPE sampler) & 39, 22 & 459.2 & 64 \\
 \bottomrule
 \end{tabular}
 \end{center}
-All three find practically the same design. The optimum lies at about 2.7 times the minimum number
-of stages, with $R = 1.54$, or $1.05R_{\min}$: at these energy prices it pays to build a tall
+All three find practically the same design. The valley is so flat that $(37, 21)$ and $(38, 22)$
+cost the same to within 1~\$/yr (458.98 and 458.97~k\$/yr; a full enumeration of all integer pairs
+puts $(38, 22)$ marginally ahead). In the rest of the book $(37, 21)$ is used as the reference
+optimum. It lies at about 2.7 times the minimum number of stages, with $R = 1.557$, or
+$1.07R_{\min}$: at these energy prices it pays to build a tall
 column and save steam. This is higher than the rule of thumb $R = 1.2$--$1.3R_{\min}$, which
 reflects older price ratios between steel and energy. Enumeration needs no tuning and shows the
 whole landscape, but its cost grows exponentially with the number of variables. The pattern search
@@ -238,7 +241,9 @@ Indirect & 32, 20, 0.76 & 1376 & 35, 20, 1.50 & 983 & 998 & 242 \\
 \bottomrule
 \end{tabular}
 \end{center}
-The direct sequence is 13\,\% cheaper. In the indirect sequence, the first column takes 72\,\% of
+The sequential study enumerates a coarser feed-stage grid, so its first column lands at
+$(38, 21)$, 0.3~k\$/yr above the single-column optimum $(37, 21)$. The direct sequence is 13\,\%
+cheaper. In the indirect sequence, the first column takes 72\,\% of
 the feed overhead (benzene and toluene), so its vapour flow and reboiler duty are large even though
 its reflux ratio is low. In the direct sequence only benzene is evaporated in the first column.
 \Cref{fig:sim-seqcost} splits the costs: the indirect sequence loses mainly on utilities (580
@@ -291,7 +296,7 @@ time. Every optimum found on a surrogate must be verified by simulation.
 
 \section{Exercises with solutions}\label{sec:sim-exercises}
 
-The solutions are computed in \texttt{notebooks/ch09\_exercises.ipynb} with the Python column
+The solutions are computed in \texttt{notebooks/ch13\_exercises.ipynb} with the Python column
 model; with Aspen Plus the numbers differ, the conclusions do not.
 
 \begin{exercise}[Shortcut design by hand][exr:sim-shortcut]
@@ -306,7 +311,7 @@ $\vect z = (0.387, 0.328, 0.285)$, $\vect\alpha = (5.4, 2.3, 1.0)$, $q = 1$ (sat
 purity $0.998$ for both products. Unknowns: the product flows $D, B$, the key flows $d_i, b_i$
 [kmol/h], and the two shortcut quantities. Equations:
 \begin{align*}
-  &\text{balances:} && D = Fz_B,\quad B = F - D,\quad d_T = 0.002D,\quad b_B = 0.002B,\\
+  &\text{balances:} && D \approx Fz_B,\quad B = F - D,\quad d_T = 0.002D,\quad b_B = 0.002B,\\
   & && d_B = Fz_B - b_B,\quad b_T = Fz_T - d_T,\\
   &\text{Fenske:} && N_{\min} = \ln\!\left[\frac{d_B}{d_T}\cdot\frac{b_T}{b_B}\right]\Big/
      \ln\alpha_{BT},\qquad \alpha_{BT} = \alpha_B/\alpha_T,\\
@@ -314,6 +319,8 @@ purity $0.998$ for both products. Unknowns: the product flows $D, B$, the key fl
      \alpha_T < \vartheta < \alpha_B;\qquad
      R_{\min} + 1 = \sum_i\frac{\alpha_ix_{D,i}}{\alpha_i - \vartheta}.
 \end{align*}
+$D \approx Fz_B$ is an approximation that sets the distillate to the benzene feed; the exact
+balance gives $D = d_B + d_T = 42.62$~kmol/h, and the shortcut results below do not change.
 \solstep{Calculation} Balances: $D = 110.25\cdot0.387 = 42.67$, $B = 67.57$~kmol/h; $d_T = 0.002
 \cdot42.67 = 0.085$, $b_B = 0.002\cdot67.57 = 0.135$, hence $d_B = 42.67 - 0.135 = 42.54$ and $b_T =
 36.18 - 0.085 = 36.09$~kmol/h. With $\alpha_{BT} = 5.4/2.3 = 2.348$:
@@ -496,7 +503,8 @@ for x0 in [(20, 8), (30, 15), (50, 20), (65, 45), (45, 35)]:
 \end{lstlisting}
 From $(30, 15)$, $(50, 20)$, $(65, 45)$ and $(45, 35)$ the search ends at $N=38$, $N_F=22$ with TAC
 459.0~k\$/yr after 82, 56, 93 and 74 simulations. From $(20, 8)$ it stops at $N=36$, $N_F=20$ with
-459.7~k\$/yr after 39 simulations.
+459.7~k\$/yr after 39 simulations. $(38, 22)$ and the enumeration optimum $(37, 21)$ have the same
+TAC to within 1~\$/yr: they are two points of the same flat valley floor.
 \solstep{Result} Four of five starts reach the same design; one stops at a neighbour that is only
 0.15\,\% worse. The cost varies between 39 and 93 simulations.
 \solstep{Interpretation} A pattern search is a local method: it stops where no poll point improves,
@@ -518,10 +526,11 @@ feasible points of the offline table (inputs scaled to $[0, 1]$). With the poste
 $\mu(\vect x)$, standard deviation $\sigma(\vect x)$ and the best value so far $y^* = \min y_i$,
 the next design maximises the expected improvement (\cref{ch:bo})
 \begin{equation*}
-  \mathrm{EI}(\vect x) = (y^* - \mu)\,\Phi(u) + \sigma\,\varphi(u),\qquad
+  \mathrm{EI}(\vect x) = (y^* - \mu)\,\Phi_{\mathcal N}(u) + \sigma\,\varphi(u),\qquad
   u = \frac{y^* - \mu(\vect x)}{\sigma(\vect x)},
 \end{equation*}
-over $\mathcal C$ without the designs already simulated. The proposal is simulated; if feasible it
+where $\Phi_{\mathcal N}$ and $\varphi$ are the standard normal distribution and density
+functions. EI is maximised over $\mathcal C$ without the designs already simulated. The proposal is simulated; if feasible it
 is added to the data and the GP is refitted; ten steps.
 \solstep{Calculation}
 \begin{lstlisting}

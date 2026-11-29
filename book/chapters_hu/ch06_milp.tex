@@ -189,7 +189,9 @@ B termékből \SI{10}{kmol/h} kell. A-ból az R1 reaktorban 0,8-es, az R2 reakto
 kitermeléssel, vagy mindkettőben állítható elő. Az évesített beruházási költségek $5{,}5u_1^{0{,}6}$
 és $4{,}0u_2^{0{,}6}$~\euro/h, ahol $u_i$ az A betáplálása kmol/h-ban, A ára 5~\euro/kmol. A konkáv
 költségeket $0\le u_i\le20$ tartományon $7{,}5e_1 + 1{,}4u_1$ és $5{,}5e_2 + 1{,}0u_2$ alakban
-linearizáljuk, 6,26 és 4,60~\euro/h legnagyobb hibával. A MILP:
+linearizáljuk; a hiba $0{,}1\le u_i\le20$ esetén legfeljebb 6,26, illetve 4,60~\euro/h, $u_i\to0^+$ esetén
+pedig a teljes állandó költséghez, 7,5, illetve 5,5~\euro/h-hoz tart, ez a felépített reaktorra vett
+szuprémum. A MILP:
 \begin{align*}
   \min\;& 7{,}5e_1 + 5{,}5e_2 + (1{,}4+5)u_1 + (1{,}0+5)u_2 \\
   \text{f.h.}\;& 0{,}8u_1 + 0{,}67u_2 = 10,\quad u_1\le20e_1,\quad u_2\le20e_2,\quad e_1+e_2\ge1,\\
@@ -299,7 +301,8 @@ elhagyásával). Ha az LP-megoldásban egy változó tört, $x_j = v$, a csúcso
 v\rfloor$ és $x_j\ge\lceil v\rceil$ ágakra bontjuk; egy csúcsot lemetszünk, ha LP-je nem megengedett,
 egészértékű (ha jobb, ez az új eddigi legjobb megoldás), vagy korlátja nem jobb az eddigi legjobbnál.
 Itt csak a szabály változik: ha mindkét változó tört, $x_2$ szerint ágaztatunk.
-\solstep{Számítás} Mélységi bejárással, az ágak korlátait a \texttt{linprog}-nak átadva:
+\solstep{Számítás} Mélységi bejárással, mindig először a $\le$ ágat vizsgálva, az ágak korlátait a
+\texttt{linprog}-nak átadva (az alábbi csúcsszámok erre a bejárási sorrendre érvényesek):
 \begin{lstlisting}
 def node(lb, ub):
     return linprog([-5, -8], A_ub=[[1, 1], [5, 9]], b_ub=[6, 45], bounds=list(zip(lb, ub)))
@@ -334,7 +337,7 @@ pontszámok $\vect v = (8;\ 3;\ 2;\ 9;\ 2;\ 6;\ 3;\ 2;\ 1;\ 5;\ 10;\ 1;\ 4)$:
          & {} + 10y_{11} + y_{12} + 4y_{13} \\
   \text{f.h.}\; & 3{,}5y_1 + 2{,}5y_2 + 1{,}5y_3 + 4y_4 + 2y_5 + 4{,}5y_6 + y_7 + 2y_8 + 1{,}5y_9\\
   & \quad{} + 2y_{10} + 5y_{11} + 1{,}5y_{12} + 2y_{13}\le19,\\
-  & z_a\le y_{12},\quad z_a\le y_8,\quad z_b\le y_6,\quad z_b\le y_7\\\
+  & z_a\le y_{12},\quad z_a\le y_8,\quad z_b\le y_6,\quad z_b\le y_7\\
   & y_9 + z_a\ge1,\quad y_2 + z_b\ge1,\quad y_3 + y_5\ge1
 \end{align*}
 A modellt egyszer az utolsó sor nélkül, egyszer vele oldjuk meg.
@@ -347,7 +350,8 @@ A feltételek nélkül az optimum $\{1,3,4,7,10,11,13\}$, tömege $3{,}5 + 1{,}5
 19$~kg, értéke $8 + 2 + 9 + 3 + 5 + 10 + 4 = 41$. Nincs benne sem a horgászbot, sem a merítőháló és a
 csizma, sem az élelem, sem a kávé és a termosz. A feltételekkel az optimum
 $\{1,2,3,7,9,10,11,13\}$, tömege 19~kg, értéke 36: a 4. tárgy (4~kg) helyére az élelem (2,5~kg) és a
-bot (1,5~kg) kerül.
+bot (1,5~kg) kerül. Ez az optimum nem egyértelmű: $\{1,2,3,4,7,9,11\}$ szintén 19~kg és 36 értékű,
+ekkor a 4. tárgy marad, és helyette a 10. és a 13. tárgy (4~kg, 9 pont) marad ki.
 \solstep{Eredmény} Az első két feltétel aktív, és 5 pont értékbe kerül. A fényképezőgépre vonatkozó
 feltétel nem aktív, mert a fényképezőgép így is bekerül.
 \solstep{Értelmezés} Minden aktív ,,vagy'' feltételt a legkönnyebb alternatíva teljesít: a bot
@@ -430,8 +434,10 @@ R2: $a_{2s}$, $b_{2s}$ & 0; 3,031 & 3,441; 1,311 & 7,124; 0,851 \\
   l_sz_{is}\le w_{is}\le u_sz_{is},\qquad \textstyle\sum_sz_{is}\le1,
 \end{align*}
 és $u_i = \sum_sw_{is}$. Ha egy reaktor minden $z_{is}$ változója nulla, a reaktor nem épül meg.
-\solstep{Számítás} A közelítés legnagyobb hibája R1-re 6,26-ról 1,55~\euro/h-ra, R2-re
-4,60-ról 1,13~\euro/h-ra csökken (\ref{fig:milp-cost}.~ábra). \texttt{milp}-pel megoldva
+\solstep{Számítás} A közelítés legnagyobb hibája $0{,}1\le u_i\le20$ esetén R1-re 6,26-ról
+1,55~\euro/h-ra, R2-re 4,60-ról 1,13~\euro/h-ra csökken (az állandó plusz változó modell $u_i\to0^+$
+esetén vett 7,5, illetve 5,5~\euro/h-s szuprémuma ugyanerre az 1,55-re és 1,13-ra csökken, mert az első
+szakasz az origóból indul) (\ref{fig:milp-cost}.~ábra). \texttt{milp}-pel megoldva
 (12 változó, ebből 6 bináris): $P = 10$~kmol/h-nál mindkét modell egyedül R1-et építi,
 $u_1 = 10/0{,}8 = 12{,}5$, azaz a $[8;\ 20]$ szakaszon. A szakaszonként lineáris modell
 $9{,}795 + (1{,}170 + 5)\cdot12{,}5 = 86{,}92$~\euro/h-t, a fix és változó költséges modell
@@ -531,9 +537,9 @@ C; valamint az $y_1, y_2, y_3$ bináris létezési változók. A cél az óránk
 \begin{align*}
   \max\;& 1800s_1 + 1500s_2 - (500 + 250)a - 950b - 400x_2 - 550x_3 \\
           & {} - 1000y_1 - 1500y_2 - 2000y_3 \\
-  \text{f.h.}\;& 0{,}9a + b = x_2 + x_3\\\
-  & 0{,}82x_2 + 0{,}95x_3 = s_1 + s_2\\\
-  & a\le16y_1,\quad x_2\le 50y_2,\quad x_3\le 50y_3\\\
+  \text{f.h.}\;& 0{,}9a + b = x_2 + x_3\\
+  & 0{,}82x_2 + 0{,}95x_3 = s_1 + s_2\\
+  & a\le16y_1,\quad x_2\le 50y_2,\quad x_3\le 50y_3\\
   & s_1\le10,\quad s_2\le5, \qquad \text{mind}\ge0,\ y_j\in\{0,1\},
 \end{align*}
 ahol a további piac nélkül $s_2\le0$. Az (a)--(c) kérdés e döntések egy részét rögzíti, és fajlagos költségekkel megválaszolható.
