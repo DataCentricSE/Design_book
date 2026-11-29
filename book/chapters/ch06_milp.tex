@@ -292,13 +292,26 @@ Solve \cref{ex:milp-bb} branching on $x_2$ first. How many nodes are needed? Why
 matter?
 \end{exercise}
 \begin{solution}
-\solstep{Approach} Run the same depth-first branch and bound, but choose $x_2$ whenever both
-variables are fractional, and count the LP relaxations solved.
-\solstep{Calculation} The root is again $(2.25, 3.75)$ with bound 41.25. The branch $x_2\le3$
-gives the integer point $(3,3)$ with value 39 at once. The branch $x_2\ge4$ gives $(1.8,4)$,
-bound 41.0; branching on $x_1$ leads to $(1,4.44)$, bound 40.56, and then to $(1,4)$ with value 37,
-which is pruned against the incumbent 39, and to $(0,5)$ with value 40. The node $x_1\ge2$ is
-infeasible.
+\solstep{Model} The integer programme of \cref{ex:milp-bb}, two integer decision variables:
+\begin{equation*}
+  \max\; 5x_1 + 8x_2 \quad\text{s.t.}\quad x_1 + x_2\le6,\quad 5x_1 + 9x_2\le45,\quad
+  x_1, x_2\in\{0, 1, 2, \dots\} .
+\end{equation*}
+Branch and bound solves the LP relaxation (integrality dropped) at each node. If the LP solution has
+a fractional variable $x_j = v$, the node is split into $x_j\le\lfloor v\rfloor$ and
+$x_j\ge\lceil v\rceil$; a node is pruned when its LP is infeasible, integer (a new incumbent if it is
+better), or has a bound no better than the incumbent. The only change here is the rule ``branch on
+$x_2$ whenever both variables are fractional''.
+\solstep{Calculation} Depth first, with the bounds added to \texttt{linprog}:
+\begin{lstlisting}
+def node(lb, ub):
+    return linprog([-5, -8], A_ub=[[1, 1], [5, 9]], b_ub=[6, 45], bounds=list(zip(lb, ub)))
+\end{lstlisting}
+The root is again $(2.25, 3.75)$ with bound $5\cdot2.25 + 8\cdot3.75 = 41.25$. The branch
+$x_2\le3$ gives the integer point $(3,3)$ with value 39 at once. The branch $x_2\ge4$ gives
+$(1.8,4)$, bound 41.0; branching on $x_1$ leads to $(1,4.44)$, bound 40.56, and then to $(1,4)$
+with value 37, which is pruned against the incumbent 39, and to $(0,5)$ with value 40. The node
+$x_1\ge2$ is infeasible.
 \solstep{Result} The optimum is the same, $(0,5)$ with value 40, but only 7 nodes are solved
 instead of 9 (\cref{fig:milp-tree}).
 \solstep{Interpretation} Branching on $x_2$ first finds a good incumbent (39) immediately, and a
@@ -314,12 +327,29 @@ the scores 8, 3, 2, 9, 2, 6, 3, 2, 1, 5, 10, 1, 4 for items 1--13. Solve with an
 logical conditions. Which of them become active?
 \end{exercise}
 \begin{solution}
-\solstep{Approach} Replace the objective by $\sum_i v_iy_i$ and keep the capacity constraint.
-Solve once without and once with the three logical conditions and compare.
-\solstep{Calculation} Without the conditions the optimum packs $\{1,3,4,7,10,11,13\}$, weight
-19~kg, value 41. It contains neither the fishing rod nor the net and boots, and neither the food
-nor the coffee and flask. With the conditions the optimum is $\{1,2,3,7,9,10,11,13\}$, weight
-19~kg, value 36: item 4 (4~kg) is replaced by the food (2.5~kg) and the rod (1.5~kg).
+\solstep{Model} Decision variables: $y_i\in\{0,1\}$, item $i$ packed or not ($i = 1,\dots,13$),
+and the auxiliary binaries $z_a$ (net and boots both packed) and $z_b$ (coffee and flask both
+packed). The weights [kg] are $\vect w = (3.5, 2.5, 1.5, 4, 2, 4.5, 1, 2, 1.5, 2, 5, 1.5, 2)$ and
+the usefulness scores $\vect v = (8, 3, 2, 9, 2, 6, 3, 2, 1, 5, 10, 1, 4)$:
+\begin{align*}
+  \max\; & 8y_1 + 3y_2 + 2y_3 + 9y_4 + 2y_5 + 6y_6 + 3y_7 + 2y_8 + y_9 + 5y_{10}\\
+         & {} + 10y_{11} + y_{12} + 4y_{13} \\
+  \text{s.t.}\; & 3.5y_1 + 2.5y_2 + 1.5y_3 + 4y_4 + 2y_5 + 4.5y_6 + y_7 + 2y_8 + 1.5y_9\\
+  & \quad{} + 2y_{10} + 5y_{11} + 1.5y_{12} + 2y_{13}\le19,\\
+  & z_a\le y_{12},\quad z_a\le y_8,\quad z_b\le y_6,\quad z_b\le y_7\\\
+  & y_9 + z_a\ge1,\quad y_2 + z_b\ge1,\quad y_3 + y_5\ge1
+\end{align*}
+The model is solved once without and once with the last line.
+\solstep{Calculation}
+\begin{lstlisting}
+r = milp(-np.r_[v, 0, 0], constraints=LinearConstraint(A, lo, hi),
+         integrality=np.ones(15), bounds=Bounds(0, 1))
+\end{lstlisting}
+Without the conditions the optimum packs $\{1,3,4,7,10,11,13\}$, weight
+$3.5 + 1.5 + 4 + 1 + 2 + 5 + 2 = 19$~kg, value $8 + 2 + 9 + 3 + 5 + 10 + 4 = 41$. It contains
+neither the fishing rod nor the net and boots, and neither the food nor the coffee and flask. With
+the conditions the optimum is $\{1,2,3,7,9,10,11,13\}$, weight 19~kg, value 36: item 4 (4~kg) is
+replaced by the food (2.5~kg) and the rod (1.5~kg).
 \solstep{Result} The first two conditions are active and cost 5 points of value. The camera
 condition is inactive, because the camera is packed anyway.
 \solstep{Interpretation} Each active ``or'' condition is met by its lightest alternative: the rod
@@ -335,11 +365,29 @@ optimal, if ever? Explain with the cost structure. Treat the big-M value of 20~k
 capacity of each reactor.
 \end{exercise}
 \begin{solution}
-\solstep{Approach} Solve the MILP for production rates $P$ from 0.5 to 29.4~kmol/h, the most
-the two reactors can make together, and record the structure.
-\solstep{Calculation} With R1 alone the cost is $7.5 + 6.4\cdot P/0.8 = 7.5 + 8P$; with R2 alone
-it is $5.5 + 6.0\cdot P/0.67 = 5.5 + 8.96P$. The two are equal at $P = 2.09$~kmol/h. R1 reaches its
-capacity of 20~kmol/h of A at $P = 16$~kmol/h. \Cref{fig:milp-scale} shows the MILP results.
+\solstep{Model} The reactor-selection MILP of \cref{ex:milp-reactor} with the production rate
+$P$ [kmol/h of B] as a parameter. Decision variables: $u_1, u_2\ge0$, the feed of A to R1 and R2
+[kmol/h], and $e_1, e_2\in\{0,1\}$, whether each reactor is built. The objective is the hourly cost
+[\euro/h], linearised investment ($7.5e_1 + 1.4u_1$ and $5.5e_2 + 1.0u_2$) plus raw material
+(5~\euro/kmol):
+\begin{align*}
+  \min\;& 7.5e_1 + 5.5e_2 + 6.4u_1 + 6.0u_2 \\
+  \text{s.t.}\;& 0.8u_1 + 0.67u_2 = P,\quad u_1\le20e_1,\quad u_2\le20e_2,\quad e_1+e_2\ge1,
+  \quad u_i\ge0,\; e_i\in\{0,1\},
+\end{align*}
+where 20~kmol/h is the capacity of each reactor.
+\solstep{Calculation} With one reactor the cost follows by hand. R1 alone needs $u_1 = P/0.8$, so
+its cost is $7.5 + 6.4P/0.8 = 7.5 + 8P$; R2 alone needs $u_2 = P/0.67$ and costs
+$5.5 + 6.0P/0.67 = 5.5 + 8.96P$. The two are equal at $P = 2/0.96 = 2.09$~kmol/h. R1 reaches its
+capacity, $u_1 = 20$, at $P = 16$~kmol/h; above it R2 must make the rest. The MILP is solved for
+$P$ from 0.5 to $0.8\cdot20 + 0.67\cdot20 = 29.4$~kmol/h:
+\begin{lstlisting}
+cost = [6.4, 6.0, 7.5, 5.5]                            # u1, u2, e1, e2
+A = [[0.8, 0.67, 0, 0], [1, 0, -20, 0], [0, 1, 0, -20], [0, 0, 1, 1]]
+r = milp(cost, constraints=LinearConstraint(A, [P, -np.inf, -np.inf, 1], [P, 0, 0, np.inf]),
+         integrality=[0, 0, 1, 1], bounds=Bounds(0, [np.inf, np.inf, 1, 1]))
+\end{lstlisting}
+\Cref{fig:milp-scale} shows the results.
 \solstep{Result} R2 alone is optimal below about 2.1~kmol/h; R1 alone between 2.1 and
 16~kmol/h; both reactors above 16~kmol/h.
 \solstep{Interpretation} R2 has the lower fixed cost and wins at a very small scale. R1 has the
@@ -364,14 +412,34 @@ approximation with three segments per reactor, with breakpoints at 0, 2, 8 and 2
 compare the results.
 \end{exercise}
 \begin{solution}
-\solstep{Approach} Give each segment $s$ of reactor $i$ a binary $z_{is}$ and a flow $w_{is}$ with
-$l_sz_{is}\le w_{is}\le u_sz_{is}$, require $\sum_s z_{is}\le1$, and charge the chord of the power
-law on the active segment. Then $u_i=\sum_s w_{is}$.
-\solstep{Calculation} The largest error falls from 6.26 to 1.55~\euro/h for R1 and from 4.60 to
-1.13~\euro/h for R2 (\cref{fig:milp-cost}). For $P=10$~kmol/h, both models build R1 alone with
-$u_1=12.5$. The piecewise model predicts 86.92~\euro/h, the fixed-plus-variable model 87.50, and
-the exact cost is 87.53~\euro/h. At $P=15$ the predictions are 125.48 and 127.50 against an exact
-125.68~\euro/h.
+\solstep{Model} The investment cost $K_iu_i^{0.6}$ ($K_1 = 5.5$, $K_2 = 4.0$) is replaced by its
+chords on the segments $[0,2]$, $[2,8]$ and $[8,20]$~kmol/h. Decision variables for reactor $i$ and
+segment $s$: $z_{is}\in\{0,1\}$ (the feed lies in segment $s$) and $w_{is}\ge0$ (the feed if it
+does). On segment $s = [l_s, u_s]$ the chord is $a_{is} + b_{is}w$ with slope
+$b_{is} = K_i(u_s^{0.6} - l_s^{0.6})/(u_s - l_s)$ and intercept $a_{is} = K_il_s^{0.6} - b_{is}l_s$:
+\begin{center}\small
+\begin{tabular}{lccc}
+\toprule
+segment & $[0,2]$ & $[2,8]$ & $[8,20]$ \\
+\midrule
+R1: $a_{1s}$ [\euro/h], $b_{1s}$ [\euro/kmol] & 0, 4.168 & 4.731, 1.803 & 9.795, 1.170 \\
+R2: $a_{2s}$, $b_{2s}$ & 0, 3.031 & 3.441, 1.311 & 7.124, 0.851 \\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{align*}
+  \min\;& \textstyle\sum_{i,s}\bigl[a_{is}z_{is} + (b_{is} + 5)w_{is}\bigr] \\
+  \text{s.t.}\;& 0.8\textstyle\sum_sw_{1s} + 0.67\sum_sw_{2s} = P,\qquad
+  l_sz_{is}\le w_{is}\le u_sz_{is},\qquad \textstyle\sum_sz_{is}\le1,
+\end{align*}
+and $u_i = \sum_sw_{is}$. A reactor with all $z_{is} = 0$ is not built.
+\solstep{Calculation} The largest error of the approximation falls from 6.26 to 1.55~\euro/h for
+R1 and from 4.60 to 1.13~\euro/h for R2 (\cref{fig:milp-cost}). Solved with \texttt{milp}
+(12 variables, 6 of them binary): for $P = 10$~kmol/h both models build R1 alone with
+$u_1 = 10/0.8 = 12.5$, i.e.\ on segment $[8,20]$. The piecewise model predicts
+$9.795 + (1.170 + 5)\cdot12.5 = 86.92$~\euro/h, the fixed-plus-variable model
+$7.5 + 6.4\cdot12.5 = 87.50$, and the exact cost is $5.5\cdot12.5^{0.6} + 5\cdot12.5 =
+87.53$~\euro/h. At $P = 15$ the predictions are 125.48 and 127.50 against an exact 125.68~\euro/h.
 \solstep{Result} The structure does not change. The piecewise model is more accurate over the
 whole range, at the price of three binaries per reactor instead of one.
 \solstep{Interpretation} A coarse linearisation is often enough to choose the structure, because
@@ -385,9 +453,22 @@ Remove the constraint $F_{o2}\ge10$ in \cref{ex:milp-pns}, then double the feed 
 How does the optimal structure change in each case? At which feed does it switch?
 \end{exercise}
 \begin{solution}
-\solstep{Approach} Solve the MILP for the four combinations of feed and requirement, and then
-scan the feed with the requirement in place.
-\solstep{Calculation}
+\solstep{Model} The superstructure MILP of \cref{ex:milp-pns} with the feed $F$ [t] as a
+parameter. Decision variables: $F_{o1},\dots,F_{o4}\ge0$, the feed sent to units U4--U7 [t], and
+$e_1,\dots,e_7\in\{0,1\}$, the existence of splitters U1--U3 and units U4--U7. The objective is the
+profit [\euro], product value minus fixed costs:
+\begin{align*}
+  \max\;& 9.00F_{o1} + 7.60F_{o2} + 8.28F_{o3} + 10.20F_{o4}
+          \\ & {} - 50(e_1 + e_2 + e_3) - 200e_4 - 150e_5 - 190e_6 - 210e_7 \\
+  \text{s.t.}\;& F_{o1} + F_{o2} + F_{o3} + F_{o4} = F, \qquad F_{oi}\le F\,e_{3+i}\quad(i=1..4),\\
+  & e_4 + e_5 - 1\le e_2\le (e_4 + e_5)/2, \qquad e_6 + e_7 - 1\le e_3\le (e_6 + e_7)/2,\\
+  & e_4 + e_5 + e_6 + e_7 - e_1 - e_2 - e_3\le1, \qquad 2e_1\le e_4 + e_5 + e_6 + e_7,\\
+  & F_{o2}\ge10 \quad\text{(requirement on U5; dropped in two cases)}.
+\end{align*}
+The splitter rows say: U2 exists exactly when both U4 and U5 exist (likewise U3), and every unit
+beyond the first needs a splitter.
+\solstep{Calculation} The four combinations of feed and requirement are solved with \texttt{milp}
+(4 continuous and 7 binary variables):
 \begin{center}
 \begin{tabular}{lll r}
 \toprule
@@ -400,8 +481,9 @@ feed & $F_{o2}\ge10$ & structure & profit [\euro] \\
 \bottomrule
 \end{tabular}
 \end{center}
-With the requirement, U5 alone earns $7.6F - 150$, and U5 plus U7 earns
-$76 + 10.2(F - 10) - 410$. They are equal at $F = 110$~t (\cref{fig:milp-pnsscale}).
+With the requirement, U5 alone earns $7.6F - 150$, and U1, U5 and U7 earn
+$7.6\cdot10 + 10.2(F - 10) - (150 + 210 + 50) = 10.2F - 436$. They are equal at
+$2.6F = 286$, $F = 110$~t (\cref{fig:milp-pnsscale}).
 \solstep{Result} Without the requirement, U7 alone is optimal at any feed. With the requirement,
 U5 alone is optimal up to 110~t, and the structure with splitter U1, U5 and U7 is optimal above.
 \solstep{Interpretation} Without capacity limits a linear model sends everything to the most
@@ -441,19 +523,38 @@ same if a further 5~t/h can be sold at 1500~\euro/t. (d) Solve the whole problem
 of B, as a MILP.
 \end{exercise}
 \begin{solution}
-\solstep{Approach} Each process gets a binary existence variable that switches on its fixed cost,
-$F_j\le F_j^{\max}y_j$, as in \cref{ex:milp-reactor}. Parts (a)--(c) can be answered by unit costs.
+\solstep{Model} Decision variables [t/h]: $a$, A fed to process 1; $b$, B bought; $x_2, x_3$, B
+processed in processes 2 and 3; $s_1, s_2$, C sold at 1800 and 1500~\euro/t; and the existence
+binaries $y_1, y_2, y_3$. The objective is the hourly profit [\euro/h]: sales minus raw materials
+minus fixed and variable process costs. B and C are balanced, and a process can run only if it is
+built:
+\begin{align*}
+  \max\;& 1800s_1 + 1500s_2 - (500 + 250)a - 950b - 400x_2 - 550x_3 \\
+          & {} - 1000y_1 - 1500y_2 - 2000y_3 \\
+  \text{s.t.}\;& 0.9a + b = x_2 + x_3\\\
+  & 0.82x_2 + 0.95x_3 = s_1 + s_2\\\
+  & a\le16y_1,\quad x_2\le 50y_2,\quad x_3\le 50y_3\\\
+  & s_1\le10,\quad s_2\le5, \qquad \text{all}\ge0,\ y_j\in\{0,1\},
+\end{align*}
+with $s_2\le0$ when there is no extra market. Parts (a)--(c) fix some of these decisions and can be answered with unit costs.
 \solstep{Calculation} (a) Making one tonne of B needs $1/0.9$~t of A, so its variable cost is
 $(500 + 250)/0.9 = 833.3$~\euro/t against 950~\euro/t when bought. The fixed cost is recovered above
 $1000/(950 - 833.3) = 8.57$~t/h of B; at most $0.9\cdot16 = 14.4$~t/h can be made. (b) With bought B,
 one tonne of C costs $(950 + 400)/0.82 = 1646$~\euro\ in process 2 and $(950 + 550)/0.95 =
-1579$~\euro\ in process 3. At 10~t/h the hourly profits are 37 and 211~\euro: make 10~t/h in
-process 3; it breaks even at 9.05~t/h. (c) Both unit costs exceed 1500~\euro/t, so the extra market
-is not worth serving with bought B. (d) The MILP with both sources (variables: A to process 1, B
-bought, C from processes 2 and 3, C sold in the two price bands, three binaries) gives: for the
-10~t/h market, make B from 13.55~t/h A and convert it in process 2, profit 459~\euro/h; with the
-extra 5~t/h market, use all 16~t/h A, make 14.4~t/h B and 13.68~t/h C in process 3, profit
-600~\euro/h.
+1579$~\euro\ in process 3. At 10~t/h the hourly profits are $10(1800 - 1646) - 1500 = 37$ and
+$10(1800 - 1579) - 2000 = 211$~\euro: make 10~t/h in process 3; it breaks even at
+$2000/221 = 9.05$~t/h. (c) Both unit costs exceed 1500~\euro/t, so the extra market is not worth
+serving with bought B. (d) The full MILP:
+\begin{lstlisting}
+c = -np.array([-750, -950, -400, -550, 1800, 1500, -1000, -1500, -2000])
+A = [[0.9, 1, -1, -1, 0, 0, 0, 0, 0], [0, 0, 0.82, 0.95, -1, -1, 0, 0, 0],
+     [1, 0, 0, 0, 0, 0, -16, 0, 0], [0, 0, 1, 0, 0, 0, 0, -50, 0], [0, 0, 0, 1, 0, 0, 0, 0, -50]]
+r = milp(c, constraints=LinearConstraint(A, [0, 0, -np.inf, -np.inf, -np.inf], 0),
+         integrality=[0] * 6 + [1] * 3, bounds=Bounds(0, [16, np.inf, np.inf, np.inf, 10, s2max, 1, 1, 1]))
+\end{lstlisting}
+For the 10~t/h market it makes B from 13.55~t/h A and converts it in process 2, profit
+459~\euro/h; with the extra 5~t/h market it uses all 16~t/h A, makes 14.4~t/h B and 13.68~t/h C in
+process 3, profit 600~\euro/h.
 \solstep{Result} Own B pays from 8.6~t/h. With bought B only process 3 is profitable (211~\euro/h).
 With own B the best plan depends on the market: process 2 for 10~t/h, process 3 at full A capacity
 when the second market exists.

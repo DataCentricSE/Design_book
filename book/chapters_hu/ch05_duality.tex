@@ -206,17 +206,33 @@ Mutassa meg, hogy a (\ref{eq:dual-dual}) egyenletbeli (D) duál duálisa a (P) p
 párt \azr{ex:dual-forest}.~példa erdőfeladatán!
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} Írjuk át (D)-t (P) alakjára, azaz $\le$ feltételekkel és nemnegatív
-változókkal felírt maximalizálásra, majd alkalmazzuk még egyszer a (\ref{eq:dual-dual}) szabályt.
-\solstep{Számítás} (D) egyenértékű a
-$\max_{\vect y}\, (-\vect b)\T\vect y$ f.h.\ $(-\mat A\T)\vect y\le-\vect c$, $\vect y\ge\vect 0$
-feladattal. Ennek duálisa ugyanazzal a szabállyal, $\mat A\to-\mat A\T$, $\vect b\to-\vect c$,
-$\vect c\to-\vect b$ helyettesítéssel
-$\min_{\vect x}\, (-\vect c)\T\vect x$ f.h.\ $(-\mat A)\vect x\ge-\vect b$, $\vect x\ge\vect 0$. A
-célfüggvényt és a feltételeket $-1$-gyel szorozva
-$\max\,\vect c\T\vect x$ f.h.\ $\mat A\vect x\le\vect b$, $\vect x\ge\vect 0$ adódik, ami (P).
+\solstep{Modell} A (\ref{eq:dual-primal}) és (\ref{eq:dual-dual}) primál--duál pár:
+(P) $\max\,\vect c\T\vect x$ f.h.\ $\mat A\vect x\le\vect b$, $\vect x\ge\vect 0$, és
+(D) $\min\,\vect b\T\vect y$ f.h.\ $\mat A\T\vect y\ge\vect c$, $\vect y\ge\vect 0$.
+\Azr{ex:dual-forest}.~példa erdőfeladatában $x_1, x_2$ a két módszerrel kitermelt terület [ha],
+$y_1, y_2$ pedig egy hektár föld [\$/ha] és egy dollár tőke [\$/\$] értéke:
+\begin{align*}
+  \text{(P)}\quad & \max\; 40x_1 + 70x_2 & \text{(D)}\quad & \min\; 100y_1 + 4000y_2 \\
+  & x_1 + x_2 \le 100 && y_1 + 10y_2 \ge 40 \\
+  & 10x_1 + 50x_2 \le 4000 && y_1 + 50y_2 \ge 70 \\
+  & x_1, x_2 \ge 0 && y_1, y_2\ge 0 .
+\end{align*}
+\solstep{Számítás} Hogy a (\ref{eq:dual-dual}) szabályt (D)-re alkalmazhassuk, előbb előjelcserével
+(P) alakjára, $\le$ feltételekkel és nemnegatív változókkal felírt maximalizálásra hozzuk:
+$\max_{\vect y}\, (-\vect b)\T\vect y$ f.h.\ $(-\mat A\T)\vect y\le-\vect c$, $\vect y\ge\vect 0$.
+Ez (P) az $\mat A\to-\mat A\T$, $\vect b\to-\vect c$, $\vect c\to-\vect b$ helyettesítéssel, így
+duálisa $\min_{\vect x}\, (-\vect c)\T\vect x$ f.h.\ $(-\mat A)\vect x\ge-\vect b$,
+$\vect x\ge\vect 0$. A célfüggvényt és a feltételeket $-1$-gyel szorozva
+$\max\,\vect c\T\vect x$ f.h.\ $\mat A\vect x\le\vect b$, $\vect x\ge\vect 0$ adódik, ami (P). Az
+erdőfeladatra:
+\begin{lstlisting}
+P = linprog([-40, -70], A_ub=[[1, 1], [10, 50]], b_ub=[100, 4000])
+D = linprog([100, 4000], A_ub=[[-1, -10], [-1, -50]], b_ub=[-40, -70])
+P.x, -P.fun, D.x, D.fun      # (25, 75), 6250, (32.5, 0.75), 6250
+\end{lstlisting}
 \solstep{Eredmény} A dualitás szimmetrikus. Az erdőfeladatban (\ref{fig:dual-pair}.~ábra) mindkét
-feladat a 6250-es értéket éri el, $\vect x^*=(25;75)$ és $\vect y^*=(32{,}5;0{,}75)$ mellett.
+feladat a 6250-es értéket éri el, $\vect x^*=(25;\ 75)$ és $\vect y^*=(32{,}5;\ 0{,}75)$ mellett:
+$40\cdot25 + 70\cdot75 = 100\cdot32{,}5 + 4000\cdot0{,}75 = 6250$.
 \solstep{Értelmezés} A primálban a célfüggvény-egyenest felfelé toljuk, amíg el nem hagyja a
 megengedett halmazt. A duálban lefelé toljuk, amíg el nem hagyja a duálisan megengedett halmazt. A
 kettő ugyanannál az értéknél találkozik: ez az erős dualitás. Hogy a kettő közül melyiket nevezzük
@@ -238,13 +254,28 @@ előjelkorlátaiban? Oldja meg az erdőfeladatot a ,,pontosan 100~ha-t kell kite
 majd olyan árakkal, amelyeknél mindkét módszer veszteséges, $c = (-5; -10)$!
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} Írjuk az $\vect a_i\T\vect x = b_i$ feltételt az $\vect a_i\T\vect x\le b_i$
-és $-\vect a_i\T\vect x\le -b_i$ párként, $y_i^+, y_i^-\ge0$ duális változókkal.
-\solstep{Számítás} A pár a duálba csak az $y_i = y_i^+ - y_i^-$ különbségen keresztül lép be, amely
-bármilyen előjelű lehet. Az egyenlőségi feltétel tehát \emph{előjelkötetlen} duális változót ad
-(\ref{fig:dual-map}.~ábra). $x_1+x_2=100$ mellett a \texttt{linprog} ugyanazt a $(25;75)$ tervet és
-$y_\text{föld}=32{,}5$-öt adja, mert a földkorlát már eddig is aktív volt. $c=(-5;-10)$ és 4000~\$
-tőke mellett a terv $(100; 0)$, a nyereség $-500$~\$, és $y_\text{föld} = -5$~\$/ha.
+\solstep{Modell} Általános eset: (P) $\max\,\vect c\T\vect x$ f.h.\ $\vect a_i\T\vect x\le b_i$, ha
+$i\in I$, $\vect a_i\T\vect x = b_i$, ha $i\in E$, $\vect x\ge\vect 0$. Az erdőfeladat a
+,,pontosan 100~ha-t kell kitermelni'' feltétellel ($x_1, x_2$: kitermelt terület [ha]):
+\begin{equation*}
+  \max\; c_1x_1 + c_2x_2 \quad\text{f.h.}\quad x_1 + x_2 = 100,\quad 10x_1 + 50x_2\le4000,\quad
+  x_1, x_2\ge0,
+\end{equation*}
+először $\vect c = (40;\ 70)$, majd $\vect c = (-5;\ -10)$~\$/ha értékkel.
+\solstep{Számítás} Egy egyenlőség az $\vect a_i\T\vect x\le b_i$ és $-\vect a_i\T\vect x\le -b_i$
+pár, $y_i^+, y_i^-\ge0$ duális változókkal. A duál célfüggvényében és feltételeiben a pár csak
+$b_i(y_i^+ - y_i^-)$ és $\vect a_i(y_i^+ - y_i^-)$ alakban, vagyis az $y_i = y_i^+ - y_i^-$
+különbségen keresztül szerepel, amely bármilyen előjelű lehet. A duál tehát
+$\min\,\vect b\T\vect y$ f.h.\ $\mat A\T\vect y\ge\vect c$, $y_i\ge0$, ha $i\in I$, és $y_i$
+előjelkötetlen, ha $i\in E$ (\ref{fig:dual-map}.~ábra). Az erdőfeladatra:
+\begin{lstlisting}
+for c in ([40, 70], [-5, -10]):
+    r = linprog(-np.array(c), A_ub=[[10, 50]], b_ub=[4000], A_eq=[[1, 1]], b_eq=[100])
+    print(r.x, -r.fun, -r.eqlin.marginals)   # y_fold: 32.5, majd -5
+\end{lstlisting}
+$\vect c = (40;\ 70)$ mellett a terv ismét $(25;\ 75)$, $y_\text{föld} = 32{,}5$~\$/ha, mert a
+földkorlát már eddig is aktív volt. $\vect c = (-5;\ -10)$ mellett a terv $(100;\ 0)$, a nyereség
+$-5\cdot100 = -500$~\$, és $y_\text{föld} = -5$~\$/ha.
 \solstep{Eredmény} Egy egyenlőség duális változója előjelkötetlen. Akkor negatív, ha az egyenlőség
 olyan erőforrás felhasználására kényszerít, amelyet inkább parlagon hagynánk.
 \solstep{Értelmezés} A negatív árnyékár a kötelezettség költsége: minden további kötelezően
@@ -258,13 +289,19 @@ Ellenőrizze \azr{ex:dual-forest}.~példában a komplementaritási feltételeket
 hogy a földterület mely tartományában marad érvényes a 32,5~\$/ha-os árnyékár!
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} Ellenőrizzük \azr{fig:dual-map}.~ábra két szorzatát: primál eltérésváltozó
-szorozva duális változóval, és duál eltérésváltozó szorozva primál változóval. A tartományhoz tartsuk
-mindkét feltételt aktívan, és követeljük meg, hogy az adódó terv nemnegatív maradjon.
-\solstep{Számítás} Primál eltérések: $100-25-75=0$ és $4000-250-3750=0$. Duál eltérések:
-$32{,}5+10\cdot0{,}75-40=0$ és $32{,}5+50\cdot0{,}75-70=0$. Mind a négy szorzat nulla. $L$
-földterülettel és mindkét feltételt aktívnak véve $x_2=(4000-10L)/40$ és $x_1=(50L-4000)/40$. Mindkettő
-nemnegatív, ha $80\le L\le400$~ha.
+\solstep{Modell} \Azr{ex:dual-forest}.~példa erdőfeladat-párja, az $L$ földterülettel [ha] mint
+paraméterrel: (P) $\max\,40x_1 + 70x_2$ f.h.\ $x_1 + x_2\le L$, $10x_1 + 50x_2\le4000$,
+$\vect x\ge\vect 0$; (D) $\min\,Ly_1 + 4000y_2$ f.h.\ $y_1 + 10y_2\ge40$, $y_1 + 50y_2\ge70$,
+$\vect y\ge\vect 0$. A komplementaritás (\ref{fig:dual-map}.~ábra) megköveteli, hogy minden primál
+eltérésváltozó és a hozzá tartozó duális változó szorzata, valamint minden duál eltérés (többlet) és
+a hozzá tartozó primál változó szorzata nulla legyen.
+\solstep{Számítás} $L = 100$ mellett $\vect x^* = (25;\ 75)$, $\vect y^* = (32{,}5;\ 0{,}75)$.
+Primál eltérések: $100 - 25 - 75 = 0$ és $4000 - 250 - 3750 = 0$. Duál többletek:
+$32{,}5 + 10\cdot0{,}75 - 40 = 0$ és $32{,}5 + 50\cdot0{,}75 - 70 = 0$. Mind a négy szorzat nulla. A
+tartományhoz mindkét feltételt aktívnak tartjuk, $x_1 + x_2 = L$ és $10x_1 + 50x_2 = 4000$, amiből
+$x_2 = (4000 - 10L)/40$ és $x_1 = (50L - 4000)/40$. A bázis, és vele $\vect y^*$, addig marad
+ugyanaz, amíg mindkettő nemnegatív: $x_1\ge0\Leftrightarrow L\ge80$, $x_2\ge0\Leftrightarrow
+L\le400$.
 \solstep{Eredmény} A komplementaritás teljesül, itt triviálisan, mert minden feltétel szoros. A
 32,5~\$/ha-os árnyékár $80\le L\le400$~ha esetén érvényes (\ref{fig:dual-land}.~ábra). 80~ha alatt
 a föld 70~\$/ha-t ér (csak a 2. módszer); 400~ha fölött semmit (csak az 1. módszer, a tőke elfogyott).
@@ -287,9 +324,30 @@ fontos, mint maga az ár: a tartománya nélkül közölt árnyékár félreveze
 5000~\euro-ért. Megéri-e, és melyik készüléken? Ellenőrizze a választ újramegoldással!
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} Becsüljük a nyereséget az árnyékárakból $10\,y_u$ alakban, vessük össze a
-bérleti díjjal, és erősítsük meg az LP $H_u+10$ melletti újramegoldásával.
-\solstep{Számítás}
+\solstep{Modell} \Azr{ex:dual-plan}.~példa tervezési LP-je. Döntési változók: $h_{pu}\ge0$, a
+$p\in\{A,B,C\}$ termék gyártására fordított órák száma az $u\in\{1,\dots,4\}$ készüléken [h],
+12 változó. A cél a nyereség [\euro]; az egyes készülékek óráit a rendelkezésre álló $H_u$, az egyes
+termékek mennyiségét (sebesség szorozva órákkal) a $D_p$ rendelés korlátozza:
+\begin{align*}
+  \max\; & 500h_{A1} + 600h_{A2} + 400h_{A3} + 300h_{A4} + 500h_{B1} + 400h_{B2}\\
+         & {} + 500h_{B3} + 400h_{B4} + 600h_{C1} + 700h_{C2} + 200h_{C3} + 800h_{C4} \\
+  \text{f.h.}\; & h_{Au} + h_{Bu} + h_{Cu}\le H_u \quad (u = 1,\dots,4),\\
+  & (H_1,\dots,H_4) = (90;\ 75;\ 90;\ 85) + 10\,\vect e_k,\\
+  & 8h_{A1} + 2h_{A2} + 4h_{A3} + 9h_{A4}\le700, \quad 7h_{B1} + 6h_{B2} + 6h_{B3} + 3h_{B4}\le500,\\
+  & 4h_{C1} + 8h_{C2} + 5h_{C3} + 2h_{C4}\le400,
+\end{align*}
+ahol $\vect e_k$ a 10 bérelt órát a $k$-adik készülékhez adja (az alapesetben egyikhez sem).
+\solstep{Számítás} Egy kapacitásfeltétel $y_u$ árnyékára 10 további óra nyereségét $10\,y_u$-ra
+becsüli. Az alapeset $\vect y = (500;\ 600;\ 400;\ 750)$~\euro/h-t ad; a becslést $H_k + 10$
+melletti újramegoldással ellenőrizzük:
+\begin{lstlisting}
+def solve(H):
+    return linprog(-profit.ravel(), A_ub=np.vstack([Au, Ad]), b_ub=np.r_[H, D])
+base = solve(H); y = -base.ineqlin.marginals[:4]
+for k in range(4):
+    H2 = H.copy(); H2[k] += 10
+    print(k + 1, 10 * y[k], base.fun - solve(H2).fun)
+\end{lstlisting}
 \begin{center}
 \begin{tabular}{lrrrr}
 \toprule
@@ -302,8 +360,8 @@ U4 & 750 & 7500 & 7500 & 2500 \\
 \bottomrule
 \end{tabular}
 \end{center}
-\solstep{Eredmény} Az órákat U4-en kell bérelni: a nettó nyereség 2500~\euro. U2 is megtérülne, U1
-nullszaldós, U3 veszteséges.
+\solstep{Eredmény} Az órákat U4-en kell bérelni: a nettó nyereség $7500 - 5000 = 2500$~\euro. U2 is
+megtérülne, U1 nullszaldós, U3 veszteséges.
 \solstep{Értelmezés} A becsült és az újramegoldott nyereség pontosan egyezik, tehát 10 óra minden
 árnyékár érvényességi tartományán belül van. A 10 óráért fizetett 5000~\euro\ 500~\euro/h-s árnak
 felel meg; a szabály egyszerűen az, hogy ott béreljünk, ahol az árnyékár meghaladja a bérleti árat.
@@ -314,20 +372,36 @@ Számítsa ki a B hatóanyag árnyékárát \azr{ex:lp-mix}.~példa termékössz
 termék fedezetéhez, és számítsa ki a többi termék redukált költségét!
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} Olvassuk ki a hatóanyag-feltételek határértékeit a \texttt{linprog}
-eredményéből. A $j$-edik termék redukált költsége az általa felhasznált hatóanyagok árnyékárakon
-számolt értéke mínusz a fedezete: $(\mat A\T\vect y)_j - c_j$.
-\solstep{Számítás} Csak B-nek van nem nulla duális értéke: $y_B = 350$~\euro/t. Az I. termék
-tonnánként 1~t B-t használ, így $1\cdot350-350=0$. A többiek 1,6, 3,0, 1,0 és 2,6~t B-t
-használnak, ami $560-440=120$, $1050-500=550$, $350-300=50$ és $910-400=510$~\euro/t redukált
-költséget ad.
-\solstep{Eredmény} Egy további tonna B 350~\euro-t ér, pontosan annyit, mint az általa lehetővé tett
-tonna I. termék fedezete. A II--V. termék redukált költsége pozitív, ezeket nem gyártjuk.
-\solstep{Értelmezés} A szűk keresztmetszet árnyékára egyenlő a szűk erőforrás egy tonnájára vetített
-legjobb fedezettel, amelyet bármely termék elérhet. A legközelebbi versenytárs a IV. termék: árának
-csak 50~\euro/t-val kellene nőnie, hogy bekerüljön a tervbe. A redukált költségek a nemnegativitási
-korlátok árnyékárai, és megmutatják, milyen messze van az egyes nem gyártott termékek gyártása attól,
-hogy megérje.
+\solstep{Modell} \Azr{ex:lp-mix}.~példa termékösszetétel-LP-je ($x_j$: a $j$-edik termék gyártása
+[ezer t]):
+\begin{align*}
+  \max\; & 350x_1 + 440x_2 + 500x_3 + 300x_4 + 400x_5 \\
+  \text{f.h.}\; & x_1 + 1{,}4x_2 + 2x_3 + 0{,}8x_4 + 2{,}2x_5 \le 10 \;(\text{A}),\\
+  & x_1 + 1{,}6x_2 + 3x_3 + x_4 + 2{,}6x_5 \le 1{,}5 \;(\text{B}),\\
+  & x_1 \le 7{,}5, \quad x_2 \le 5, \quad x_3 \le 1, \quad x_4 \le 9, \quad x_5 \le 3
+    \;(\text{C--G}), \qquad \vect x \ge \vect 0 .
+\end{align*}
+Duálisában minden hatóanyaghoz egy $y_i$ [\euro/t] változó tartozik; a $j$-edik termék redukált
+költsége az általa felhasznált hatóanyagok árnyékárakon számolt értéke mínusz a fedezete,
+$d_j = (\mat A\T\vect y)_j - c_j$. Az optimumban a gyártott termékekre $d_j = 0$, a többire
+$d_j\ge0$.
+\solstep{Számítás}
+\begin{lstlisting}
+r = linprog(-profit, A_ub=need.T, b_ub=avail, method="highs")
+y = -r.ineqlin.marginals            # csak y_B = 350
+d = need.values @ y - profit        # redukalt koltsegek
+\end{lstlisting}
+Csak B-nek van nem nulla duális értéke, $y_B = 350$~\euro/t, így $d_j = 350\,a_{Bj} - c_j$. Az I.
+termék tonnánként 1~t B-t használ: $d_1 = 350 - 350 = 0$. A II--V. termék 1,6, 3,0, 1,0 és 2,6~t
+B-t: $d_2 = 560 - 440 = 120$, $d_3 = 1050 - 500 = 550$, $d_4 = 350 - 300 = 50$ és
+$d_5 = 910 - 400 = 510$~\euro/t.
+\solstep{Eredmény} B egy további tonnája 350~\euro-t ér, pontosan annyit, amennyi az általa lehetővé
+tett egy tonna I. termék fedezete. A II--V. termék redukált költsége pozitív, ezeket nem gyártjuk.
+\solstep{Értelmezés} A szűk keresztmetszet árnyékára egyenlő azzal a legnagyobb fedezettel, amelyet
+bármely termék a szűk keresztmetszet egy tonnájára vetítve elérhet. A legközelebbi versenytárs a IV.
+termék: árának mindössze 50~\euro/t-val kellene nőnie, hogy bekerüljön a tervbe. A redukált költségek
+a nemnegativitási korlátok árnyékárai, és megmutatják, milyen messze van egy nem gyártott termék attól,
+hogy megérje gyártani.
 \end{solution}
 
 \section*{Ajánlott irodalom}

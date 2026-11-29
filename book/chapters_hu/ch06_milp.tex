@@ -289,14 +289,27 @@ Oldja meg \azr{ex:milp-bb}.~példát úgy, hogy először $x_2$ szerint ágaztat
 számít a sorrend?
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} Futtassuk ugyanazt a mélységi korlátozás és szétválasztás eljárást, de ha
-mindkét változó tört, $x_2$-t válasszuk, és számoljuk meg a megoldott LP-relaxációkat.
-\solstep{Számítás} A gyökér ismét $(2{,}25; 3{,}75)$, korlát 41,25. Az $x_2\le3$ ág azonnal a
-$(3;3)$ egész pontot adja 39 értékkel. Az $x_2\ge4$ ág $(1{,}8;4)$-et ad 41,0 korláttal; az $x_1$
-szerinti elágazás az $(1;4{,}44)$ pontra vezet 40,56 korláttal, majd az $(1;4)$ pontra 37 értékkel,
-amelyet a 39-es eddigi legjobb alapján metszünk, és a $(0;5)$ pontra 40 értékkel. Az $x_1\ge2$ csúcs
-nem megengedett.
-\solstep{Eredmény} Az optimum ugyanaz, $(0;5)$, 40 értékkel, de 9 helyett csak 7 csúcsot kell
+\solstep{Modell} \Azr{ex:milp-bb}.~példa egészértékű feladata, két egész döntési változóval:
+\begin{equation*}
+  \max\; 5x_1 + 8x_2 \quad\text{f.h.}\quad x_1 + x_2\le6,\quad 5x_1 + 9x_2\le45,\quad
+  x_1, x_2\in\{0, 1, 2, \dots\} .
+\end{equation*}
+A korlátozás és szétválasztás minden csúcsban az LP-relaxációt oldja meg (az egészértékűség
+elhagyásával). Ha az LP-megoldásban egy változó tört, $x_j = v$, a csúcsot az $x_j\le\lfloor
+v\rfloor$ és $x_j\ge\lceil v\rceil$ ágakra bontjuk; egy csúcsot lemetszünk, ha LP-je nem megengedett,
+egészértékű (ha jobb, ez az új eddigi legjobb megoldás), vagy korlátja nem jobb az eddigi legjobbnál.
+Itt csak a szabály változik: ha mindkét változó tört, $x_2$ szerint ágaztatunk.
+\solstep{Számítás} Mélységi bejárással, az ágak korlátait a \texttt{linprog}-nak átadva:
+\begin{lstlisting}
+def node(lb, ub):
+    return linprog([-5, -8], A_ub=[[1, 1], [5, 9]], b_ub=[6, 45], bounds=list(zip(lb, ub)))
+\end{lstlisting}
+A gyökér ismét $(2{,}25;\ 3{,}75)$, korlátja $5\cdot2{,}25 + 8\cdot3{,}75 = 41{,}25$. Az $x_2\le3$
+ág azonnal a $(3;\ 3)$ egész pontot adja 39 értékkel. Az $x_2\ge4$ ág $(1{,}8;\ 4)$-et ad 41,0
+korláttal; az $x_1$ szerinti elágazás az $(1;\ 4{,}44)$ pontra vezet 40,56 korláttal, majd az
+$(1;\ 4)$ pontra 37 értékkel, amelyet a 39-es eddigi legjobb alapján lemetszünk, és a $(0;\ 5)$
+pontra 40 értékkel. Az $x_1\ge2$ csúcs nem megengedett.
+\solstep{Eredmény} Az optimum ugyanaz, $(0;\ 5)$, 40 értékkel, de 9 helyett csak 7 csúcsot kell
 megoldani (\ref{fig:milp-tree}.~ábra).
 \solstep{Értelmezés} Ha először $x_2$ szerint ágaztatunk, azonnal jó eddigi legjobb megoldást (39)
 találunk, és egy jó eddigi legjobb megoldás több csúcsot metsz le. $x_1$-gyel kezdve az első eddigi
@@ -311,19 +324,36 @@ Ezért fordítanak a kereskedelmi megoldók mindkettőre sok energiát.
 feltételekkel és nélkülük! Melyek válnak aktívvá?
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} Cseréljük a célfüggvényt $\sum_i v_iy_i$-re, és tartsuk meg a
-kapacitáskorlátot. Oldjuk meg egyszer a három logikai feltétel nélkül, egyszer velük, és hasonlítsuk
-össze.
-\solstep{Számítás} A feltételek nélkül az optimum $\{1,3,4,7,10,11,13\}$, tömege 19~kg, értéke 41.
-Ebben nincs sem horgászbot, sem háló és csizma, sem élelem, sem kávé és termosz. A feltételekkel az
-optimum $\{1,2,3,7,9,10,11,13\}$, tömege 19~kg, értéke 36: a 4. tárgyat (4~kg) az élelem (2,5~kg) és
-a bot (1,5~kg) váltja fel.
+\solstep{Modell} Döntési változók: $y_i\in\{0,1\}$, az $i$-edik tárgyat bepakoljuk-e
+($i = 1,\dots,13$), valamint a $z_a$ (a merítőháló és a csizma is bekerül) és $z_b$ (a kávé és a
+termosz is bekerül) bináris segédváltozók. A tömegek [kg]
+$\vect w = (3{,}5;\ 2{,}5;\ 1{,}5;\ 4;\ 2;\ 4{,}5;\ 1;\ 2;\ 1{,}5;\ 2;\ 5;\ 1{,}5;\ 2)$, a hasznossági
+pontszámok $\vect v = (8;\ 3;\ 2;\ 9;\ 2;\ 6;\ 3;\ 2;\ 1;\ 5;\ 10;\ 1;\ 4)$:
+\begin{align*}
+  \max\; & 8y_1 + 3y_2 + 2y_3 + 9y_4 + 2y_5 + 6y_6 + 3y_7 + 2y_8 + y_9 + 5y_{10}\\
+         & {} + 10y_{11} + y_{12} + 4y_{13} \\
+  \text{f.h.}\; & 3{,}5y_1 + 2{,}5y_2 + 1{,}5y_3 + 4y_4 + 2y_5 + 4{,}5y_6 + y_7 + 2y_8 + 1{,}5y_9\\
+  & \quad{} + 2y_{10} + 5y_{11} + 1{,}5y_{12} + 2y_{13}\le19,\\
+  & z_a\le y_{12},\quad z_a\le y_8,\quad z_b\le y_6,\quad z_b\le y_7\\\
+  & y_9 + z_a\ge1,\quad y_2 + z_b\ge1,\quad y_3 + y_5\ge1
+\end{align*}
+A modellt egyszer az utolsó sor nélkül, egyszer vele oldjuk meg.
+\solstep{Számítás}
+\begin{lstlisting}
+r = milp(-np.r_[v, 0, 0], constraints=LinearConstraint(A, lo, hi),
+         integrality=np.ones(15), bounds=Bounds(0, 1))
+\end{lstlisting}
+A feltételek nélkül az optimum $\{1,3,4,7,10,11,13\}$, tömege $3{,}5 + 1{,}5 + 4 + 1 + 2 + 5 + 2 =
+19$~kg, értéke $8 + 2 + 9 + 3 + 5 + 10 + 4 = 41$. Nincs benne sem a horgászbot, sem a merítőháló és a
+csizma, sem az élelem, sem a kávé és a termosz. A feltételekkel az optimum
+$\{1,2,3,7,9,10,11,13\}$, tömege 19~kg, értéke 36: a 4. tárgy (4~kg) helyére az élelem (2,5~kg) és a
+bot (1,5~kg) kerül.
 \solstep{Eredmény} Az első két feltétel aktív, és 5 pont értékbe kerül. A fényképezőgépre vonatkozó
-feltétel inaktív, mert a fényképezőgép amúgy is bekerül.
+feltétel nem aktív, mert a fényképezőgép így is bekerül.
 \solstep{Értelmezés} Minden aktív ,,vagy'' feltételt a legkönnyebb alternatíva teljesít: a bot
-(1,5~kg) a háló és a csizma (3,5~kg) helyett, az élelem (2,5~kg) a kávé és a termosz (5,5~kg)
-helyett. A MILP ezt a választást automatikusan, a nullán maradó $z_a, z_b$ segédbinárisokon keresztül
-hozza meg. Az 5 pontos veszteség a követelmények ára, az árnyékár egészértékű megfelelője.
+(1,5~kg) a merítőháló és a csizma (3,5~kg) helyett, az élelem (2,5~kg) a kávé és a termosz (5,5~kg)
+helyett. A MILP ezt a választást automatikusan, a nullán maradó $z_a$, $z_b$ bináris segédváltozókon
+keresztül hozza meg. Az 5 pontos veszteség a követelmények ára, az árnyékár egészértékű megfelelője.
 \end{solution}
 
 \begin{exercise}[Mikor épül meg mindkét reaktor?][exr:milp-scale]
@@ -332,18 +362,35 @@ megépítése, ha egyáltalán? Magyarázza a költségszerkezettel! A 20~kmol/h
 mindkét reaktor kapacitásának.
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} Oldjuk meg a MILP-t 0,5 és 29,4~kmol/h közötti $P$ termelésekre (ennyit tud
-legfeljebb a két reaktor együtt), és jegyezzük fel a szerkezetet.
-\solstep{Számítás} Egyedül R1-gyel a költség $7{,}5 + 6{,}4\cdot P/0{,}8 = 7{,}5 + 8P$; egyedül
-R2-vel $5{,}5 + 6{,}0\cdot P/0{,}67 = 5{,}5 + 8{,}96P$. A kettő $P = 2{,}09$~kmol/h-nál egyenlő. R1
-$P = 16$~kmol/h-nál éri el 20~kmol/h A-kapacitását. \Azr{fig:milp-scale}.~ábra a MILP eredményeit
-mutatja.
+\solstep{Modell} \Azr{ex:milp-reactor}.~példa reaktorválasztási MILP-je a $P$ termelési sebességgel
+[kmol/h B] mint paraméterrel. Döntési változók: $u_1, u_2\ge0$, az R1-be és R2-be betáplált A
+[kmol/h], és $e_1, e_2\in\{0,1\}$, megépül-e az adott reaktor. A cél az óránkénti költség [\euro/h],
+a linearizált beruházás ($7{,}5e_1 + 1{,}4u_1$ és $5{,}5e_2 + 1{,}0u_2$) és a nyersanyag
+(5~\euro/kmol):
+\begin{align*}
+  \min\;& 7{,}5e_1 + 5{,}5e_2 + 6{,}4u_1 + 6{,}0u_2 \\
+  \text{f.h.}\;& 0{,}8u_1 + 0{,}67u_2 = P,\quad u_1\le20e_1,\quad u_2\le20e_2,\quad e_1+e_2\ge1,
+  \quad u_i\ge0,\; e_i\in\{0,1\},
+\end{align*}
+ahol 20~kmol/h mindkét reaktor kapacitása.
+\solstep{Számítás} Egy reaktorral a költség kézzel is adódik. Egyedül R1-hez $u_1 = P/0{,}8$ kell,
+így költsége $7{,}5 + 6{,}4P/0{,}8 = 7{,}5 + 8P$; egyedül R2-höz $u_2 = P/0{,}67$, költsége
+$5{,}5 + 6{,}0P/0{,}67 = 5{,}5 + 8{,}96P$. A kettő $P = 2/0{,}96 = 2{,}09$~kmol/h-nál egyenlő. R1
+$P = 16$~kmol/h-nál éri el kapacitását ($u_1 = 20$); efölött a maradékot R2-nek kell gyártania. A
+MILP-t $P = 0{,}5$ és $0{,}8\cdot20 + 0{,}67\cdot20 = 29{,}4$~kmol/h között oldjuk meg:
+\begin{lstlisting}
+cost = [6.4, 6.0, 7.5, 5.5]                            # u1, u2, e1, e2
+A = [[0.8, 0.67, 0, 0], [1, 0, -20, 0], [0, 1, 0, -20], [0, 0, 1, 1]]
+r = milp(cost, constraints=LinearConstraint(A, [P, -np.inf, -np.inf, 1], [P, 0, 0, np.inf]),
+         integrality=[0, 0, 1, 1], bounds=Bounds(0, [np.inf, np.inf, 1, 1]))
+\end{lstlisting}
+Az eredményeket \azr{fig:milp-scale}.~ábra mutatja.
 \solstep{Eredmény} Kb.\ 2,1~kmol/h alatt egyedül R2, 2,1 és 16~kmol/h között egyedül R1, 16~kmol/h
-fölött mindkét reaktor optimális.
+felett mindkét reaktor optimális.
 \solstep{Értelmezés} R2 fix költsége kisebb, ezért nagyon kis méretnél nyer. R1 költsége kisebb egy
-kmol B-re vetítve, és nyer, amint a változó tag dominál. Mindkettő csak akkor épül meg, ha R1 egyedül
-nem tud eleget termelni: a második reaktor kapacitásdöntés, nem gazdasági, mert megépítése egy
-második, 5,5~\euro/h-s fix költséget jelent, ami $P=16$~kmol/h-nál ugrásként látszik.
+kmol B-re vetítve, ezért nyer, amint a változó tag dominál. Mindkét reaktor csak akkor épül meg, ha
+R1 egyedül nem tud eleget gyártani: a második reaktor kapacitásdöntés, nem gazdasági, mert
+megépítése egy második, 5,5~\euro/h-s fix költséggel jár, ami a $P=16$~kmol/h-nál látható ugrás.
 \end{solution}
 
 \begin{figure}[ht]
@@ -361,20 +408,42 @@ háromszakaszos, szakaszonként lineáris közelítéssel, 0, 2, 8 és 20~kmol/h
 hasonlítsa össze az eredményeket!
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} Az $i$-edik reaktor minden $s$ szakasza kapjon egy $z_{is}$ binárist és egy
-$w_{is}$ áramot $l_sz_{is}\le w_{is}\le u_sz_{is}$ feltétellel; legyen $\sum_s z_{is}\le1$, és az
-aktív szakaszon a hatványfüggvény húrja szerint számoljunk költséget. Ekkor $u_i=\sum_s w_{is}$.
-\solstep{Számítás} A legnagyobb hiba R1-re 6,26-ról 1,55~\euro/h-ra, R2-re 4,60-ról 1,13~\euro/h-ra
-csökken (\ref{fig:milp-cost}.~ábra). $P=10$~kmol/h esetén mindkét modell egyedül R1-et építi meg
-$u_1=12{,}5$ mellett. A szakaszonként lineáris modell 86,92~\euro/h-t, a fix és változó részes
-87,50-et jósol, a pontos költség 87,53~\euro/h. $P=15$-nél a becslések 125,48 és 127,50, a pontos
-érték 125,68~\euro/h.
+\solstep{Modell} A $K_iu_i^{0{,}6}$ beruházási költséget ($K_1 = 5{,}5$, $K_2 = 4{,}0$) a
+$[0;\ 2]$, $[2;\ 8]$ és $[8;\ 20]$~kmol/h szakaszokon vett húrjaival helyettesítjük. Döntési
+változók az $i$-edik reaktorra és az $s$-edik szakaszra: $z_{is}\in\{0,1\}$ (a betáplálás az $s$
+szakaszba esik) és $w_{is}\ge0$ (a betáplálás, ha oda esik). Az $s = [l_s;\ u_s]$ szakaszon a húr
+$a_{is} + b_{is}w$, ahol a meredekség $b_{is} = K_i(u_s^{0{,}6} - l_s^{0{,}6})/(u_s - l_s)$, a
+tengelymetszet $a_{is} = K_il_s^{0{,}6} - b_{is}l_s$:
+\begin{center}\small
+\begin{tabular}{lccc}
+\toprule
+szakasz & $[0;\ 2]$ & $[2;\ 8]$ & $[8;\ 20]$ \\
+\midrule
+R1: $a_{1s}$ [\euro/h], $b_{1s}$ [\euro/kmol] & 0; 4,168 & 4,731; 1,803 & 9,795; 1,170 \\
+R2: $a_{2s}$, $b_{2s}$ & 0; 3,031 & 3,441; 1,311 & 7,124; 0,851 \\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{align*}
+  \min\;& \textstyle\sum_{i,s}\bigl[a_{is}z_{is} + (b_{is} + 5)w_{is}\bigr] \\
+  \text{f.h.}\;& 0{,}8\textstyle\sum_sw_{1s} + 0{,}67\sum_sw_{2s} = P,\qquad
+  l_sz_{is}\le w_{is}\le u_sz_{is},\qquad \textstyle\sum_sz_{is}\le1,
+\end{align*}
+és $u_i = \sum_sw_{is}$. Ha egy reaktor minden $z_{is}$ változója nulla, a reaktor nem épül meg.
+\solstep{Számítás} A közelítés legnagyobb hibája R1-re 6,26-ról 1,55~\euro/h-ra, R2-re
+4,60-ról 1,13~\euro/h-ra csökken (\ref{fig:milp-cost}.~ábra). \texttt{milp}-pel megoldva
+(12 változó, ebből 6 bináris): $P = 10$~kmol/h-nál mindkét modell egyedül R1-et építi,
+$u_1 = 10/0{,}8 = 12{,}5$, azaz a $[8;\ 20]$ szakaszon. A szakaszonként lineáris modell
+$9{,}795 + (1{,}170 + 5)\cdot12{,}5 = 86{,}92$~\euro/h-t, a fix és változó költséges modell
+$7{,}5 + 6{,}4\cdot12{,}5 = 87{,}50$-et jelez előre, a pontos költség
+$5{,}5\cdot12{,}5^{0{,}6} + 5\cdot12{,}5 = 87{,}53$~\euro/h. $P = 15$-nél az előrejelzések 125,48 és
+127,50, a pontos érték 125,68~\euro/h.
 \solstep{Eredmény} A szerkezet nem változik. A szakaszonként lineáris modell az egész tartományban
-pontosabb, reaktoronként egy helyett három bináris árán.
+pontosabb, reaktoronként egy helyett három bináris változó árán.
 \solstep{Értelmezés} A szerkezet kiválasztásához gyakran elég egy durva linearizálás, mert a döntés
 nagy költségkülönbségeken múlik. A pontos költség akkor számít, ha a szerkezetek közel vannak
-egymáshoz, vagy ha magát a költséget jelentjük. Elterjedt stratégia, hogy a szerkezetet az egyszerű
-modellel választjuk ki, majd a méreteket a pontos nemlineáris modellel finomítjuk
+egymáshoz, vagy ha magát a költséget kell közölni. Gyakori stratégia, hogy a szerkezetet az egyszerű
+modellel választjuk ki, a méreteket pedig a pontos nemlineáris modellel finomítjuk
 (\ref{ch:nlp}.~fejezet).
 \end{solution}
 
@@ -383,9 +452,22 @@ Hagyja el \azr{ex:milp-pns}.~példában az $F_{o2}\ge10$ feltételt, majd duplá
 \SI{200}{t}-ra! Hogyan változik az optimális szerkezet az egyes esetekben? Melyik betáplálásnál vált?
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} Oldjuk meg a MILP-t a betáplálás és a követelmény négy kombinációjára, majd a
-követelmény megtartásával pásztázzuk végig a betáplálást.
-\solstep{Számítás}
+\solstep{Modell} \Azr{ex:milp-pns}.~példa szuperstruktúra-MILP-je az $F$ betáplálással [t] mint
+paraméterrel. Döntési változók: $F_{o1},\dots,F_{o4}\ge0$, az U4--U7 egységekbe küldött betáplálás
+[t], és $e_1,\dots,e_7\in\{0,1\}$, az U1--U3 elosztók és az U4--U7 egységek létezése. A cél a
+nyereség [\euro], a termékérték mínusz a fix költségek:
+\begin{align*}
+  \max\;& 9{,}00F_{o1} + 7{,}60F_{o2} + 8{,}28F_{o3} + 10{,}20F_{o4}
+          \\ & {} - 50(e_1 + e_2 + e_3) - 200e_4 - 150e_5 - 190e_6 - 210e_7 \\
+  \text{f.h.}\;& F_{o1} + F_{o2} + F_{o3} + F_{o4} = F, \qquad F_{oi}\le F\,e_{3+i}\quad(i=1..4),\\
+  & e_4 + e_5 - 1\le e_2\le (e_4 + e_5)/2, \qquad e_6 + e_7 - 1\le e_3\le (e_6 + e_7)/2,\\
+  & e_4 + e_5 + e_6 + e_7 - e_1 - e_2 - e_3\le1, \qquad 2e_1\le e_4 + e_5 + e_6 + e_7,\\
+  & F_{o2}\ge10 \quad\text{(követelmény U5-re; két esetben elhagyva)}.
+\end{align*}
+Az elosztókra vonatkozó sorok jelentése: U2 pontosan akkor létezik, ha U4 és U5 is létezik
+(hasonlóan U3), és az elsőn túli minden egységhez elosztó kell.
+\solstep{Számítás} A betáplálás és a követelmény négy kombinációját \texttt{milp}-pel oldjuk meg
+(4 folytonos és 7 bináris változó):
 \begin{center}
 \begin{tabular}{lll r}
 \toprule
@@ -393,20 +475,22 @@ betáplálás & $F_{o2}\ge10$ & szerkezet & nyereség [\euro] \\
 \midrule
 100~t & igen & U5 & 610 \\
 100~t & nem  & U7 & 810 \\
-200~t & igen & U1, U5, U7 (10~t U5-be) & 1604 \\
+200~t & igen & U1, U5, U7 (10~t az U5-be) & 1604 \\
 200~t & nem  & U7 & 1830 \\
 \bottomrule
 \end{tabular}
 \end{center}
-A követelménnyel egyedül U5 $7{,}6F - 150$-et, U5 és U7 együtt $76 + 10{,}2(F - 10) - 410$-et hoz. A
-kettő $F = 110$~t-nál egyenlő (\ref{fig:milp-pnsscale}.~ábra).
+A követelménnyel egyedül U5 $7{,}6F - 150$-et keres, U1, U5 és U7 együtt
+$7{,}6\cdot10 + 10{,}2(F - 10) - (150 + 210 + 50) = 10{,}2F - 436$-ot. A kettő $2{,}6F = 286$-nál,
+$F = 110$~t-nál egyenlő (\ref{fig:milp-pnsscale}.~ábra).
 \solstep{Eredmény} A követelmény nélkül bármely betáplálásnál egyedül U7 optimális. A követelménnyel
-110~t-ig egyedül U5, fölötte az U1 elosztót, U5-öt és U7-et tartalmazó szerkezet optimális.
+110~t-ig egyedül U5, felette az U1 elosztót, U5-öt és U7-et tartalmazó szerkezet optimális.
 \solstep{Értelmezés} Kapacitáskorlátok nélkül egy lineáris modell mindent a legértékesebb folyamatba
-küld, és a méretnek nincs hatása. Egy második folyamatot az üzembe kényszerítő feltétel kompromisszumot
-teremt a fix költségek és U7 termékének nagyobb értéke között. Az értékkülönbség a betáplálással nő,
-így a gazdagabb szerkezet egy küszöb fölött megtérül. A 110~t-s váltási pont pontosan az a fajta szám,
-amelyre a tervezőcsapatnak szüksége van, mielőtt elkötelezi magát egy szerkezet mellett.
+küld, és a méretnek nincs hatása. Egy feltétel, amely egy második folyamatot kényszerít az üzembe,
+kompromisszumot teremt a fix költségek és az U7 termékének nagyobb értéke között. Az
+értékkülönbség a betáplálással nő, ezért a gazdagabb szerkezet egy küszöb felett megtérül. A 110~t-s
+váltási pont pontosan az a fajta szám, amelyre egy tervezőcsapatnak szüksége van, mielőtt egy
+szerkezet mellett elköteleződik.
 \end{solution}
 
 \begin{figure}[ht]
@@ -439,30 +523,47 @@ mennyi C-t érdemes gyártani, és melyik folyamatban, ha 10~t/h C adható el 18
 B mindkét forrásával, MILP-ként!
 \end{exercise}
 \begin{solution}
-\solstep{Megközelítés} Minden folyamat kap egy bináris létezési változót, amely bekapcsolja az
-állandó költségét, $F_j\le F_j^{\max}y_j$, ahogy \azr{ex:milp-reactor}.~példában. Az (a)--(c)
-kérdés fajlagos költségekkel megválaszolható.
+\solstep{Modell} Döntési változók [t/h]: $a$, az 1. folyamatba táplált A; $b$, a vásárolt B; $x_2,
+x_3$, a 2. és a 3. folyamatban feldolgozott B; $s_1, s_2$, az 1800, illetve 1500~\euro/t áron eladott
+C; valamint az $y_1, y_2, y_3$ bináris létezési változók. A cél az óránkénti nyereség [\euro/h]:
+árbevétel mínusz nyersanyagok mínusz a folyamatok fix és változó költségei. B-re és C-re mérleg
+írható fel, és egy folyamat csak akkor működhet, ha megépült:
+\begin{align*}
+  \max\;& 1800s_1 + 1500s_2 - (500 + 250)a - 950b - 400x_2 - 550x_3 \\
+          & {} - 1000y_1 - 1500y_2 - 2000y_3 \\
+  \text{f.h.}\;& 0{,}9a + b = x_2 + x_3\\\
+  & 0{,}82x_2 + 0{,}95x_3 = s_1 + s_2\\\
+  & a\le16y_1,\quad x_2\le 50y_2,\quad x_3\le 50y_3\\\
+  & s_1\le10,\quad s_2\le5, \qquad \text{mind}\ge0,\ y_j\in\{0,1\},
+\end{align*}
+ahol a további piac nélkül $s_2\le0$. Az (a)--(c) kérdés e döntések egy részét rögzíti, és fajlagos költségekkel megválaszolható.
 \solstep{Számítás} (a) Egy tonna B gyártásához $1/0{,}9$~t A kell, így változó költsége
 $(500 + 250)/0{,}9 = 833{,}3$~\euro/t, szemben a vásárolt 950~\euro/t-val. Az állandó költség
 $1000/(950 - 833{,}3) = 8{,}57$~t/h B felett térül meg; legfeljebb $0{,}9\cdot16 = 14{,}4$~t/h
 gyártható. (b) Vásárolt B-vel egy tonna C a 2. folyamatban $(950 + 400)/0{,}82 = 1646$~\euro-ba, a
-3.-ban $(950 + 550)/0{,}95 = 1579$~\euro-ba kerül. 10~t/h mellett az óránkénti nyereség 37, illetve
-211~\euro: 10~t/h-t gyártsunk a 3. folyamatban; ez 9,05~t/h felett nyereséges. (c) Mindkét fajlagos
-költség meghaladja az 1500~\euro/t-t, így a további piacot vásárolt B-vel nem érdemes kiszolgálni.
-(d) A mindkét forrást tartalmazó MILP (változók: az 1. folyamatba menő A, a vásárolt B, a 2. és a 3.
-folyamatban gyártott C, a két ársávban eladott C, három bináris változó) eredménye: a 10~t/h-s
-piacra 13,55~t/h A-ból gyártunk B-t, és a 2. folyamatban alakítjuk át, a nyereség 459~\euro/h; a
-további 5~t/h-s piaccal mind a 16~t/h A-t felhasználjuk, 14,4~t/h B-t és a 3. folyamatban
-13,68~t/h C-t gyártunk, a nyereség 600~\euro/h.
+3.-ban $(950 + 550)/0{,}95 = 1579$~\euro-ba kerül. 10~t/h mellett az óránkénti nyereség
+$10(1800 - 1646) - 1500 = 37$, illetve $10(1800 - 1579) - 2000 = 211$~\euro: 10~t/h-t gyártsunk a 3.
+folyamatban; ez $2000/221 = 9{,}05$~t/h felett nyereséges. (c) Mindkét fajlagos költség meghaladja az
+1500~\euro/t-t, így a további piacot vásárolt B-vel nem érdemes kiszolgálni. (d) A teljes MILP:
+\begin{lstlisting}
+c = -np.array([-750, -950, -400, -550, 1800, 1500, -1000, -1500, -2000])
+A = [[0.9, 1, -1, -1, 0, 0, 0, 0, 0], [0, 0, 0.82, 0.95, -1, -1, 0, 0, 0],
+     [1, 0, 0, 0, 0, 0, -16, 0, 0], [0, 0, 1, 0, 0, 0, 0, -50, 0], [0, 0, 0, 1, 0, 0, 0, 0, -50]]
+r = milp(c, constraints=LinearConstraint(A, [0, 0, -np.inf, -np.inf, -np.inf], 0),
+         integrality=[0] * 6 + [1] * 3, bounds=Bounds(0, [16, np.inf, np.inf, np.inf, 10, s2max, 1, 1, 1]))
+\end{lstlisting}
+A 10~t/h-s piacra 13,55~t/h A-ból gyárt B-t, és a 2. folyamatban alakítja át, 459~\euro/h
+nyereséggel; a további 5~t/h-s piaccal mind a 16~t/h A-t felhasználja, 14,4~t/h B-t és 13,68~t/h C-t
+gyárt a 3. folyamatban, 600~\euro/h nyereséggel.
 \solstep{Eredmény} A saját B 8,6~t/h-tól éri meg. Vásárolt B-vel csak a 3. folyamat nyereséges
-(211~\euro/h). Saját B-vel a legjobb terv a piactól függ: 10~t/h-nál a 2. folyamat, a második piac
-megléte esetén a 3. folyamat teljes A-kapacitással.
-\solstep{Értelmezés} A (b) és a (d) válasz azért különbözik, mert a döntések összefüggenek: a saját
-B annyira csökkenti B költségét, hogy kis léptékben az olcsóbb, de kevésbé szelektív 2. folyamat
-nyer, nagy léptékben viszont a 3. folyamat jobb konverziója több nyersanyagot takarít meg, mint
-amennyibe nagyobb állandó költsége kerül. A fajlagos költségekkel való okoskodás minden kérdést
-külön válaszol meg; a létezési változókat tartalmazó MILP egyszerre határozza meg a struktúrát és a
-kapacitásokat, és éppen ez \azr{ex:milp-pns}.~példa lényege.
+(211~\euro/h). Saját B-vel a legjobb terv a piactól függ: 10~t/h-ra a 2. folyamat, a második piaccal
+a 3. folyamat a teljes A-kapacitáson.
+\solstep{Értelmezés} A (b) és a (d) válasza azért tér el, mert a döntések összefüggnek: a saját B
+annyira csökkenti B költségét, hogy kis méretnél az olcsóbb, de kevésbé szelektív 2. folyamat nyer,
+nagy méretnél viszont a 3. folyamat jobb konverziója több nyersanyagot takarít meg, mint amennyivel
+nagyobb a fix költsége. A fajlagos költségekkel minden kérdés csak külön-külön válaszolható meg; a
+létezési változós MILP egyszerre adja meg a szerkezetet és a kapacitásokat, és éppen ez
+\azr{ex:milp-pns}.~példa lényege.
 \end{solution}
 
 

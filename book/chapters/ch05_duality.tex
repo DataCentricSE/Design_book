@@ -207,16 +207,33 @@ Show that the dual of the dual (D) in \cref{eq:dual-dual} is the primal (P). Ill
 on the forest problem of \cref{ex:dual-forest}.
 \end{exercise}
 \begin{solution}
-\solstep{Approach} Rewrite (D) in the form of (P), a maximisation with $\le$ constraints and
-non-negative variables, then apply the rule of \cref{eq:dual-dual} once more.
-\solstep{Calculation} (D) is equivalent to
+\solstep{Model} The primal--dual pair of \cref{eq:dual-primal,eq:dual-dual}:
+(P) $\max\,\vect c\T\vect x$ s.t.\ $\mat A\vect x\le\vect b$, $\vect x\ge\vect 0$, and
+(D) $\min\,\vect b\T\vect y$ s.t.\ $\mat A\T\vect y\ge\vect c$, $\vect y\ge\vect 0$. For the
+forest problem of \cref{ex:dual-forest}, $x_1, x_2$ are the areas harvested by the two methods [ha]
+and $y_1, y_2$ the values of one hectare of land [\$/ha] and of one dollar of capital [\$/\$]:
+\begin{align*}
+  \text{(P)}\quad & \max\; 40x_1 + 70x_2 & \text{(D)}\quad & \min\; 100y_1 + 4000y_2 \\
+  & x_1 + x_2 \le 100 && y_1 + 10y_2 \ge 40 \\
+  & 10x_1 + 50x_2 \le 4000 && y_1 + 50y_2 \ge 70 \\
+  & x_1, x_2 \ge 0 && y_1, y_2\ge 0 .
+\end{align*}
+\solstep{Calculation} To apply the rule of \cref{eq:dual-dual} to (D), (D) is first written in the
+form of (P), a maximisation with $\le$ constraints and non-negative variables, by changing signs:
 $\max_{\vect y}\, (-\vect b)\T\vect y$ s.t.\ $(-\mat A\T)\vect y\le-\vect c$, $\vect y\ge\vect 0$.
-Its dual, by the same rule with $\mat A\to-\mat A\T$, $\vect b\to-\vect c$, $\vect c\to-\vect b$, is
+This is (P) with $\mat A\to-\mat A\T$, $\vect b\to-\vect c$, $\vect c\to-\vect b$, so its dual is
 $\min_{\vect x}\, (-\vect c)\T\vect x$ s.t.\ $(-\mat A)\vect x\ge-\vect b$, $\vect x\ge\vect 0$.
 Multiplying the objective and the constraints by $-1$ gives
-$\max\,\vect c\T\vect x$ s.t.\ $\mat A\vect x\le\vect b$, $\vect x\ge\vect 0$, which is (P).
+$\max\,\vect c\T\vect x$ s.t.\ $\mat A\vect x\le\vect b$, $\vect x\ge\vect 0$, which is (P). For the
+forest problem:
+\begin{lstlisting}
+P = linprog([-40, -70], A_ub=[[1, 1], [10, 50]], b_ub=[100, 4000])
+D = linprog([100, 4000], A_ub=[[-1, -10], [-1, -50]], b_ub=[-40, -70])
+P.x, -P.fun, D.x, D.fun      # (25, 75), 6250, (32.5, 0.75), 6250
+\end{lstlisting}
 \solstep{Result} Duality is symmetric. For the forest problem (\cref{fig:dual-pair}) both problems
-reach the value 6250 at $\vect x^*=(25,75)$ and $\vect y^*=(32.5,0.75)$.
+reach the value 6250 at $\vect x^*=(25,75)$ and $\vect y^*=(32.5,0.75)$:
+$40\cdot25 + 70\cdot75 = 100\cdot32.5 + 4000\cdot0.75 = 6250$.
 \solstep{Interpretation} In the primal the objective line is pushed up until it leaves the
 feasible set. In the dual it is pushed down until it leaves the dual feasible set. The two meet at
 the same value, which is strong duality. Which of the two problems is called ``primal'' is only a
@@ -238,13 +255,28 @@ dual variables? Solve the forest problem with ``harvest exactly 100~ha'' and the
 which both methods lose money, $c = (-5, -10)$.
 \end{exercise}
 \begin{solution}
-\solstep{Approach} Write $\vect a_i\T\vect x = b_i$ as the pair $\vect a_i\T\vect x\le b_i$ and
-$-\vect a_i\T\vect x\le -b_i$, with dual variables $y_i^+, y_i^-\ge0$.
-\solstep{Calculation} The pair enters the dual only through $y_i = y_i^+ - y_i^-$, which can have
-either sign. So an equality constraint gives a \emph{free} dual variable (\cref{fig:dual-map}).
-With $x_1+x_2=100$, \texttt{linprog} returns the same plan $(25,75)$ and $y_\text{land}=32.5$,
-because the land constraint was already binding. With $c=(-5,-10)$ and capital 4000~\$ the plan
-is $(100, 0)$, the profit is $-500$~\$, and $y_\text{land} = -5$~\$/ha.
+\solstep{Model} General case: (P) $\max\,\vect c\T\vect x$ s.t.\ $\vect a_i\T\vect x\le b_i$ for
+$i\in I$, $\vect a_i\T\vect x = b_i$ for $i\in E$, $\vect x\ge\vect 0$. The forest problem with
+``harvest exactly 100~ha'' ($x_1, x_2$: harvested areas [ha]) is
+\begin{equation*}
+  \max\; c_1x_1 + c_2x_2 \quad\text{s.t.}\quad x_1 + x_2 = 100,\quad 10x_1 + 50x_2\le4000,\quad
+  x_1, x_2\ge0,
+\end{equation*}
+first with $\vect c = (40, 70)$, then with $\vect c = (-5, -10)$~\$/ha.
+\solstep{Calculation} An equality is the pair $\vect a_i\T\vect x\le b_i$ and
+$-\vect a_i\T\vect x\le -b_i$, with dual variables $y_i^+, y_i^-\ge0$. In the dual objective and
+constraints the pair appears only as $b_i(y_i^+ - y_i^-)$ and $\vect a_i(y_i^+ - y_i^-)$, i.e.\
+through $y_i = y_i^+ - y_i^-$, which can have either sign. The dual is therefore
+$\min\,\vect b\T\vect y$ s.t.\ $\mat A\T\vect y\ge\vect c$, $y_i\ge0$ for $i\in I$, $y_i$ free for
+$i\in E$ (\cref{fig:dual-map}). For the forest problem:
+\begin{lstlisting}
+for c in ([40, 70], [-5, -10]):
+    r = linprog(-np.array(c), A_ub=[[10, 50]], b_ub=[4000], A_eq=[[1, 1]], b_eq=[100])
+    print(r.x, -r.fun, -r.eqlin.marginals)   # y_land: 32.5, then -5
+\end{lstlisting}
+With $\vect c = (40, 70)$ the plan is again $(25, 75)$ with $y_\text{land} = 32.5$~\$/ha, because
+the land constraint was already binding. With $\vect c = (-5, -10)$ the plan is $(100, 0)$, the
+profit $-5\cdot100 = -500$~\$, and $y_\text{land} = -5$~\$/ha.
 \solstep{Result} The dual variable of an equality is unrestricted in sign. It is negative when
 the equality forces the use of a resource that one would rather leave idle.
 \solstep{Interpretation} A negative shadow price is a cost of the obligation: each extra hectare
@@ -258,13 +290,17 @@ In \cref{ex:dual-forest}, verify complementary slackness. Then compute the range
 area in which the shadow price 32.5~\$/ha remains valid.
 \end{exercise}
 \begin{solution}
-\solstep{Approach} Check the two products of \cref{fig:dual-map}: primal slack times dual
-variable, and dual slack times primal variable. For the range, keep both constraints binding and
-require the resulting plan to stay non-negative.
-\solstep{Calculation} Primal slacks: $100-25-75=0$ and $4000-250-3750=0$. Dual slacks:
-$32.5+10\cdot0.75-40=0$ and $32.5+50\cdot0.75-70=0$. All four products vanish. With land $L$ and
-both constraints binding, $x_2=(4000-10L)/40$ and $x_1=(50L-4000)/40$. Both are non-negative for
-$80\le L\le400$~ha.
+\solstep{Model} The forest pair of \cref{ex:dual-forest} with the land area $L$ [ha] as a
+parameter: (P) $\max\,40x_1 + 70x_2$ s.t.\ $x_1 + x_2\le L$, $10x_1 + 50x_2\le4000$,
+$\vect x\ge\vect 0$; (D) $\min\,Ly_1 + 4000y_2$ s.t.\ $y_1 + 10y_2\ge40$, $y_1 + 50y_2\ge70$,
+$\vect y\ge\vect 0$. Complementary slackness (\cref{fig:dual-map}) requires that every primal slack
+times its dual variable and every dual slack (surplus) times its primal variable be zero.
+\solstep{Calculation} At $L = 100$, $\vect x^* = (25, 75)$, $\vect y^* = (32.5, 0.75)$. Primal
+slacks: $100 - 25 - 75 = 0$ and $4000 - 250 - 3750 = 0$. Dual surpluses: $32.5 + 10\cdot0.75 - 40 =
+0$ and $32.5 + 50\cdot0.75 - 70 = 0$. All four products vanish. For the range, both constraints are
+kept binding, $x_1 + x_2 = L$ and $10x_1 + 50x_2 = 4000$, which gives $x_2 = (4000 - 10L)/40$ and
+$x_1 = (50L - 4000)/40$. The basis, and with it $\vect y^*$, stays the same while both are
+non-negative: $x_1\ge0\Leftrightarrow L\ge80$, $x_2\ge0\Leftrightarrow L\le400$.
 \solstep{Result} Complementary slackness holds, trivially here because everything is tight. The
 shadow price of 32.5~\$/ha is valid for $80\le L\le400$~ha (\cref{fig:dual-land}). Below 80~ha the
 land is worth 70~\$/ha (only method~2); above 400~ha it is worth nothing (only method~1, capital
@@ -287,9 +323,30 @@ In \cref{ex:dual-plan}, the planner can rent 10 extra hours on any one unit for 
 worth it, and on which unit? Check your answer by re-solving.
 \end{exercise}
 \begin{solution}
-\solstep{Approach} Predict the gain as $10\,y_u$ from the shadow prices, compare it with the rent,
-and confirm by re-solving the LP with $H_u+10$.
-\solstep{Calculation}
+\solstep{Model} The planning LP of \cref{ex:dual-plan}. Decision variables: $h_{pu}\ge0$, the hours
+product $p\in\{A,B,C\}$ is made on unit $u\in\{1,\dots,4\}$ [h], 12 variables. The objective is the
+profit [\euro]; the hours on each unit are limited by its availability $H_u$, and the amount of
+each product, rate times hours, by its order $D_p$:
+\begin{align*}
+  \max\; & 500h_{A1} + 600h_{A2} + 400h_{A3} + 300h_{A4} + 500h_{B1} + 400h_{B2}\\
+         & {} + 500h_{B3} + 400h_{B4} + 600h_{C1} + 700h_{C2} + 200h_{C3} + 800h_{C4} \\
+  \text{s.t.}\; & h_{Au} + h_{Bu} + h_{Cu}\le H_u \quad (u = 1,\dots,4),\\
+  & (H_1,\dots,H_4) = (90, 75, 90, 85) + 10\,\vect e_k,\\
+  & 8h_{A1} + 2h_{A2} + 4h_{A3} + 9h_{A4}\le700, \quad 7h_{B1} + 6h_{B2} + 6h_{B3} + 3h_{B4}\le500,\\
+  & 4h_{C1} + 8h_{C2} + 5h_{C3} + 2h_{C4}\le400,
+\end{align*}
+where $\vect e_k$ adds the 10 rented hours to unit $k$ (none in the base case).
+\solstep{Calculation} The shadow price $y_u$ of a capacity constraint predicts the gain of 10 more
+hours as $10\,y_u$. The base case gives $\vect y = (500, 600, 400, 750)$~\euro/h; the prediction is
+then checked by re-solving with $H_k + 10$:
+\begin{lstlisting}
+def solve(H):
+    return linprog(-profit.ravel(), A_ub=np.vstack([Au, Ad]), b_ub=np.r_[H, D])
+base = solve(H); y = -base.ineqlin.marginals[:4]
+for k in range(4):
+    H2 = H.copy(); H2[k] += 10
+    print(k + 1, 10 * y[k], base.fun - solve(H2).fun)
+\end{lstlisting}
 \begin{center}
 \begin{tabular}{lrrrr}
 \toprule
@@ -302,8 +359,8 @@ U4 & 750 & 7500 & 7500 & 2500 \\
 \bottomrule
 \end{tabular}
 \end{center}
-\solstep{Result} Rent the hours on U4: the net gain is 2500~\euro. U2 would also pay off, U1
-breaks even and U3 loses money.
+\solstep{Result} Rent the hours on U4: the net gain is $7500 - 5000 = 2500$~\euro. U2 would also
+pay off, U1 breaks even and U3 loses money.
 \solstep{Interpretation} The predicted and re-solved gains agree exactly, so 10 hours are within
 the validity range of every shadow price. The rent of 5000~\euro\ for 10 hours is a price of
 500~\euro/h; the rule is simply to rent wherever the shadow price exceeds the rental price.
@@ -314,12 +371,29 @@ Compute the shadow price of ingredient B in the product mix of \cref{ex:lp-mix}.
 profit of product I and compute the reduced costs of the other products.
 \end{exercise}
 \begin{solution}
-\solstep{Approach} Read the marginals of the ingredient constraints from \texttt{linprog}. The
-reduced cost of product $j$ is the value of the ingredients it consumes at shadow prices minus its
-profit, $(\mat A\T\vect y)_j - c_j$.
-\solstep{Calculation} Only B has a non-zero dual value: $y_B = 350$~\euro/t. Product I uses
-1~t of B per tonne, so $1\cdot350-350=0$. The others use 1.6, 3.0, 1.0 and 2.6~t of B, which gives
-reduced costs $560-440=120$, $1050-500=550$, $350-300=50$ and $910-400=510$~\euro/t.
+\solstep{Model} The product-mix LP of \cref{ex:lp-mix} ($x_j$: production of product $j$
+[thousand t]):
+\begin{align*}
+  \max\; & 350x_1 + 440x_2 + 500x_3 + 300x_4 + 400x_5 \\
+  \text{s.t.}\; & x_1 + 1.4x_2 + 2x_3 + 0.8x_4 + 2.2x_5 \le 10 \;(\text{A}),\\
+  & x_1 + 1.6x_2 + 3x_3 + x_4 + 2.6x_5 \le 1.5 \;(\text{B}),\\
+  & x_1 \le 7.5, \quad x_2 \le 5, \quad x_3 \le 1, \quad x_4 \le 9, \quad x_5 \le 3
+    \;(\text{C--G}), \qquad \vect x \ge \vect 0 .
+\end{align*}
+Its dual has one variable $y_i$ [\euro/t] per ingredient; the reduced cost of product $j$ is the
+value of the ingredients it consumes at shadow prices minus its profit,
+$d_j = (\mat A\T\vect y)_j - c_j$. In the optimum $d_j = 0$ for products that are made and
+$d_j\ge0$ for the others.
+\solstep{Calculation}
+\begin{lstlisting}
+r = linprog(-profit, A_ub=need.T, b_ub=avail, method="highs")
+y = -r.ineqlin.marginals            # only y_B = 350
+d = need.values @ y - profit        # reduced costs
+\end{lstlisting}
+Only B has a non-zero dual value, $y_B = 350$~\euro/t, so $d_j = 350\,a_{Bj} - c_j$. Product I uses
+1~t of B per tonne: $d_1 = 350 - 350 = 0$. Products II--V use 1.6, 3.0, 1.0 and 2.6~t of B:
+$d_2 = 560 - 440 = 120$, $d_3 = 1050 - 500 = 550$, $d_4 = 350 - 300 = 50$ and
+$d_5 = 910 - 400 = 510$~\euro/t.
 \solstep{Result} One extra tonne of B is worth 350~\euro, exactly the profit of the tonne of
 product I it allows. Products II--V have positive reduced costs and are not made.
 \solstep{Interpretation} The shadow price of the bottleneck equals the best profit per tonne of
